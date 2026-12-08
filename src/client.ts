@@ -2,7 +2,7 @@ import readline from 'readline';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
 
-type VelkOptions = {
+type MinahasaOptions = {
   port: number;
   host: string;
 };
@@ -10,7 +10,7 @@ type VelkOptions = {
 class Minahasa {
   private _initialized: boolean = false;
 
-  constructor(protected readonly options: VelkOptions) {}
+  constructor(protected readonly options: MinahasaOptions) {}
 
   get initialized() {
     return this._initialized;
@@ -45,4 +45,4 @@ class Minahasa {
   }
 }
 
-export { Minahasa, type VelkOptions };
+export { Minahasa, type MinahasaOptions };
