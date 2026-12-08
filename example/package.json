@@ -1,6 +1,6 @@
 {
   "name": "minahasa-test",
-  "version": "0.0.2",
+  "version": "0.0.0",
   "description": "",
   "main": "server.minimal.js",
   "scripts": {
@@ -11,6 +11,6 @@
   "author": "Bintan <hello@bintvn.co>",
   "type": "module",
   "dependencies": {
-    "minahasa": "^0.0.1"
+    "minahasa": "^0.0.2"
   }
 }

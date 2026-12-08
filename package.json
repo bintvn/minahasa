@@ -1,6 +1,6 @@
 {
   "name": "minahasa",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Zero dependencies backend for building RESTfull API and HTTP Server",
   "type": "module",
   "main": "./dist/cjs/index.js",
