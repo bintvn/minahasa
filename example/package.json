@@ -1,0 +1,15 @@
+{
+  "name": "minahasa-test",
+  "version": "0.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "start": "node ."
+  },
+  "keywords": [],
+  "author": "Bintan <hello@bintvn.co>",
+  "type": "module",
+  "dependencies": {
+    "minahasa": "^0.0.0"
+  }
+}
