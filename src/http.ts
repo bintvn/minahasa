@@ -1,0 +1,141 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { MinahasaRequest, MinahasaResponse } from './types.js';
+
+export function extractHost(req: IncomingMessage, trustProxy = false): string {
+  const forwardedHost = trustProxy ? req.headers['x-forwarded-host'] : undefined;
+  const rawForwarded = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
+  const rawHost =
+    typeof rawForwarded === 'string' && rawForwarded.trim().length > 0
+      ? rawForwarded.split(',')[0]
+      : req.headers.host;
+
+  if (!rawHost) return '';
+
+  return rawHost.split(':')[0]?.trim().toLowerCase() ?? '';
+}
+
+export function extractIp(req: IncomingMessage, trustProxy = false): string {
+  if (trustProxy) {
+    const forwarded = req.headers['x-forwarded-for'];
+
+    if (typeof forwarded === 'string' && forwarded.length > 0) {
+      return forwarded.split(',')[0]?.trim() ?? '';
+    }
+
+    const realIp = req.headers['x-real-ip'];
+
+    if (typeof realIp === 'string' && realIp.length > 0) {
+      return realIp.trim();
+    }
+  }
+  return req.socket.remoteAddress ?? '';
+}
+
+function parseQuery(searchParams: URLSearchParams): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {};
+  for (const [key, value] of searchParams.entries()) {
+    const existing = query[key];
+    if (existing === undefined) {
+      query[key] = value;
+    } else if (Array.isArray(existing)) {
+      existing.push(value);
+    } else {
+      query[key] = [existing, value];
+    }
+  }
+  return query;
+}
+
+function readRawBody(req: IncomingMessage, maxBytes = 1024 * 1024): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+
+    req.on('data', (chunk: Buffer) => {
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) {
+        req.destroy();
+        reject(new Error('Payload Too Large'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+
+    req.on('error', (err) => {
+      reject(err);
+    });
+  });
+}
+
+export function enhanceRequest(req: IncomingMessage, trustProxy = false): MinahasaRequest {
+  const host = extractHost(req, trustProxy);
+  const forwardedProto = trustProxy ? req.headers['x-forwarded-proto'] : undefined;
+  const protocol =
+    typeof forwardedProto === 'string' && forwardedProto.length > 0
+      ? forwardedProto.split(',')[0]?.trim() || 'http'
+      : 'http';
+
+  const parsedUrl = new URL(req.url ?? '/', `${protocol}://${host || 'localhost'}`);
+  let cachedBody: Promise<string> | null = null;
+
+  const enhanced = req as MinahasaRequest;
+  enhanced.ip = extractIp(req, trustProxy);
+  enhanced.host = host;
+  enhanced.isDefaultHost = false;
+  enhanced.path = parsedUrl.pathname;
+  enhanced.params = {};
+  enhanced.query = parseQuery(parsedUrl.searchParams);
+
+  enhanced.text = () => {
+    if (!cachedBody) {
+      cachedBody = readRawBody(req);
+    }
+    return cachedBody;
+  };
+
+  enhanced.json = async <T = unknown>(): Promise<T> => {
+    const raw = await enhanced.text();
+    if (!raw) return {} as T;
+    return JSON.parse(raw) as T;
+  };
+
+  return enhanced;
+}
+
+export function enhanceResponse(res: ServerResponse): MinahasaResponse {
+  const enhanced = res as MinahasaResponse;
+
+  enhanced.status = (code: number): MinahasaResponse => {
+    res.statusCode = code;
+    return enhanced;
+  };
+
+  enhanced.json = (data: unknown): void => {
+    if (res.writableEnded) return;
+    if (!res.hasHeader('Content-Type')) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+    res.end(JSON.stringify(data));
+  };
+
+  enhanced.send = (body: string | Buffer | Record<string, unknown>): void => {
+    if (res.writableEnded) return;
+    if (typeof body === 'object' && !Buffer.isBuffer(body)) {
+      enhanced.json(body);
+      return;
+    }
+    if (!res.hasHeader('Content-Type')) {
+      res.setHeader(
+        'Content-Type',
+        Buffer.isBuffer(body) ? 'application/octet-stream' : 'text/plain; charset=utf-8',
+      );
+    }
+    res.end(body);
+  };
+
+  return enhanced;
+}
