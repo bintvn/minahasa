@@ -9,9 +9,13 @@ export function extractHost(req: IncomingMessage, trustProxy = false): string {
       ? rawForwarded.split(',')[0]
       : req.headers.host;
 
-  if (!rawHost) return '';
+  const host = rawHost?.trim().toLowerCase() ?? '';
+  if (host.startsWith('[')) {
+    const closingBracket = host.indexOf(']');
+    if (closingBracket !== -1) return host.slice(1, closingBracket);
+  }
 
-  return rawHost.split(':')[0]?.trim().toLowerCase() ?? '';
+  return host.split(':')[0]?.trimEnd() ?? '';
 }
 
 export function extractIp(req: IncomingMessage, trustProxy = false): string {
@@ -131,7 +135,8 @@ export function enhanceRequest(req: IncomingMessage, trustProxy = false): Minaha
       ? forwardedProto.split(',')[0]?.trim() || 'http'
       : 'http';
 
-  const parsedUrl = new URL(req.url ?? '/', `${protocol}://${host || 'localhost'}`);
+  const urlHost = host.includes(':') ? `[${host}]` : host || 'localhost';
+  const parsedUrl = new URL(req.url ?? '/', `${protocol}://${urlHost}`);
   let cachedBody: Promise<string> | null = null;
   const enhanced = req as MinahasaRequest;
   enhanced.ip = extractIp(req, trustProxy);

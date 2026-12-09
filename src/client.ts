@@ -183,16 +183,15 @@ class Minahasa {
   }
 
   private async dispatchRequest(rawReq: IncomingMessage, rawRes: ServerResponse): Promise<void> {
-    const request = enhanceRequest(rawReq, this.config.trustProxy);
     const response = enhanceResponse(rawRes);
 
     if (this.config.xPoweredBy) {
       response.setHeader('X-Powered-By', this.config.xPoweredBy);
     }
 
-    const matchedVHost = this.vhost.resolve(request.host);
-
     try {
+      const request = enhanceRequest(rawReq, this.config.trustProxy);
+      const matchedVHost = this.vhost.resolve(request.host);
       if (!matchedVHost) {
         response.status(404).json({
           error: 'Virtual Host Not Found',
