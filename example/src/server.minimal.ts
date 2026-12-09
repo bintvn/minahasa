@@ -7,24 +7,29 @@ import {
   getUsers,
   getUserWithPost,
 } from './sample-data.js';
-import { handleOnError, NotFoundError } from './errors.js';
+import { NotFoundError } from './errors.js';
+import { handleOnError, handleOnRouteNotFound } from './middlewares.js';
 
 const server = new Minahasa({
   host: 'localhost',
   port: 3000,
   // trust nginx/cloudflare proxy
   trustProxy: true,
+  openapi: {
+    includeUndocumented: true,
+    enabled: true,
+  },
 });
 
-server.get('/', (request, response) => {
+server.get('/', (_request, response) => {
   response.json({ success: true, message: 'Welcome to MinahasaJS!' });
 });
 
-server.get('/posts', (request, response) => {
+server.get('/posts', (_request, response) => {
   response.json({ success: true, data: getPosts() });
 });
 
-server.get('/posts/:id', (request, response) => {
+server.get<{ params: { id: string } }>('/posts/:id', (request, response) => {
   const id = request.params.id;
   const data = getPostById(id);
 
@@ -33,11 +38,11 @@ server.get('/posts/:id', (request, response) => {
   response.json({ success: true, data });
 });
 
-server.get('/users', (request, response) => {
+server.get('/users', (_request, response) => {
   response.json({ success: true, data: getUsers() });
 });
 
-server.get('/users/:id', (request, response) => {
+server.get<{ params: { id: string } }>('/users/:id', (request, response) => {
   const id = request.params.id;
   const data = getUserById(id);
 
@@ -46,18 +51,21 @@ server.get('/users/:id', (request, response) => {
   response.json({ success: true, data });
 });
 
-server.get('/users/:id/post/:postId', (request, response) => {
-  const userId = request.params.id;
-  const postId = request.params.postId;
-  const data = getUserWithPost(userId, postId);
+server.get<{ params: { id: string; postId: string } }>(
+  '/users/:id/post/:postId',
+  (request, response) => {
+    const userId = request.params.id;
+    const postId = request.params.postId;
+    const data = getUserWithPost(userId, postId);
 
-  if (!data)
-    throw new NotFoundError(`User with ID ${userId} and Post with ID ${postId} is not found!`);
+    if (!data)
+      throw new NotFoundError(`User with ID ${userId} and Post with ID ${postId} is not found!`);
 
-  response.json({ success: true, data });
-});
+    response.json({ success: true, data });
+  },
+);
 
-server.get('/users/:id/posts', (request, response) => {
+server.get<{ params: { id: string } }>('/users/:id/posts', (request, response) => {
   const id = request.params.id;
   const data = getUserPosts(id);
 
@@ -67,14 +75,6 @@ server.get('/users/:id/posts', (request, response) => {
 });
 
 server.onError(handleOnError);
-
-server.onNotFound((request, response) => {
-  response.json({
-    success: false,
-    error: 'Route not found!',
-    code: 'ROUTE_NOT_FOUND',
-    path: request.path,
-  });
-});
+server.onNotFound(handleOnRouteNotFound);
 
 await server.listen();

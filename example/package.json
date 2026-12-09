@@ -2,15 +2,24 @@
   "name": "minahasa-test",
   "version": "0.0.0",
   "description": "",
-  "main": "server.minimal.js",
+  "main": "dist/server.minimal.js",
   "scripts": {
-    "start": "node .",
-    "start:vhost": "node server.vhost.js"
+    "dev": "tsx watch --include ../dist/**/* ./src/server.minimal.js",
+    "dev:vhost": "tsx watch --include ../dist/**/* ./src/server.vhost.js",
+    "start": "node ./dist/server.minimal.js",
+    "start:vhost": "node ./dist/server.vhost.js",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "Bintan <hello@bintvn.co>",
   "type": "module",
   "dependencies": {
-    "minahasa": "^0.0.2"
+    "minahasa": "file:..",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

@@ -1,4 +1,10 @@
-export const logger = (request, response, next) => {
+import type { MinahasaRequest, MinahasaResponse, NextFunction } from 'minahasa';
+
+export const logger = (
+  request: MinahasaRequest,
+  response: MinahasaResponse,
+  next: NextFunction,
+) => {
   const start = performance.now();
 
   response.once('finish', () => {

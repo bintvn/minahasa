@@ -1,13 +1,24 @@
-import Minahasa, { cors, helmet, Router } from 'minahasa';
+import Minahasa, { cors, helmet } from 'minahasa';
+import { NotFoundError } from './errors.js';
 import { logger } from './utils/logger.js';
-import { getPostById, getPosts } from './sample-data.js';
-import { handleOnError, NotFoundError } from './errors.js';
+import { handleOnError, handleOnRouteNotFound } from './middlewares.js';
+import postRouter from './modules/post/post.router.js';
+import userRouter from './modules/user/user.router.js';
 
 const server = new Minahasa({
   host: 'localhost',
   port: 3000,
   // trust nginx/cloudflare proxy
   trustProxy: true,
+  openapi: {
+    includeUndocumented: false,
+    info: { title: 'Minahasa Users API', version: '1.0.0' },
+    components: {
+      responses: {
+        NotFound: NotFoundError.openapiResponse,
+      },
+    },
+  },
 });
 
 // Global middleware
@@ -28,39 +39,21 @@ defaultVhost.get('/', (request, response) => {
   response.json({ success: true, default: true, host: request.host });
 });
 
-const router = new Router();
-
-router.get('/posts', (request, response) => {
-  response.json({ success: true, data: getPosts() });
-});
-
-router.get('/posts/:id', (request, response) => {
-  const id = request.params.id;
-  const data = getPostById(id);
-
-  if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
-
-  response.json({ success: true, data });
-});
-
-defaultVhost.router.add(router);
+defaultVhost.router.add(postRouter);
+defaultVhost.router.add(userRouter);
 
 defaultVhost.onError(handleOnError);
-
-defaultVhost.onNotFound((request, response) => {
-  response.json({
-    success: false,
-    error: 'Route not found!',
-    code: 'ROUTE_NOT_FOUND',
-    path: request.path,
-  });
-});
+defaultVhost.onNotFound(handleOnRouteNotFound);
 
 // Dynamically delete router
 // defaultVhost.router.delete(router);
 
 // Listen when router is disabled
-router.onDisabled((request, response) => {
+postRouter.onDisabled((_request, response) => {
+  response.status(503).json({ success: false, error: 'Route is disabled', code: 'ROUTE_DISABLED' });
+});
+
+userRouter.onDisabled((_request, response) => {
   response.status(503).json({ success: false, error: 'Route is disabled', code: 'ROUTE_DISABLED' });
 });
 
@@ -86,21 +79,15 @@ newVhost.get('/', (request, response) => {
   });
 });
 
-const newVhostRouter = new Router();
-
-newVhostRouter.get('/posts', (request, response) => {
-  response.json({ success: true, host: request.host, data: posts });
-});
-
-newVhost.router.add(newVhostRouter);
+newVhost.router.add(postRouter);
 
 // Create vhost for catching unknown host
 const unknownVhost = server.vhost.create({
   host: '*',
 });
 
-// Catch unknown host
-unknownVhost.all('*', (request, response) => {
+// Handle unknown hosts before the OpenAPI endpoint.
+unknownVhost.use((request, response) => {
   response.status(404).json({
     error: 'Host not found!',
     code: 'HOST_NOT_FOUND',
