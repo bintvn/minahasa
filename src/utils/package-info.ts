@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import packageInfoDirectory from './package-info-directory.cjs';
 
 export interface PackageInfo {
   name: string;
@@ -9,9 +9,7 @@ export interface PackageInfo {
 }
 
 function readValidPackageJson(pkgPath: string): PackageInfo | null {
-  if (!fs.existsSync(pkgPath)) {
-    return null;
-  }
+  if (!fs.existsSync(pkgPath)) return null;
 
   try {
     const raw = fs.readFileSync(pkgPath, 'utf8');
@@ -37,50 +35,20 @@ function readValidPackageJson(pkgPath: string): PackageInfo | null {
   }
 }
 
-function getCurrentModuleDir(): string | null {
-  if (typeof __dirname === 'string') {
-    return __dirname;
-  }
-
-  const stack = new Error().stack;
-
-  if (typeof stack === 'string') {
-    const match = /(file:\/\/\/.+?):\d+:\d+/.exec(stack);
-    const fileUrl = match?.[1];
-    if (fileUrl !== undefined) {
-      try {
-        return path.dirname(fileURLToPath(fileUrl));
-      } catch (error) {
-        console.error(error);
-        return null;
-      }
-    }
-  }
-
-  return null;
-}
-
 export function getSelfPackageInfo(): PackageInfo | null {
-  const moduleDir = getCurrentModuleDir();
+  let currentDir = packageInfoDirectory;
 
-  if (moduleDir !== null) {
-    let currentDir = path.resolve(moduleDir);
+  while (true) {
+    const info = readValidPackageJson(path.join(currentDir, 'package.json'));
 
-    while (true) {
-      const info = readValidPackageJson(path.join(currentDir, 'package.json'));
-      if (info !== null) {
-        return info;
-      }
+    if (info !== null) return info;
 
-      const parentDir = path.dirname(currentDir);
-      if (parentDir === currentDir) {
-        break;
-      }
-      currentDir = parentDir;
-    }
+    const parentDir = path.dirname(currentDir);
+
+    if (parentDir === currentDir) return null;
+
+    currentDir = parentDir;
   }
-
-  return null;
 }
 
 export function getSelfVersion(fallback = '0.0.0'): string {
@@ -99,19 +67,19 @@ export function getConsumerPackageInfo(startDir: string = process.cwd()): Packag
     }
 
     const parentDir = path.dirname(currentDir);
-    if (parentDir === currentDir) {
-      break;
-    }
+
+    if (parentDir === currentDir) break;
+
     currentDir = parentDir;
   }
 
   const envVersion = process.env['npm_package_version'];
-  if (typeof envVersion === 'string' && envVersion.length > 0) {
+
+  if (typeof envVersion === 'string' && envVersion.length > 0)
     return {
       name: process.env['npm_package_name'] ?? 'unknown',
       version: envVersion,
     };
-  }
 
   return null;
 }
