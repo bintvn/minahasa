@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import readline from 'node:readline';
 import { enhanceRequest, enhanceResponse, PayloadTooLargeError } from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
@@ -7,7 +8,13 @@ import { InternalRouteError } from './route-contract.js';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
 import { VirtualHost } from './vhost.js';
-import type { MinahasaOptions, NotFoundHandler, VHostOptions } from './types.js';
+import type {
+  CloseOptions,
+  CloseResult,
+  MinahasaOptions,
+  NotFoundHandler,
+  VHostOptions,
+} from './types.js';
 
 const minahasaDefaultOptions: Required<MinahasaOptions> = {
   host: 'localhost',
@@ -101,6 +108,8 @@ class Minahasa {
   protected readonly config: Required<MinahasaOptions>;
   private server: Server | null = null;
   private pendingListen: Promise<Server> | null = null;
+  private pendingClose: Promise<CloseResult> | null = null;
+  private readonly sockets = new Set<Socket>();
 
   constructor(options: MinahasaOptions = {}) {
     this.config = {
@@ -131,6 +140,7 @@ class Minahasa {
   }
 
   public async listen(listenOptions?: { printBanner: boolean }): Promise<Server> {
+    if (this.pendingClose) await this.pendingClose;
     if (this.pendingListen) return this.pendingListen;
     if (this.server) return this.server;
 
@@ -139,7 +149,17 @@ class Minahasa {
     }
 
     const server = http.createServer((req, res) => {
+      // Reap active keep-alive sockets as they become idle during drain.
+      const closeIdleAfterDrain = () => {
+        if (this.pendingClose && res.writableFinished) server.closeIdleConnections();
+      };
+      res.once('finish', closeIdleAfterDrain);
+      req.once('end', closeIdleAfterDrain);
       void this.dispatchRequest(req, res);
+    });
+    server.on('connection', (socket) => {
+      this.sockets.add(socket);
+      socket.once('close', () => this.sockets.delete(socket));
     });
 
     this.pendingListen = new Promise<Server>((resolve, reject) => {
@@ -165,25 +185,60 @@ class Minahasa {
     return server;
   }
 
-  public async close(): Promise<void> {
+  public close(): Promise<void>;
+  public close(options: CloseOptions): Promise<CloseResult>;
+  public async close(options?: CloseOptions): Promise<CloseResult | void> {
+    const timeout = options?.timeout;
+    if (
+      timeout !== undefined &&
+      (!Number.isInteger(timeout) || timeout < 0 || timeout > 2_147_483_647)
+    ) {
+      throw new RangeError('Close timeout must be an integer between 0 and 2147483647 ms.');
+    }
+
+    this.pendingClose ??= this.drain(timeout).finally(() => {
+      this.pendingClose = null;
+    });
+    const result = await this.pendingClose;
+    if (options !== undefined) return result;
+  }
+
+  private async drain(timeout: number | undefined): Promise<CloseResult> {
     if (this.pendingListen) {
       try {
         await this.pendingListen;
       } catch {
-        return;
+        return { forced: false };
       }
     }
 
-    if (!this.server) return;
+    if (!this.server) return { forced: false };
     const activeServer = this.server;
-    this.server = null;
+    let timer: NodeJS.Timeout | undefined;
+    let forced = false;
 
-    await new Promise<void>((resolve, reject) => {
-      activeServer.close((err) => {
-        if (err) reject(err);
-        else resolve();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        activeServer.close((err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+
+        if (timeout === undefined) return;
+        timer = setTimeout(() => {
+          for (const socket of this.sockets) {
+            if (socket.destroyed) continue;
+            forced = true;
+            socket.destroy();
+          }
+        }, timeout);
       });
-    });
+    } finally {
+      clearTimeout(timer);
+      this.server = null;
+    }
+
+    return { forced };
   }
 
   private async dispatchRequest(rawReq: IncomingMessage, rawRes: ServerResponse): Promise<void> {

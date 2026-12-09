@@ -32,6 +32,8 @@ export type {
 } from './middlewares/helmet.js';
 
 export type {
+  CloseOptions,
+  CloseResult,
   DisabledHandler,
   ErrorHandler,
   HttpMethod,

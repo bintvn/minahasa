@@ -22,6 +22,15 @@ export type MinahasaOptions = {
   xPoweredBy?: string | false;
 };
 
+export type CloseOptions = {
+  /** Time in milliseconds to drain connections before forcing them closed. */
+  timeout?: number;
+};
+
+export type CloseResult = {
+  forced: boolean;
+};
+
 export type VHostOptions = {
   /**
    * Array of domain/alias (support '*.example.com' or '*')

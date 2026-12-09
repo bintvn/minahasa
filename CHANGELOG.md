@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial functional implementation of the Openapi
 - Initial minahasa CLI
 - Initial functional implementation of `minahasa generate openapi` command
+- Configure a graceful shutdown deadline with `app.close({ timeout })`. Active connections can finish until the deadline, and the result reports whether any connections were forced closed.
 
 ### Changed
 
