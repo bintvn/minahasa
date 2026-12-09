@@ -220,6 +220,9 @@ class Minahasa {
       this.sockets.add(socket);
       socket.once('close', () => this.sockets.delete(socket));
     });
+    server.once('close', () => {
+      if (this.server === server) this.server = null;
+    });
 
     this.pendingListen = new Promise<Server>((resolve, reject) => {
       server.once('error', reject);

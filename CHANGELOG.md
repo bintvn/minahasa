@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apply the active route's body limit when a Minahasa application and its routers mix ESM and CommonJS.
 - Keep text files on LF in Windows checkouts so the release format check can run with `core.autocrlf=true`.
 - Pass ordinary `OPTIONS` requests through CORS middleware to their registered handlers.
+- Allow `app.listen()` to restart after the returned Node.js server is closed directly.
 
 ## [0.0.2] - 2026-12-08
 
