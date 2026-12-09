@@ -1,8 +1,9 @@
 import { OpenapiEndpoint } from './openapi-endpoint.js';
 import type { OpenapiDocument } from './openapi-types.js';
+import { setRequestMatch } from './request-observation.js';
 import { InternalRouteError } from './route-contract.js';
 import { Router } from './router.js';
-import type { RouteRegistration } from './router.js';
+import type { EndpointMatch, RouteRegistration } from './router.js';
 import type {
   RouteDescriptor,
   RouteSchema,
@@ -355,7 +356,7 @@ class VirtualHost {
   }
 
   /** @internal */
-  public findEndpoint(method: string, path: string): string | undefined {
+  public findEndpoint(method: string, path: string): EndpointMatch | undefined {
     for (const layer of this.layers) {
       const route =
         layer.kind === 'direct'
@@ -390,6 +391,7 @@ class VirtualHost {
     }
 
     if (!this._running) {
+      setRequestMatch(request, 'virtual-host-stopped');
       response.status(503).json({
         error: 'Service Unavailable',
         message: `Virtual host "${request.host}" is currently stopped.`,
@@ -407,6 +409,7 @@ class VirtualHost {
           const handled = await layer.entry.router.handle(request, response, layer.entry.prefix);
           if (handled || response.writableEnded) return;
         } else if (layer.entry.router.matches(request, layer.entry.prefix)) {
+          setRequestMatch(request, 'router-disabled');
           const disabledHandler = layer.entry.router.getDisabledHandler();
           if (disabledHandler) {
             await disabledHandler(request, response, async () => {});

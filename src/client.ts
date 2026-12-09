@@ -1,9 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import readline from 'node:readline';
-import { enhanceRequest, enhanceResponse, PayloadTooLargeError } from './http.js';
+import {
+  enhanceRequest,
+  enhanceResponse,
+  PayloadTooLargeError,
+  setBodyLimit,
+  validateBodyLimit,
+} from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
+import { observeRequest } from './request-observation.js';
 import { InternalRouteError } from './route-contract.js';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
@@ -13,15 +21,21 @@ import type {
   CloseResult,
   MinahasaOptions,
   NotFoundHandler,
+  RequestHandler,
   VHostOptions,
 } from './types.js';
 
-const minahasaDefaultOptions: Required<MinahasaOptions> = {
+const minahasaDefaultOptions = {
   host: 'localhost',
   port: 3000,
   trustProxy: false,
   xPoweredBy: 'MinahasaJS',
-};
+  maxBodyBytes: 1024 * 1024,
+  http: {},
+} satisfies MinahasaOptions;
+
+type MinahasaConfig = MinahasaOptions &
+  Required<Pick<MinahasaOptions, keyof typeof minahasaDefaultOptions>>;
 
 class VHostManager {
   private readonly vhosts: VirtualHost[] = [];
@@ -105,11 +119,12 @@ class VHostManager {
 class Minahasa {
   public readonly vhost: VHostManager;
 
-  protected readonly config: Required<MinahasaOptions>;
+  protected readonly config: MinahasaConfig;
   private server: Server | null = null;
   private pendingListen: Promise<Server> | null = null;
   private pendingClose: Promise<CloseResult> | null = null;
   private readonly sockets = new Set<Socket>();
+  private draining = false;
 
   constructor(options: MinahasaOptions = {}) {
     this.config = {
@@ -117,7 +132,12 @@ class Minahasa {
       port: options.port ?? minahasaDefaultOptions.port,
       trustProxy: options.trustProxy ?? minahasaDefaultOptions.trustProxy,
       xPoweredBy: options.xPoweredBy ?? minahasaDefaultOptions.xPoweredBy,
+      maxBodyBytes: options.maxBodyBytes ?? minahasaDefaultOptions.maxBodyBytes,
+      http: { ...options.http },
+      ...(options.onRequestEnd === undefined ? {} : { onRequestEnd: options.onRequestEnd }),
+      ...(options.readinessCheck === undefined ? {} : { readinessCheck: options.readinessCheck }),
     };
+    validateBodyLimit(this.config.maxBodyBytes);
 
     const defaultHosts = [this.config.host, 'localhost', '127.0.0.1']
       .map((h) => h.trim().toLowerCase())
@@ -128,6 +148,32 @@ class Minahasa {
 
   get listening(): boolean {
     return this.server?.listening ?? false;
+  }
+
+  /** Mark readiness unavailable while the listener continues to serve requests. */
+  public beginDrain(): void {
+    this.draining = true;
+  }
+
+  /** Register this handler on a virtual host to expose readiness at the desired path. */
+  public readonly readinessHandler: RequestHandler = async (_request, response) => {
+    const ready = await this.isReady();
+    if (response.destroyed) return;
+    response.setHeader('Cache-Control', 'no-store');
+    response.status(ready ? 200 : 503).json({ ready });
+  };
+
+  private async isReady(): Promise<boolean> {
+    const server = this.server;
+    if (this.draining || !server?.listening) return false;
+
+    try {
+      const check = this.config.readinessCheck;
+      const ready = check === undefined || (await check()) === true;
+      return ready && !this.draining && this.server === server && server.listening;
+    } catch {
+      return false;
+    }
   }
 
   /** @internal */
@@ -143,20 +189,34 @@ class Minahasa {
     if (this.pendingClose) await this.pendingClose;
     if (this.pendingListen) return this.pendingListen;
     if (this.server) return this.server;
+    this.draining = false;
 
     for (const host of this.vhost.list()) {
       if (host.isRunning) host.prepareOpenapi();
     }
 
-    const server = http.createServer((req, res) => {
-      // Reap active keep-alive sockets as they become idle during drain.
-      const closeIdleAfterDrain = () => {
-        if (this.pendingClose && res.writableFinished) server.closeIdleConnections();
-      };
-      res.once('finish', closeIdleAfterDrain);
-      req.once('end', closeIdleAfterDrain);
-      void this.dispatchRequest(req, res);
-    });
+    const { connectionsCheckingInterval, headersTimeout, requestTimeout } = this.config.http;
+    const defaultCheckInterval = 30_000;
+    const timeoutCheckInterval = Math.min(
+      defaultCheckInterval,
+      headersTimeout || defaultCheckInterval,
+      requestTimeout || defaultCheckInterval,
+    );
+    const server = http.createServer(
+      {
+        ...this.config.http,
+        connectionsCheckingInterval: connectionsCheckingInterval ?? timeoutCheckInterval,
+      },
+      (req, res) => {
+        // Reap active keep-alive sockets as they become idle during drain.
+        const closeIdleAfterDrain = () => {
+          if (this.pendingClose && res.writableFinished) server.closeIdleConnections();
+        };
+        res.once('finish', closeIdleAfterDrain);
+        req.once('end', closeIdleAfterDrain);
+        void this.dispatchRequest(req, res);
+      },
+    );
     server.on('connection', (socket) => {
       this.sockets.add(socket);
       socket.once('close', () => this.sockets.delete(socket));
@@ -196,6 +256,7 @@ class Minahasa {
       throw new RangeError('Close timeout must be an integer between 0 and 2147483647 ms.');
     }
 
+    this.beginDrain();
     this.pendingClose ??= this.drain(timeout).finally(() => {
       this.pendingClose = null;
     });
@@ -242,14 +303,18 @@ class Minahasa {
   }
 
   private async dispatchRequest(rawReq: IncomingMessage, rawRes: ServerResponse): Promise<void> {
+    const id = randomUUID();
     const response = enhanceResponse(rawRes);
+    response.setHeader('X-Request-Id', id);
+    const hook = this.config.onRequestEnd;
+    const observation = hook && observeRequest(rawReq, rawRes, id, hook);
 
     if (this.config.xPoweredBy) {
       response.setHeader('X-Powered-By', this.config.xPoweredBy);
     }
 
     try {
-      const request = enhanceRequest(rawReq, this.config.trustProxy);
+      const request = enhanceRequest(rawReq, id, this.config.trustProxy, this.config.maxBodyBytes);
       const matchedVHost = this.vhost.resolve(request.host);
       if (!matchedVHost) {
         response.status(404).json({
@@ -260,6 +325,13 @@ class Minahasa {
         return;
       }
 
+      if (observation) {
+        observation.virtualHost = matchedVHost.configuredHostname ?? '(default)';
+      }
+      setBodyLimit(
+        request,
+        () => matchedVHost.findEndpoint(request.method ?? 'GET', request.path)?.maxBodyBytes,
+      );
       await matchedVHost.handle(request, response);
     } catch (error) {
       if (response.writableEnded || response.destroyed) return;

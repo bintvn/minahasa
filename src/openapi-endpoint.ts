@@ -1,3 +1,4 @@
+import { setRequestMatch } from './request-observation.js';
 import { InternalRouteError } from './route-contract.js';
 import { Openapi } from './openapi.js';
 import type { OpenapiDocument, OpenapiHttpOptions, OpenapiOptions } from './openapi-types.js';
@@ -40,7 +41,7 @@ export class OpenapiEndpoint {
     const name = host.hosts.join(', ') || '(unnamed)';
     if (conflict) {
       throw new Error(
-        `OpenAPI endpoint GET ${this.endpoint} on host "${name}" conflicts with ${conflict}.`,
+        `OpenAPI endpoint GET ${this.endpoint} on host "${name}" conflicts with ${conflict.method} ${conflict.pattern}.`,
       );
     }
     try {
@@ -57,6 +58,7 @@ export class OpenapiEndpoint {
     if (request.method !== 'GET' || normalizePath(request.path) !== this.endpoint) return;
     if (host.findEndpoint('GET', this.endpoint)) return;
 
+    setRequestMatch(request, 'route', this.endpoint);
     let json: string;
 
     try {

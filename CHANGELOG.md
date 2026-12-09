@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial minahasa CLI
 - Initial functional implementation of `minahasa generate openapi` command
 - Configure a graceful shutdown deadline with `app.close({ timeout })`. Active connections can finish until the deadline, and the result reports whether any connections were forced closed.
+- Configure `maxBodyBytes` for `request.text()`, `request.json()`, and body validation. Route options can override the application limit. Configure HTTP receive and keep-alive timeouts with the application's `http` option.
+- Correlate requests with a generated `request.id` and `X-Request-Id` response header. The optional `onRequestEnd` hook reports timing, routing, status, and completion or abort without exposing request headers or bodies.
+- Mount `app.readinessHandler` on a virtual host with `host.get('/readyz', app.readinessHandler)`. It returns 503 when `readinessCheck` fails or drain begins. Call `app.beginDrain()` to mark readiness unavailable before closing the listener.
 
 ### Changed
 

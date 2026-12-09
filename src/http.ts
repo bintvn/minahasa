@@ -65,10 +65,28 @@ export class PayloadTooLargeError extends Error {
   }
 }
 
-function readRawBody(req: IncomingMessage, maxBytes = 1024 * 1024): Promise<string> {
+export function validateBodyLimit(maxBytes: number): void {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new RangeError('maxBodyBytes must be a non-negative safe integer.');
+  }
+}
+
+const bodyLimits = new WeakMap<MinahasaRequest, number | (() => number | undefined)>();
+
+export function setBodyLimit(
+  request: MinahasaRequest,
+  limit: number | (() => number | undefined) | undefined,
+): void {
+  if (limit === undefined) bodyLimits.delete(request);
+  else bodyLimits.set(request, limit);
+}
+
+type RawBody = { text: string; bytes: number };
+
+function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBody> {
   return new Promise((resolve, reject) => {
     if (req.readableEnded) {
-      resolve('');
+      resolve({ text: '', bytes: 0 });
 
       return;
     }
@@ -108,7 +126,9 @@ function readRawBody(req: IncomingMessage, maxBytes = 1024 * 1024): Promise<stri
 
     function onEnd() {
       cleanup();
-      resolve(Buffer.concat(chunks).toString('utf8'));
+      if (totalBytes <= maxBytes) {
+        resolve({ text: Buffer.concat(chunks, totalBytes).toString('utf8'), bytes: totalBytes });
+      }
     }
 
     function onError(error: Error) {
@@ -127,7 +147,12 @@ function readRawBody(req: IncomingMessage, maxBytes = 1024 * 1024): Promise<stri
   });
 }
 
-export function enhanceRequest(req: IncomingMessage, trustProxy = false): MinahasaRequest {
+export function enhanceRequest(
+  req: IncomingMessage,
+  id: string,
+  trustProxy: boolean,
+  maxBodyBytes: number,
+): MinahasaRequest {
   const host = extractHost(req, trustProxy);
   const forwardedProto = trustProxy ? req.headers['x-forwarded-proto'] : undefined;
   const protocol =
@@ -137,8 +162,8 @@ export function enhanceRequest(req: IncomingMessage, trustProxy = false): Minaha
 
   const urlHost = host.includes(':') ? `[${host}]` : host || 'localhost';
   const parsedUrl = new URL(req.url ?? '/', `${protocol}://${urlHost}`);
-  let cachedBody: Promise<string> | null = null;
-  const enhanced = req as MinahasaRequest;
+  let cachedBody: Promise<RawBody> | undefined;
+  const enhanced = Object.assign(req, { id }) as MinahasaRequest;
   enhanced.ip = extractIp(req, trustProxy);
   enhanced.host = host;
   enhanced.isDefaultHost = false;
@@ -146,12 +171,13 @@ export function enhanceRequest(req: IncomingMessage, trustProxy = false): Minaha
   enhanced.params = {};
   enhanced.query = parseQuery(parsedUrl.searchParams);
 
-  enhanced.text = () => {
-    if (!cachedBody) {
-      cachedBody = readRawBody(req);
-    }
-
-    return cachedBody;
+  enhanced.text = async () => {
+    const limit = bodyLimits.get(enhanced);
+    const maxBytes = (typeof limit === 'function' ? limit() : limit) ?? maxBodyBytes;
+    cachedBody ??= readRawBody(req, maxBytes);
+    const body = await cachedBody;
+    if (body.bytes > maxBytes) throw new PayloadTooLargeError();
+    return body.text;
   };
 
   enhanced.json = async <T = unknown>(): Promise<T> => {

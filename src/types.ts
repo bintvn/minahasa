@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { OpenapiHttpOptions } from './openapi-types.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD' | 'ALL';
@@ -14,6 +14,13 @@ export type MinahasaOptions = {
   port?: number;
   host?: string;
   trustProxy?: boolean;
+  /** Maximum bytes read by the body helpers. Defaults to 1 MiB. */
+  maxBodyBytes?: number;
+  http?: HttpTimeoutOptions;
+  /** Observe each finished or aborted HTTP response. */
+  onRequestEnd?: RequestEndHook;
+  /** Return true when the dependencies needed to receive traffic are ready. */
+  readinessCheck?: ReadinessCheck;
   /**
    * Set X-Powered-By on response headers
    * @type {string | boolean}
@@ -21,6 +28,30 @@ export type MinahasaOptions = {
    */
   xPoweredBy?: string | false;
 };
+
+/** HTTP timeouts and timeout check interval, in milliseconds. */
+export type HttpTimeoutOptions = Pick<
+  ServerOptions,
+  'headersTimeout' | 'requestTimeout' | 'keepAliveTimeout' | 'connectionsCheckingInterval'
+>;
+
+export type RequestEndEvent = {
+  readonly requestId: string;
+  readonly method: string;
+  /** The registered route pattern, including its mount prefix when present. */
+  readonly route: string | null;
+  readonly match: 'route' | 'middleware' | 'unmatched' | 'router-disabled' | 'virtual-host-stopped';
+  /** The configured virtual host, or `(default)` for an unnamed default host. */
+  readonly virtualHost: string | null;
+  /** The status sent to the client, or null if the connection closed before headers. */
+  readonly statusCode: number | null;
+  readonly durationMs: number;
+  readonly reason: 'finished' | 'aborted';
+};
+
+export type RequestEndHook = (event: RequestEndEvent) => void | Promise<void>;
+
+export type ReadinessCheck = () => boolean | Promise<boolean>;
 
 export type CloseOptions = {
   /** Time in milliseconds to drain connections before forcing them closed. */
@@ -76,6 +107,7 @@ export type RequestShape<Shape> = {
 };
 
 export interface MinahasaRequest<Shape extends RequestShape<Shape> = {}> extends IncomingMessage {
+  readonly id: string;
   ip: string;
   host: string;
   isDefaultHost: boolean;

@@ -136,6 +136,8 @@ export type RouteHandler<S extends RouteSchema, Shape extends RequestShape<Shape
 ) => unknown;
 
 type RouteMetadata = {
+  /** Override the application body limit for this endpoint. */
+  maxBodyBytes?: number;
   openapi?: boolean | OpenapiOperation;
   middleware?: readonly RequestHandler[];
 };

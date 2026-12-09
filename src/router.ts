@@ -1,3 +1,5 @@
+import { setBodyLimit, validateBodyLimit } from './http.js';
+import { setRequestMatch } from './request-observation.js';
 import { contractHandler } from './route-contract.js';
 import { snapshotSchema } from './route-schema.js';
 import type {
@@ -25,8 +27,11 @@ type CompiledRoute = RouteDescriptor & {
   regex: RegExp;
   paramNames: string[];
   handlers: RequestHandler[];
+  maxBodyBytes?: number;
   contract?: { schema: RouteSchema; handler: RegisteredRouteOptions['handler'] };
 };
+
+type EndpointMatch = Pick<CompiledRoute, 'method' | 'pattern' | 'maxBodyBytes'>;
 
 function compilePattern(
   pattern: string,
@@ -128,9 +133,16 @@ class Router {
     path: string,
     prefix = '',
     disabled = false,
-  ): string | undefined {
+  ): EndpointMatch | undefined {
     for (const { route, pattern } of this.matchRoutes(method, path, prefix, disabled)) {
-      if (route.method !== 'USE' || disabled) return `${route.method} ${pattern}`;
+      if (route.method !== 'USE' || disabled) {
+        const maxBodyBytes = disabled ? undefined : route.maxBodyBytes;
+        return {
+          method: route.method,
+          pattern,
+          ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
+        };
+      }
     }
     return undefined;
   }
@@ -327,9 +339,11 @@ class Router {
 
     const schema =
       options.schema === undefined ? undefined : snapshotSchema(options.schema, method, path);
-    const { openapi, handler } = options;
+    const { openapi, maxBodyBytes, handler } = options;
+    if (maxBodyBytes !== undefined) validateBodyLimit(maxBodyBytes);
     return this.addRoute(method, path, [...(options.middleware ?? [])], false, {
       ...(openapi === undefined ? {} : { openapi: copyJSON(openapi) }),
+      ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
       ...(schema && { schema }),
       contract: { schema: schema ?? {}, handler },
     });
@@ -340,11 +354,13 @@ class Router {
     response: MinahasaResponse,
     basePrefix = '',
   ): Promise<boolean> {
-    for (const { route, match, paramNames } of this.matchRoutes(
+    for (const { route, pattern, match, paramNames } of this.matchRoutes(
       request.method,
       request.path,
       basePrefix,
     )) {
+      setRequestMatch(request, route.method === 'USE' ? 'middleware' : 'route', pattern);
+      if (route.method !== 'USE') setBodyLimit(request, route.maxBodyBytes);
       const params = extractParams(
         match,
         paramNames,
@@ -368,6 +384,7 @@ class Router {
       }
     }
 
+    setRequestMatch(request, 'unmatched');
     return false;
   }
 
@@ -376,7 +393,7 @@ class Router {
     path: string,
     handlers: RequestHandler[],
     isPrefixMatch: boolean,
-    metadata?: Pick<CompiledRoute, 'schema' | 'openapi' | 'contract'>,
+    metadata?: Pick<CompiledRoute, 'schema' | 'openapi' | 'contract' | 'maxBodyBytes'>,
   ): this {
     const pattern = normalizePath(path);
     const { regex, paramNames } = compilePattern(pattern, isPrefixMatch);
@@ -414,5 +431,6 @@ export {
   normalizePath,
   runHandlers,
   type CompiledRoute,
+  type EndpointMatch,
   type RouteRegistration,
 };
