@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add changelog
 - Initial functional implementation of the Openapi
 
+### Changed
+
+- **Breaking** — Create the default host explicitly with `server.vhost.create({ default: true })` and register routes, middleware, routers, and error and 404 handlers on the returned host.
+- **Breaking** — Configure `openapi` in `server.vhost.create()` for each host that serves an OpenAPI document.
+
 ## [0.0.2] - 2026-12-08
 
 ### Fixed

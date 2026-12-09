@@ -7,7 +7,7 @@ import { normalizePath } from './utils/path.js';
 import type { VirtualHost } from './vhost.js';
 
 export class OpenapiEndpoint {
-  private readonly cache = new WeakMap<VirtualHost, { version: string; json: string }>();
+  private cache: { version: string; json: string } | undefined;
 
   private constructor(
     private readonly endpoint: string,
@@ -71,10 +71,10 @@ export class OpenapiEndpoint {
 
   private documentFor(host: VirtualHost): string {
     const version = host.getRouteVersion();
-    const previous = this.cache.get(host);
+    const previous = this.cache;
     if (previous?.version === version) return previous.json;
     const json = JSON.stringify(Openapi.generate(host.getRouteDescriptors(), this.options));
-    this.cache.set(host, { version, json });
+    this.cache = { version, json };
     return json;
   }
 }

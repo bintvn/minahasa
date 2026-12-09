@@ -34,10 +34,14 @@ npm install minahasa
 
 ## Minimal Setup
 
-See `examples/server.minimal.js`
+See [the minimal server example](./example/src/server.minimal.ts).
+
+Create hosts with `server.vhost.create()` and register routes, middleware, routers, and handlers on
+the returned host. Set `default: true` to create the fallback host. A request with no matching
+host or fallback receives `404 Virtual Host Not Found`.
 
 ```ts
-import Minahasa, { cors, helmet, Router } from 'minahasa';
+import Minahasa from 'minahasa';
 import { posts } from './post.js';
 import { NotFoundError } from './errors.js';
 
@@ -47,16 +51,17 @@ const server = new Minahasa({
   // trust nginx/cloudflare proxy
   trustProxy: true,
 });
+const defaultVhost = server.vhost.create({ default: true });
 
-server.get('/', (request, response) => {
+defaultVhost.get('/', (request, response) => {
   response.json({ success: true, message: 'Welcome to MinahasaJS!' });
 });
 
-server.get('/posts', (request, response) => {
+defaultVhost.get('/posts', (request, response) => {
   response.json({ success: true, data: posts });
 });
 
-server.get('/posts/:id', (request, response) => {
+defaultVhost.get('/posts/:id', (request, response) => {
   const id = request.params.id;
   const data = posts.find((post) => post.id === id);
 
@@ -65,7 +70,7 @@ server.get('/posts/:id', (request, response) => {
   response.json({ success: true, data });
 });
 
-server.onError((error, request, response) => {
+defaultVhost.onError((error, request, response) => {
   if (error instanceof NotFoundError) {
     response.status(error.statusCode).json({
       success: false,
@@ -83,7 +88,7 @@ server.onError((error, request, response) => {
     .json({ success: false, error: 'Error! Please check console!', code: 'INTERNAL_SERVER_ERROR' });
 });
 
-server.onNotFound((request, response) => {
+defaultVhost.onNotFound((request, response) => {
   response.json({
     success: false,
     error: 'Route not found!',
@@ -99,7 +104,7 @@ await server.listen();
 
 ## Route validation and OpenAPI
 
-Route options work on `Router`, `VirtualHost`, and `Minahasa`. Supply a Standard Schema v1 provider for any of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`. The example uses Zod 4.2 or newer, installed by the application. The same route can keep the `get(path, ...handlers)` form when it needs only middleware and handlers. [Standard Schema v1](https://standardschema.dev/schema)
+Route options work on `Router` and `VirtualHost`. Supply a Standard Schema v1 provider for any of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`. The example uses Zod 4.2 or newer, installed by the application. The same route can keep the `get(path, ...handlers)` form when it needs only middleware and handlers. [Standard Schema v1](https://standardschema.dev/schema)
 
 ```ts
 import Minahasa, { Router } from 'minahasa';
@@ -108,6 +113,9 @@ import { z } from 'zod';
 const app = new Minahasa({
   host: '127.0.0.1',
   port: 3000,
+});
+const host = app.vhost.create({
+  host: 'api.example.test',
   openapi: {
     endpoint: '/docs/openapi.json',
     includeUndocumented: false,
@@ -115,7 +123,6 @@ const app = new Minahasa({
     servers: [{ url: '/' }],
   },
 });
-const host = app.vhost.create({ host: 'api.example.test', autoStart: true });
 const users = new Router();
 
 users.post('/users/:id', {
@@ -145,7 +152,8 @@ a schema. Those handlers receive an empty `request.validated` object.
 
 The selected host serves its own document. With the example running locally, use
 `curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json`.
-Set `openapi: true` for the default `GET /openapi.json`. Documentation is off by default.
+Set `openapi: true` in `vhost.create()` for the default `GET /openapi.json`. Documentation is off
+by default for each host.
 With `includeUndocumented: true`, concrete endpoints are discovered unless their route sets
 `openapi: false`. With `includeUndocumented: false`, set `openapi: true` or provide metadata to
 include an endpoint. `use()` is middleware. `all()` and routes with a `*` segment are skipped by

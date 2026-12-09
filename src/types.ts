@@ -14,7 +14,6 @@ export type MinahasaOptions = {
   port?: number;
   host?: string;
   trustProxy?: boolean;
-  openapi?: boolean | OpenapiHttpOptions;
   /**
    * Set X-Powered-By on response headers
    * @type {string | boolean}
@@ -34,6 +33,8 @@ export type VHostOptions = {
    * @default false
    */
   default?: boolean;
+  /** Serve an OpenAPI document for this vhost. `true` serves `GET /openapi.json`. */
+  openapi?: boolean | OpenapiHttpOptions;
   /**
    * Auto start vHost
    * @type {boolean}

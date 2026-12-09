@@ -1,3 +1,4 @@
+import { OpenapiEndpoint } from './openapi-endpoint.js';
 import { InternalRouteError } from './route-contract.js';
 import { Router } from './router.js';
 import type { RouteRegistration } from './router.js';
@@ -67,6 +68,7 @@ class VirtualHost {
   public readonly router: VirtualHostRouterManager;
 
   private _running: boolean;
+  private readonly openapi: OpenapiEndpoint | undefined;
   private readonly layers: PipelineLayer[] = [];
   private layerVersion = 0;
   private errorHandler: ErrorHandler | null = null;
@@ -90,6 +92,7 @@ class VirtualHost {
     );
     this.xPoweredBy = options.xPoweredBy !== undefined ? options.xPoweredBy : defaultXPoweredBy;
     this._running = options.autoStart ?? true;
+    this.openapi = OpenapiEndpoint.from(options.openapi);
     this.getFallbackNotFoundHandler = getFallbackNotFoundHandler;
 
     this.router = new VirtualHostRouterManager({
@@ -360,6 +363,11 @@ class VirtualHost {
     return undefined;
   }
 
+  /** @internal */
+  public prepareOpenapi(): void {
+    this.openapi?.prepare(this);
+  }
+
   public async handle(
     request: MinahasaRequest,
     response: MinahasaResponse,
@@ -410,20 +418,20 @@ class VirtualHost {
         if (response.writableEnded) return;
       }
 
-      if (!response.writableEnded) {
-        const handler = this.notFoundHandler ?? this.getFallbackNotFoundHandler();
+      this.openapi?.handle(this, request, response);
+      if (response.writableEnded) return;
 
-        if (handler) {
-          await handler(request, response, async () => {});
-          if (response.writableEnded) return;
-        }
-
-        response.status(404).json({
-          error: 'Not Found',
-          path: request.path,
-          host: request.host,
-        });
+      const handler = this.notFoundHandler ?? this.getFallbackNotFoundHandler();
+      if (handler) {
+        await handler(request, response, async () => {});
+        if (response.writableEnded) return;
       }
+
+      response.status(404).json({
+        error: 'Not Found',
+        path: request.path,
+        host: request.host,
+      });
     } catch (error) {
       if (response.writableEnded && !(error instanceof InternalRouteError)) return;
 

@@ -2,22 +2,11 @@ import http from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import readline from 'node:readline';
 import { enhanceRequest, enhanceResponse, PayloadTooLargeError } from './http.js';
-import { OpenapiEndpoint } from './openapi-endpoint.js';
 import { InternalRouteError } from './route-contract.js';
-import type { RouteSchema, SchemalessRouteOptions, SchemaRouteOptions } from './route-types.js';
-import { Router } from './router.js';
-import type { RouteRegistration } from './router.js';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
 import { VirtualHost } from './vhost.js';
-import type {
-  ErrorHandler,
-  MinahasaOptions,
-  NotFoundHandler,
-  RequestHandler,
-  RequestShape,
-  VHostOptions,
-} from './types.js';
+import type { MinahasaOptions, NotFoundHandler, VHostOptions } from './types.js';
 
 class VHostManager {
   private readonly vhosts: VirtualHost[] = [];
@@ -101,16 +90,11 @@ class VHostManager {
 class Minahasa {
   public readonly vhost: VHostManager;
 
-  protected readonly config: Required<Omit<MinahasaOptions, 'openapi'>>;
+  protected readonly config: Required<MinahasaOptions>;
   private _initialized: boolean = false;
   private server: Server | null = null;
-  private readonly globalRouter: Router = new Router();
-  private readonly openapi: OpenapiEndpoint | undefined;
-  private globalErrorHandler: ErrorHandler | null = null;
-  private globalNotFoundHandler: NotFoundHandler | null = null;
 
   constructor(options: MinahasaOptions = {}) {
-    this.openapi = OpenapiEndpoint.from(options.openapi);
     this.config = {
       host: options.host ?? '0.0.0.0',
       port: options.port ?? 3000,
@@ -122,187 +106,7 @@ class Minahasa {
       .map((h) => h.trim().toLowerCase())
       .filter((h) => h && h !== '0.0.0.0' && h !== '::');
 
-    this.vhost = new VHostManager(
-      this.config.xPoweredBy,
-      defaultHosts,
-      () => this.globalNotFoundHandler,
-    );
-  }
-
-  get router() {
-    return this.getOrCreateDefaultVHost().router;
-  }
-
-  public use(handler: RequestHandler, ...moreHandlers: RequestHandler[]): this;
-  public use(path: string, handler: RequestHandler, ...moreHandlers: RequestHandler[]): this;
-  public use(pathOrHandler: string | RequestHandler, ...rest: RequestHandler[]): this {
-    if (typeof pathOrHandler === 'string') {
-      const [firstHandler, ...moreHandlers] = rest;
-      if (firstHandler) {
-        this.globalRouter.use(pathOrHandler, firstHandler, ...moreHandlers);
-      }
-    } else {
-      this.globalRouter.use(pathOrHandler, ...rest);
-    }
-    return this;
-  }
-
-  public onError(handler: ErrorHandler): this {
-    this.globalErrorHandler = handler;
-    return this;
-  }
-
-  public onNotFound(handler: NotFoundHandler): this {
-    this.globalNotFoundHandler = handler;
-    return this;
-  }
-
-  public get(path: string, ...handlers: RequestHandler[]): this;
-  public get<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public get<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public get<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public get(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('GET', path, registration);
-    return this;
-  }
-
-  public post(path: string, ...handlers: RequestHandler[]): this;
-  public post<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public post<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public post<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public post(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('POST', path, registration);
-    return this;
-  }
-
-  public put(path: string, ...handlers: RequestHandler[]): this;
-  public put<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public put<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public put<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public put(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('PUT', path, registration);
-    return this;
-  }
-
-  public patch(path: string, ...handlers: RequestHandler[]): this;
-  public patch<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public patch<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public patch<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public patch(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('PATCH', path, registration);
-    return this;
-  }
-
-  public delete(path: string, ...handlers: RequestHandler[]): this;
-  public delete<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public delete<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public delete<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public delete(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('DELETE', path, registration);
-    return this;
-  }
-
-  public options(path: string, ...handlers: RequestHandler[]): this;
-  public options<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public options<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public options<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public options(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('OPTIONS', path, registration);
-    return this;
-  }
-
-  public head(path: string, ...handlers: RequestHandler[]): this;
-  public head<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public head<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape, never>,
-  ): this;
-  public head<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public head(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('HEAD', path, registration);
-    return this;
-  }
-
-  public all(path: string, ...handlers: RequestHandler[]): this;
-  public all<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    ...handlers: RequestHandler<Shape>[]
-  ): this;
-  public all<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemaRouteOptions<S, Shape>,
-  ): this;
-  public all<Shape extends RequestShape<Shape> = {}>(
-    path: string,
-    options: SchemalessRouteOptions<Shape>,
-  ): this;
-  public all(path: string, ...registration: RouteRegistration): this {
-    this.getOrCreateDefaultVHost().registerEndpoint('ALL', path, registration);
-    return this;
-  }
-
-  private getOrCreateDefaultVHost(): VirtualHost {
-    return this.vhost.list().find((v) => v.isDefault) ?? this.vhost.create({ default: true });
+    this.vhost = new VHostManager(this.config.xPoweredBy, defaultHosts);
   }
 
   get initialized(): boolean {
@@ -328,11 +132,8 @@ class Minahasa {
       return this.server;
     }
 
-    if (this.openapi) {
-      if (this.vhost.list().length === 0) this.getOrCreateDefaultVHost();
-      for (const host of this.vhost.list()) {
-        if (host.isRunning) this.openapi.prepare(host);
-      }
+    for (const host of this.vhost.list()) {
+      if (host.isRunning) host.prepareOpenapi();
     }
 
     const server = http.createServer((req, res) => {
@@ -377,20 +178,9 @@ class Minahasa {
     }
 
     const matchedVHost = this.vhost.resolve(request.host);
-    request.isDefaultHost = matchedVHost?.isDefault ?? false;
 
     try {
-      const handledGlobally = await this.globalRouter.handle(request, response);
-      if (handledGlobally || response.writableEnded) {
-        return;
-      }
-
       if (!matchedVHost) {
-        if (this.globalNotFoundHandler) {
-          await this.globalNotFoundHandler(request, response, async () => {});
-          if (response.writableEnded) return;
-        }
-
         response.status(404).json({
           error: 'Virtual Host Not Found',
           host: request.host || '(empty)',
@@ -399,21 +189,8 @@ class Minahasa {
         return;
       }
 
-      const openapi = this.openapi;
-      await matchedVHost.handle(
-        request,
-        response,
-        openapi && ((req, res) => openapi.handle(matchedVHost, req, res)),
-      );
+      await matchedVHost.handle(request, response);
     } catch (error) {
-      const internal = error instanceof InternalRouteError;
-      if ((response.writableEnded || response.destroyed) && !internal) return;
-
-      if (this.globalErrorHandler) {
-        await this.globalErrorHandler(error, request, response, async () => {});
-        if (!internal && !(error instanceof PayloadTooLargeError)) return;
-      }
-
       if (response.writableEnded || response.destroyed) return;
       if (response.headersSent) {
         response.destroy();
@@ -424,7 +201,7 @@ class Minahasa {
         response.status(413).json({ error: error.message, location: 'body', issues: [] });
         return;
       }
-      if (internal) {
+      if (error instanceof InternalRouteError) {
         response.removeHeader('Content-Length');
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
         response.status(500).json({ error: 'Internal Server Error' });

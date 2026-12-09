@@ -15,21 +15,24 @@ const server = new Minahasa({
   port: 3000,
   // trust nginx/cloudflare proxy
   trustProxy: true,
+});
+
+const defaultVhost = server.vhost.create({
+  default: true,
   openapi: {
     includeUndocumented: true,
-    enabled: true,
   },
 });
 
-server.get('/', (_request, response) => {
+defaultVhost.get('/', (_request, response) => {
   response.json({ success: true, message: 'Welcome to MinahasaJS!' });
 });
 
-server.get('/posts', (_request, response) => {
+defaultVhost.get('/posts', (_request, response) => {
   response.json({ success: true, data: getPosts() });
 });
 
-server.get<{ params: { id: string } }>('/posts/:id', (request, response) => {
+defaultVhost.get<{ params: { id: string } }>('/posts/:id', (request, response) => {
   const id = request.params.id;
   const data = getPostById(id);
 
@@ -38,11 +41,11 @@ server.get<{ params: { id: string } }>('/posts/:id', (request, response) => {
   response.json({ success: true, data });
 });
 
-server.get('/users', (_request, response) => {
+defaultVhost.get('/users', (_request, response) => {
   response.json({ success: true, data: getUsers() });
 });
 
-server.get<{ params: { id: string } }>('/users/:id', (request, response) => {
+defaultVhost.get<{ params: { id: string } }>('/users/:id', (request, response) => {
   const id = request.params.id;
   const data = getUserById(id);
 
@@ -51,7 +54,7 @@ server.get<{ params: { id: string } }>('/users/:id', (request, response) => {
   response.json({ success: true, data });
 });
 
-server.get<{ params: { id: string; postId: string } }>(
+defaultVhost.get<{ params: { id: string; postId: string } }>(
   '/users/:id/post/:postId',
   (request, response) => {
     const userId = request.params.id;
@@ -65,7 +68,7 @@ server.get<{ params: { id: string; postId: string } }>(
   },
 );
 
-server.get<{ params: { id: string } }>('/users/:id/posts', (request, response) => {
+defaultVhost.get<{ params: { id: string } }>('/users/:id/posts', (request, response) => {
   const id = request.params.id;
   const data = getUserPosts(id);
 
@@ -74,7 +77,7 @@ server.get<{ params: { id: string } }>('/users/:id/posts', (request, response) =
   response.json({ success: true, data });
 });
 
-server.onError(handleOnError);
-server.onNotFound(handleOnRouteNotFound);
+defaultVhost.onError(handleOnError);
+defaultVhost.onNotFound(handleOnRouteNotFound);
 
 await server.listen();

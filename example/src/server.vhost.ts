@@ -10,24 +10,21 @@ const server = new Minahasa({
   port: 3000,
   // trust nginx/cloudflare proxy
   trustProxy: true,
-  openapi: {
-    includeUndocumented: false,
-    info: { title: 'Minahasa Users API', version: '1.0.0' },
-    components: {
-      responses: {
-        NotFound: NotFoundError.openapiResponse,
-      },
-    },
-  },
 });
 
-// Global middleware
-// server.use(logger);
-// server.use(helmet());
-// server.use(cors());
+const openapi = {
+  includeUndocumented: false,
+  info: { title: 'Minahasa Users API', version: '1.0.0' },
+  components: {
+    responses: {
+      NotFound: NotFoundError.openapiResponse,
+    },
+  },
+};
 
 const defaultVhost = server.vhost.create({
   default: true,
+  openapi,
 });
 
 // defaultVhost middleware
@@ -65,6 +62,7 @@ userRouter.onDisabled((_request, response) => {
 // host: {example.your-port-forwarding-url.com}
 const newVhost = server.vhost.create({
   host: 'chnwsrwm-3000.asse.devtunnels.ms',
+  openapi,
 });
 
 // newVhost middleware
@@ -86,7 +84,7 @@ const unknownVhost = server.vhost.create({
   host: '*',
 });
 
-// Handle unknown hosts before the OpenAPI endpoint.
+// Return a custom 404 for unknown hosts.
 unknownVhost.use((request, response) => {
   response.status(404).json({
     error: 'Host not found!',
