@@ -1,4 +1,6 @@
+import { Server } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import type { RequestEndEvent, RequestEndHook } from './types.js';
 
 type RequestMatch = {
@@ -8,6 +10,31 @@ type RequestMatch = {
 };
 
 const matches = new WeakMap<IncomingMessage, RequestMatch>();
+const receiving = new WeakMap<
+  Socket,
+  { request: IncomingMessage; response: ServerResponse; timedOut: boolean }
+>();
+
+export class ObservedServer extends Server {
+  override emit(event: string | symbol, ...args: unknown[]): boolean {
+    const handled = super.emit(event, ...args);
+    // A clientError listener would suppress Node's automatic timeout response.
+    if (!handled && event === 'clientError') {
+      const [error, socket] = args as [NodeJS.ErrnoException, Socket];
+      const current = receiving.get(socket);
+      if (
+        error.code === 'ERR_HTTP_REQUEST_TIMEOUT' &&
+        socket.writable &&
+        current?.response.socket === socket &&
+        !current.request.complete &&
+        !current.response.headersSent
+      ) {
+        current.timedOut = true;
+      }
+    }
+    return handled;
+  }
+}
 
 export function setRequestMatch(
   request: IncomingMessage,
@@ -31,17 +58,21 @@ export function observeRequest(
   const method = request.method ?? 'GET';
   const match: RequestMatch = { match: 'unmatched', route: null, virtualHost: null };
   matches.set(request, match);
+  const socket = request.socket;
+  const incoming = { request, response, timedOut: false };
+  receiving.set(socket, incoming);
 
   function report(reason: RequestEndEvent['reason']): void {
     response.off('finish', onFinish);
     response.off('close', onClose);
     matches.delete(request);
+    if (receiving.get(socket) === incoming) receiving.delete(socket);
 
     const event: RequestEndEvent = {
       ...match,
       requestId,
       method,
-      statusCode: response.headersSent ? response.statusCode : null,
+      statusCode: incoming.timedOut ? 408 : response.headersSent ? response.statusCode : null,
       durationMs: performance.now() - started,
       reason,
     };

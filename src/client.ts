@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import http from 'node:http';
-import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { Server } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import readline from 'node:readline';
 import {
@@ -11,7 +11,7 @@ import {
   validateBodyLimit,
 } from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
-import { observeRequest } from './request-observation.js';
+import { observeRequest, ObservedServer } from './request-observation.js';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
 import { VirtualHost } from './vhost.js';
@@ -201,7 +201,8 @@ class Minahasa {
       headersTimeout || defaultCheckInterval,
       requestTimeout || defaultCheckInterval,
     );
-    const server = http.createServer(
+    const HttpServer = this.config.onRequestEnd ? ObservedServer : Server;
+    const server = new HttpServer(
       {
         ...this.config.http,
         connectionsCheckingInterval: connectionsCheckingInterval ?? timeoutCheckInterval,

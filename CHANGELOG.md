@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep text files on LF in Windows checkouts so the release format check can run with `core.autocrlf=true`.
 - Pass ordinary `OPTIONS` requests through CORS middleware to their registered handlers.
 - Allow `app.listen()` to restart after the returned Node.js server is closed directly.
+- Report the native HTTP 408 status in `onRequestEnd` when an incomplete request body times out.
 
 ## [0.0.2] - 2026-12-08
 
