@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Allow `app.listen()` to restart after the returned Node.js server is closed directly.
 - Report the native HTTP 408 status in `onRequestEnd` when an incomplete request body times out.
 - Include the matched route in `onRequestEnd` when a Minahasa application and its routers mix ESM and CommonJS.
+- Generate OpenAPI documents for the virtual-host example without starting an HTTP listener.
 
 ## [0.0.2] - 2026-12-08
 

@@ -93,4 +93,6 @@ unknownVhost.use((request, response) => {
   });
 });
 
-await app.listen();
+if (import.meta.main) await app.listen();
+
+export default app;
