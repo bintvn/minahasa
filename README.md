@@ -243,8 +243,7 @@ OpenAPI options and routes. Files go in `openapi/` next to `dist/`, or in the wo
 hosts use `host-<first-hostname>.json`. Hosts with several names share a single file.
 
 Run `npx minahasa`, `npx minahasa -h`, or `npx minahasa --help` for general help.
-`npx minahasa dev --help` lists the development command's `-p, --port` and `-h, --host` options.
-The development command currently prints a startup message and exits.
+Run `npx minahasa generate openapi --help` for OpenAPI generation options.
 
 ### HTTP behavior
 
