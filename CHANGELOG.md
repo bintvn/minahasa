@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Return a generic fallback HTTP 500 response when an exception goes unhandled. Custom `onError` handlers can still define the response.
 - Reset the content type and length of a pending response before sending fallback HTTP 500 JSON.
 - Apply the active route's body limit when a Minahasa application and its routers mix ESM and CommonJS.
+- Keep text files on LF in Windows checkouts so the release format check can run with `core.autocrlf=true`.
 
 ## [0.0.2] - 2026-12-08
 
