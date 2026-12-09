@@ -13,13 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial functional implementation of the Openapi
 - Initial minahasa CLI
 - Initial functional implementation of `minahasa generate openapi` command
-- Initial `minahasa dev` command
 
 ### Changed
 
 - **Breaking** — Create the default host explicitly with `server.vhost.create({ default: true })` and register routes, middleware, routers, and error and 404 handlers on the returned host.
 - **Breaking** — Configure `openapi` in `server.vhost.create()` for each host that serves an OpenAPI document.
-- Add host and port parameters on Minahasa.listen()
 
 ## [0.0.2] - 2026-12-08
 
