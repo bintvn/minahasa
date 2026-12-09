@@ -16,7 +16,7 @@ Modern Node.js already ships with rock-solid primitives (`node:http`, Web Stream
 
 - **Native HTTP Core:** The framework uses Node.js modules. The CLI uses Commander.
 - **First-Class TypeScript:** Designed with strict type inference for routes, request parameters, headers, and JSON payloads.
-- **Pure ESM:** Native ES Modules targeting modern Node.js runtimes (`>= 24.15.0`).
+- **ESM and CommonJS** are supported on Node.js `>= 24.15.0`. Use `import Minahasa from 'minahasa'` in ESM or `const { Minahasa } = require('minahasa')` in CommonJS.
 - **Modular Architecture:** Composable routing and middleware pipeline tailored for scalable RESTful APIs.
 
 ---
