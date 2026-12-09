@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial functional implementation of the Openapi
 - Initial minahasa CLI
 - Initial functional implementation of `minahasa generate openapi` command
+- Initial `minahasa dev` command
 
 ### Changed
 

@@ -80,4 +80,4 @@ defaultVhost.get<{ params: { id: string } }>('/users/:id/posts', (request, respo
 defaultVhost.onError(handleOnError);
 defaultVhost.onNotFound(handleOnRouteNotFound);
 
-await server.listen();
+export default server;
