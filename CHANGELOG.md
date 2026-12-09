@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report the native HTTP 408 status in `onRequestEnd` when an incomplete request body times out.
 - Include the matched route in `onRequestEnd` when a Minahasa application and its routers mix ESM and CommonJS.
 - Generate OpenAPI documents for the virtual-host example without starting an HTTP listener.
+- Import `Router` from the public `minahasa` entry point so the example builds with the published package.
 
 ## [0.0.2] - 2026-12-08
 

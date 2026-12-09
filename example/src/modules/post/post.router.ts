@@ -1,4 +1,4 @@
-import { Router } from '../../../../dist/esm/router.js';
+import { Router } from 'minahasa';
 import { NotFoundError } from '../../errors.js';
 import { getPostById, getPosts } from '../../sample-data.js';
 
