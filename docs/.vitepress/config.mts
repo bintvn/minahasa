@@ -3,6 +3,7 @@ import { sidebarLatest } from './sidebars/latest';
 import { sidebarV0_0_2 } from './sidebars/v0.0.2';
 import { sidebarV0_0_0 } from './sidebars/v0.0.0';
 import { sidebarV0_0_1 } from './sidebars/v0.0.1';
+import { sidebarV0_0_3 } from './sidebars/v0.0.3';
 
 export default defineConfig({
   title: 'MinahasaJS',
@@ -33,9 +34,10 @@ export default defineConfig({
         ],
       },
       {
-        text: 'v0.0.3 (Latest)',
+        text: 'v0.0.4 (Latest)',
         items: [
-          { text: 'v0.0.3 (Latest)', link: '/guide/getting-started' },
+          { text: 'v0.0.4 (Latest)', link: '/guide/getting-started' },
+          { text: 'v0.0.3', link: '/v0.0.3/guide/getting-started' },
           { text: 'v0.0.2', link: '/v0.0.2/guide/getting-started' },
           { text: 'v0.0.1', link: '/v0.0.1/guide/getting-started' },
           { text: 'v0.0.0', link: '/v0.0.0/guide/getting-started' },
@@ -47,6 +49,7 @@ export default defineConfig({
       '/v0.0.0/': sidebarV0_0_0,
       '/v0.0.1/': sidebarV0_0_1,
       '/v0.0.2/': sidebarV0_0_2,
+      '/v0.0.3/': sidebarV0_0_3,
     },
     search: {
       provider: 'local',
