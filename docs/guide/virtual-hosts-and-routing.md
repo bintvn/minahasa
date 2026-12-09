@@ -25,6 +25,8 @@ const apiHost = app.vhost.create({
 
 If an incoming request does not match any registered `host` and no `default: true` host exists, Minahasa responds with `404 Virtual Host Not Found`.
 
+See [Server & Host Options](./configuration.md#virtual-host-options) for hostname patterns, aliases, and match order.
+
 ## Mounting Routers
 
 Group related endpoints into a `Router` and mount it onto a virtual host with a path prefix via `host.router.add()`:
@@ -80,6 +82,8 @@ const createItemRoute = defineRoute({
 - Use plain `RouteOptions` for metadata and handlers without a schema; those handlers receive an empty `request.validated` object.
 
 ## HTTP Request & Response Behavior
+
+See [Request & Response](./request-and-response.md) for the underlying HTTP helpers and [Middleware](./middleware.md) for handler order.
 
 ### Input Validation & Body Parsing
 

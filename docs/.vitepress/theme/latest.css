@@ -1,0 +1,367 @@
+.Layout.minahasa-latest {
+  --vp-c-brand-1: #a92336;
+  --vp-c-brand-2: #8d1b2c;
+  --vp-c-brand-3: #a92336;
+  --vp-c-brand-soft: #a9233614;
+  --vp-code-color: var(--vp-c-brand-1);
+  --vp-code-tab-active-bar-color: var(--vp-c-brand-1);
+  --minahasa-panel: #fbf7f7;
+  --minahasa-panel-header: #f2e8e9;
+  --minahasa-border: #e9dadd;
+  --minahasa-button: #a92336;
+  --minahasa-button-hover: #8d1b2c;
+}
+
+.dark .Layout.minahasa-latest {
+  --vp-c-brand-1: #ffa3ae;
+  --vp-c-brand-2: #ffc1c9;
+  --vp-c-brand-3: #ffa3ae;
+  --vp-c-brand-soft: #ffa3ae18;
+  --minahasa-panel: #211a1d;
+  --minahasa-panel-header: #2d2227;
+  --minahasa-border: #473138;
+  --minahasa-button: #b92d41;
+  --minahasa-button-hover: #a92336;
+}
+
+.minahasa-latest .minahasa-home {
+  padding-top: clamp(36px, 7vw, 88px);
+}
+
+.minahasa-latest .minahasa-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding-bottom: clamp(36px, 7vw, 84px);
+}
+
+.minahasa-latest .minahasa-intro h1 {
+  color: var(--vp-c-brand-1);
+  font-size: clamp(19px, 2.4vw, 25px);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.minahasa-latest .minahasa-intro .minahasa-headline {
+  max-width: 11ch;
+  margin: 12px 0 16px;
+  color: var(--vp-c-text-1);
+  font-size: clamp(38px, 5.4vw, 66px);
+  font-weight: 760;
+  letter-spacing: -0.062em;
+  line-height: 1.03;
+}
+
+.minahasa-latest .minahasa-intro .minahasa-lead {
+  max-width: 45ch;
+  margin: 0;
+  color: var(--vp-c-text-2);
+  font-size: clamp(16px, 1.6vw, 19px);
+  line-height: 1.65;
+}
+
+.minahasa-latest .minahasa-actions p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 24px 0 16px;
+}
+
+.minahasa-latest .minahasa-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 15px;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 8px;
+  background: var(--minahasa-panel);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.minahasa-latest .minahasa-actions a:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.minahasa-latest .minahasa-actions a:first-child {
+  border-color: transparent;
+  background: var(--minahasa-button);
+  color: white;
+}
+
+.minahasa-latest .minahasa-actions a:first-child:hover {
+  background: var(--minahasa-button-hover);
+}
+
+.minahasa-latest .minahasa-home a:focus-visible,
+.minahasa-latest .vp-doc button.copy:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 3px;
+}
+
+.minahasa-latest .minahasa-install {
+  max-width: 18rem;
+}
+
+.minahasa-latest .minahasa-home div[class*='language-'] {
+  margin: 0;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 8px;
+}
+
+.minahasa-latest .minahasa-home div[class*='language-'] pre {
+  padding: 12px 0;
+}
+
+.minahasa-latest .minahasa-home div[class*='language-'] code {
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.minahasa-latest .minahasa-home div[class*='language-'] span.lang {
+  display: none;
+}
+
+.minahasa-latest .minahasa-install button.copy,
+.minahasa-latest .minahasa-demo-run button.copy {
+  top: 5px;
+  right: 5px;
+  width: 32px;
+  height: 32px;
+  background-size: 14px;
+}
+
+.minahasa-latest .minahasa-home button.copy,
+.minahasa-latest .vp-doc button.copy:focus-visible {
+  opacity: 1;
+}
+
+.minahasa-latest .minahasa-intro .minahasa-compatibility {
+  margin: 12px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.minahasa-latest .minahasa-demo {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 16px;
+  background: var(--minahasa-panel);
+  box-shadow: 0 16px 40px -32px var(--vp-c-brand-1);
+}
+
+.minahasa-latest .minahasa-demo-title {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--minahasa-border);
+  background: var(--minahasa-panel-header);
+  color: var(--vp-c-text-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+}
+
+.minahasa-latest .minahasa-demo > div[class*='language-'] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.minahasa-latest .minahasa-demo > div[class*='language-'] pre {
+  padding: 16px 0;
+}
+
+.minahasa-latest .minahasa-demo-run {
+  padding: 12px 14px;
+  border-top: 1px solid var(--minahasa-border);
+  background: var(--minahasa-panel-header);
+  font-size: 13px;
+}
+
+.minahasa-latest .minahasa-demo-run p {
+  margin: 0;
+  line-height: 1.65;
+}
+
+.minahasa-latest .minahasa-demo-run div[class*='language-'] {
+  margin: 8px 0;
+  background: var(--minahasa-panel);
+}
+
+.minahasa-latest .minahasa-section {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--minahasa-border);
+}
+
+.minahasa-latest .minahasa-hero + .minahasa-section {
+  margin-top: 0;
+}
+
+.minahasa-latest .minahasa-section h2 {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  font-size: clamp(23px, 3vw, 29px);
+}
+
+.minahasa-latest .minahasa-section h2 .header-anchor {
+  top: 0;
+}
+
+.minahasa-latest .minahasa-flow,
+.minahasa-latest .minahasa-guides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.minahasa-latest .minahasa-flow {
+  padding-left: 1.5rem;
+}
+
+.minahasa-latest .minahasa-flow li {
+  margin: 0;
+  padding-left: 3px;
+}
+
+.minahasa-latest .minahasa-flow li::marker {
+  color: var(--vp-c-brand-1);
+  font-family: var(--vp-font-family-mono);
+}
+
+.minahasa-latest .minahasa-flow p,
+.minahasa-latest .minahasa-guides p {
+  margin: 5px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.minahasa-latest .minahasa-guides article {
+  position: relative;
+  padding: 17px 18px;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 10px;
+  background: var(--minahasa-panel);
+}
+
+.minahasa-latest .minahasa-guides article:hover,
+.minahasa-latest .minahasa-guides article:focus-within {
+  border-color: var(--vp-c-brand-1);
+}
+
+.minahasa-latest .minahasa-guides h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.minahasa-latest .minahasa-guides h3 a {
+  text-decoration: none;
+}
+
+.minahasa-latest .minahasa-guides h3 a:not(.header-anchor)::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.minahasa-latest .minahasa-guides h3 .header-anchor {
+  display: none;
+}
+
+.minahasa-latest .minahasa-guides h3 a:focus-visible {
+  outline: none;
+}
+
+.minahasa-latest .minahasa-guides article:focus-within {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.minahasa-latest .VPDoc .vp-doc h1 {
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.minahasa-latest .VPDoc .vp-doc h2 {
+  margin-top: 42px;
+  border-top-color: var(--minahasa-border);
+}
+
+.minahasa-latest .VPDoc .vp-doc div[class*='language-'],
+.minahasa-latest .VPDoc .vp-doc .vp-code-group .tabs {
+  border: 1px solid var(--minahasa-border);
+}
+
+.minahasa-latest .VPDoc .vp-doc .vp-code-group div[class*='language-'] {
+  border-top: 0;
+}
+
+.minahasa-latest .vp-doc .custom-block {
+  border-radius: 8px;
+}
+
+.minahasa-latest .VPDoc .vp-doc .custom-block {
+  border-width: 1px 1px 1px 3px;
+  border-left-color: var(--vp-c-custom-block-info-text);
+}
+
+.minahasa-latest .VPDoc .vp-doc .custom-block.warning {
+  border-left-color: var(--vp-c-warning-1);
+}
+
+.minahasa-latest .VPSidebarItem.level-1.is-active > .item {
+  margin-left: -8px;
+  padding-left: 8px;
+  border-radius: 6px;
+  background: var(--vp-c-brand-soft);
+}
+
+@media (min-width: 640px) {
+  .minahasa-latest .minahasa-flow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .minahasa-latest .minahasa-guides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (768px <= width < 1120px) {
+  .minahasa-latest .VPNavBarSearch {
+    padding-left: 16px;
+  }
+
+  .minahasa-latest .DocSearch-Button {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+
+  .minahasa-latest .DocSearch-Button .DocSearch-Search-Icon {
+    margin-right: 0;
+  }
+
+  .minahasa-latest .DocSearch-Button-Placeholder,
+  .minahasa-latest .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .minahasa-latest .VPNavBarMenuLink,
+  .minahasa-latest .VPNavBarMenuGroup > .button {
+    padding-inline: 8px;
+  }
+}
+
+@media (min-width: 960px) {
+  .minahasa-latest .minahasa-hero {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(28px, 4vw, 56px);
+  }
+}

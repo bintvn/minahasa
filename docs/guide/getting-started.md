@@ -54,11 +54,11 @@ Create virtual hosts with `server.vhost.create()` and register routes, middlewar
 - Set `default: true` to create the fallback host when no hostname matches.
 - Requests with no matching host and no fallback host receive `404 Virtual Host Not Found`.
 
-Below is a complete starter server using application-owned `posts` data and a custom `NotFoundError` class (matching `example/src/server.minimal.ts` in the repository):
+The example below uses the repository's `sample-data.ts` and `errors.ts` alongside a server entry point. For a single-file server, start with the [homepage example](../index.md).
 
 ```ts
 import Minahasa from 'minahasa';
-import { posts } from './post.js';
+import { getPostById, getPosts } from './sample-data.js';
 import { NotFoundError } from './errors.js';
 
 const server = new Minahasa({
@@ -71,13 +71,13 @@ defaultVhost.get('/', (request, response) => {
   response.json({ success: true, message: 'Welcome to MinahasaJS!' });
 });
 
-defaultVhost.get('/posts', (request, response) => {
-  response.json({ success: true, data: posts });
+defaultVhost.get('/posts', (_request, response) => {
+  response.json({ success: true, data: getPosts() });
 });
 
 defaultVhost.get('/posts/:id', (request, response) => {
   const id = request.params.id;
-  const data = posts.find((post) => post.id === id);
+  const data = getPostById(id);
 
   if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
 
@@ -114,8 +114,33 @@ defaultVhost.onNotFound((request, response) => {
 await server.listen();
 ```
 
+## Repository Examples
+
+From the repository root, install the example dependencies.
+
+```sh
+npm ci --prefix example
+```
+
+Run one example at a time. Both use port 3000.
+
+::: code-group
+
+```sh [Minimal server]
+npm --prefix example run dev:minimal
+```
+
+```sh [Virtual hosts]
+npm --prefix example run dev:vhost
+```
+
+:::
+
+The minimal example serves sample users and posts. The virtual host example mounts separate routers and adds middleware, route schemas, and OpenAPI. [Minimal server source](https://github.com/bintvn/minahasa/blob/v0.0.3/example/src/server.minimal.ts) · [Virtual host source](https://github.com/bintvn/minahasa/blob/v0.0.3/example/src/server.vhost.ts)
+
 ## Next Steps
 
 - Learn how to organize modular endpoints with [Virtual Hosts & Routing](/guide/virtual-hosts-and-routing).
+- Read and send data with [Request & Response](./request-and-response.md), then compose handlers with [Middleware](./middleware.md).
 - Add Standard Schema validation and auto-generated docs in [Validation & OpenAPI](/guide/validation-and-openapi).
 - Configure reverse proxies, health checks, and graceful shutdown in [Proxies, Health & Limits](/guide/production-and-operations).

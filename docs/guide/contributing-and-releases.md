@@ -26,7 +26,7 @@ Releases are automated via `.github/workflows/release.yml`:
 
 ### Publishing Steps
 
-1. Update `package.json`, `package-lock.json`, and `CHANGELOG.md` in the release commit.
+1. Update `package.json`, `package-lock.json`, and `CHANGELOG.md` in the repository root. The [Changelog page](./changelog.md) renders the root changelog directly.
 2. Run the release workflow on a pull request or `main` to verify the candidate build.
 3. Push the matching `v<version>` Git tag. Once the matrix passes, the workflow publishes the verified tarball using [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/).
 

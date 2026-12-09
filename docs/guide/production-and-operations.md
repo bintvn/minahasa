@@ -2,6 +2,8 @@
 
 Minahasa provides built-in primitives for running behind reverse proxies, exposing Kubernetes/load-balancer health checks, draining connections cleanly, and bounding HTTP payloads and timeouts.
 
+For constructor options and their defaults, see [Server & Host Options](./configuration.md).
+
 ## Trusted Proxies
 
 By default, Minahasa uses the direct socket peer address and the HTTP `Host` header. To accept forwarded client metadata only from specific reverse proxies, supply a `trustProxy(address, hop)` predicate:

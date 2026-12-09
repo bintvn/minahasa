@@ -4,6 +4,8 @@
 
 A lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript.
 
+[Documentation](https://minahasajs.bintvn.com/)
+
 [![npm version](https://img.shields.io/npm/v/minahasa.svg?style=flat-square)](https://www.npmjs.com/package/minahasa)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0+-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/)
@@ -12,7 +14,7 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 
 ## Why MinahasaJS?
 
-- **Native HTTP core.** Minahasa uses `node:http` and adds virtual hosts, routing, and middleware. The CLI uses Commander.
+- **Native HTTP core.** Minahasa uses `node:http` and adds virtual hosts, routing, and middleware. The CLI uses Commander. [Virtual Hosts & Routing](./docs/guide/virtual-hosts-and-routing.md) · [Middleware](./docs/guide/middleware.md)
 - **TypeScript.** Route schemas infer types for validated requests and JSON responses.
 - **ESM and CommonJS** are supported on Node.js `>= 24.15.0`. Use `import Minahasa from 'minahasa'` in ESM or `const { Minahasa } = require('minahasa')` in CommonJS.
 
@@ -26,11 +28,13 @@ The public API may change between `0.x` releases. For changes to virtual host re
 npm install minahasa
 ```
 
+See the [installation guide](./docs/guide/getting-started.md#installation) for other package managers and module formats.
+
 ---
 
 ## Minimal Setup
 
-See [the minimal server example](./example/src/server.minimal.ts).
+See [Getting Started](./docs/guide/getting-started.md#minimal-setup) and [the minimal server example](./example/src/server.minimal.ts).
 
 Create hosts with `server.vhost.create()` and register routes, middleware, routers, and handlers on
 the returned host. Set `default: true` to create the fallback host. A request with no matching
@@ -112,6 +116,8 @@ const app = new Minahasa({
 
 The socket peer is hop zero. Minahasa walks `X-Forwarded-For` from right to left while each proxy is trusted and uses the first untrusted address, or the leftmost address in a fully trusted chain, as `request.ip`. Configure each proxy to append the address of its incoming peer. The trusted socket peer should set `X-Forwarded-Host` and `X-Forwarded-Proto` to the intended values. Minahasa uses their rightmost entries with a trust function. `trustProxy: true` keeps the legacy behavior of accepting forwarding headers from any connection.
 
+See [Trusted Proxies](./docs/guide/production-and-operations.md#trusted-proxies) for proxy resolution and configuration.
+
 ## Readiness and graceful shutdown
 
 Mount `app.readinessHandler` on a virtual host and set `readinessTimeout` in milliseconds to bound the time spent waiting for each dependency check.
@@ -133,15 +139,21 @@ If the deadline expires, the handler returns HTTP 503 and aborts the signal. Pas
 
 Call `app.beginDrain()` to make readiness return 503 while the listener continues serving traffic. After the load balancer stops routing new requests to the instance, call `await app.close({ timeout: 5000 })` to wait up to five seconds for active connections. The result has `forced: true` if the deadline caused any connections to be closed.
 
+See [Readiness & Graceful Shutdown](./docs/guide/production-and-operations.md#readiness--graceful-shutdown) for the deployment sequence.
+
 ## HTTP limits and request logging
 
 Set `maxBodyBytes` on `new Minahasa()` to change the default 1 MiB limit. A route can override it through its `maxBodyBytes` option. The limit counts bytes read by `request.text()`, `request.json()`, and JSON body validation. Set `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds to tune the Node.js listener.
 
 Each request gets a generated `request.id`, also sent as `X-Request-Id` on framework responses. Set `onRequestEnd` to receive the request ID, method, virtual host, route match, duration, status, and completion reason. The event contains metadata only. `statusCode` is `null` if the connection closes before a response, and it is `408` for a native request timeout response observed after dispatch.
 
+See [Server & Host Options](./docs/guide/configuration.md#server-options) for defaults and constructor options.
+
 ## Route validation and OpenAPI
 
 Route options work on `Router` and `VirtualHost`. Supply a Standard Schema v1 provider for any of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`. Install Zod in your application to run the example. The same route can keep the `get(path, ...handlers)` form when it needs only middleware and handlers. [Standard Schema v1](https://standardschema.dev/schema)
+
+See [Validation & OpenAPI](./docs/guide/validation-and-openapi.md) for host options and schema generation.
 
 ```ts
 import Minahasa, { Router } from 'minahasa';
@@ -285,7 +297,11 @@ hosts use `host-<first-hostname>.json`. Hosts with several names share a single 
 Run `npx minahasa`, `npx minahasa -h`, or `npx minahasa --help` for general help.
 Run `npx minahasa generate openapi --help` for OpenAPI generation options.
 
+See the [OpenAPI CLI guide](./docs/guide/openapi-cli.md) for setup, output naming, and troubleshooting.
+
 ### HTTP behavior
+
+See [Request & Response](./docs/guide/request-and-response.md) for the request fields, body helpers, and response methods used by route handlers.
 
 - Validation runs when middleware reaches the contracted handler, including when HTTP documentation
   is disabled. Decoded path parameters, repeated query values, lowercase headers and wire cookie
@@ -329,6 +345,8 @@ import { init } from './redoc.standalone.js';
 init('/docs/openapi.json', {}, document.querySelector('#viewer'));
 ```
 
+See [API Reference Viewer Integration](./docs/guide/validation-and-openapi.md#api-reference-viewer-integration) for the viewer options.
+
 ## Contributing
 
 Since this project is still in its early architectural phase, major structural changes are underway. Feel free to open an [issue](https://github.com/bintvn/minahasa/issues) to share ideas, report bugs, or discuss API design, or join my [Discord server](https://discord.gg/7PNmMxykSF).
@@ -340,11 +358,15 @@ npm run typecheck
 npm run prepublishOnly
 ```
 
+See [Development Verification](./docs/guide/contributing-and-releases.md#development-verification) for the contributor checks.
+
 ## npm releases
 
 The [release workflow](./.github/workflows/release.yml) builds one tarball and checks its SHA-256 before each installation. JavaScript and TypeScript consumers exercise ESM and CommonJS on Linux and Windows. The workflow uploads the tarball, its checksum, the test logs, and the npm advisory reports as run artifacts.
 
 Update `package.json`, `package-lock.json`, and the changelog in the release commit. Run the workflow on a pull request or `main` to verify the candidate before pushing the matching `v<version>` tag. The tag run publishes its tested tarball after the matrix passes. Configure npm Trusted Publishing for `release.yml` and the `npm` GitHub environment with direct publishing enabled. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+
+See the [npm release guide](./docs/guide/contributing-and-releases.md#npm-release-workflow) for the release sequence.
 
 ---
 

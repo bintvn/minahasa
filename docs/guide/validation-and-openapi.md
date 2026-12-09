@@ -104,27 +104,7 @@ await new Openapi(routes, { info: { title: 'Echo API' } }).generateFile('./docs/
 
 ## Generating OpenAPI from the CLI
 
-Separate your app setup from your listener entry point so the Minahasa CLI can inspect your virtual hosts without starting the HTTP server:
-
-```ts
-// src/app.ts
-import Minahasa from 'minahasa';
-
-const app = new Minahasa();
-const host = app.vhost.create({ default: true, openapi: true });
-host.get('/health', (_request, response) => response.json({ ok: true }));
-
-export default app;
-```
-
-```ts
-// src/server.ts
-import app from './app.js';
-
-await app.listen();
-```
-
-Compile your TypeScript project, then run the CLI against the compiled `.js` module:
+Default-export the configured app from a setup module and call `listen()` in a separate entry point. Compile the project and point the CLI at the compiled setup module.
 
 ```bash
 npx minahasa generate openapi ./dist/app.js
@@ -132,12 +112,7 @@ npx minahasa generate openapi ./dist/app.js
 
 ### Output File Naming
 
-- Files are written to `openapi/` next to `dist/` (or `./openapi/` in the current working directory if the entry point is outside `dist/`).
-- A default host without a hostname writes to `default.json`.
-- A default host with an explicit hostname writes to `default-<first-hostname>.json`.
-- Named virtual hosts write to `host-<first-hostname>.json` (hosts with multiple aliases share a single file).
-
-Run `npx minahasa --help` or `npx minahasa generate openapi --help` for full CLI flags.
+The CLI writes one JSON document per active virtual host with OpenAPI enabled. An unnamed default host writes to `default.json`. See the [OpenAPI CLI guide](./openapi-cli.md#output) for the full output and naming rules.
 
 ## API Reference Viewer Integration
 

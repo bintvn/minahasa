@@ -10,6 +10,11 @@ export default defineConfig({
     'A lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript.',
   cleanUrls: true,
   lastUpdated: true,
+  transformPageData({ relativePath, frontmatter }) {
+    if (relativePath === 'index.md' || relativePath.startsWith('guide/')) {
+      frontmatter.pageClass = 'minahasa-latest';
+    }
+  },
   head: [
     ['meta', { name: 'theme-color', content: '#3178C6' }],
     ['link', { rel: 'icon', href: '/favicon.svg' }],
