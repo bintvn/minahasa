@@ -1,0 +1,128 @@
+# Virtual Hosts & Routing
+
+Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and composable **Routers** (`Router`).
+
+## Creating Virtual Hosts
+
+Use `server.vhost.create()` to register a host on a `Minahasa` instance:
+
+```ts
+import Minahasa from 'minahasa';
+
+const app = new Minahasa({
+  host: '127.0.0.1',
+  port: 3000,
+});
+
+// Fallback host for unmatched Host headers
+const defaultHost = app.vhost.create({ default: true });
+
+// Named virtual host
+const apiHost = app.vhost.create({
+  host: 'api.example.test',
+});
+```
+
+If an incoming request does not match any registered `host` and no `default: true` host exists, Minahasa responds with `404 Virtual Host Not Found`.
+
+## Mounting Routers
+
+Group related endpoints into a `Router` and mount it onto a virtual host with a path prefix via `host.router.add()`:
+
+```ts
+import { Router } from 'minahasa';
+
+const users = new Router();
+
+users.get('/', (_request, response) => {
+  response.json({ users: [] });
+});
+
+users.get('/:id', (request, response) => {
+  response.json({ id: request.params.id });
+});
+
+apiHost.router.add(users, '/api/v1/users');
+```
+
+## Defining Routes
+
+Routes can be registered in two forms on both `Router` and `VirtualHost`:
+
+1. **Handler list form:** `get(path, ...handlers)` when you only need middleware and handlers.
+2. **Options object form:** `post(path, { schema, openapi, maxBodyBytes, handler })` when configuring validation, OpenAPI metadata, or per-route limits.
+
+### Standalone Route Definitions
+
+When declaring route options before registration, use `defineRoute({ schema, handler })` to preserve full type inference for `request.validated` and response payloads:
+
+```ts
+import { defineRoute, type RouteOptions } from 'minahasa';
+import { z } from 'zod';
+
+const createItemRoute = defineRoute({
+  schema: {
+    body: z.object({ title: z.string().min(1) }),
+    responses: {
+      201: z.object({ id: z.string(), title: z.string() }),
+    },
+  },
+  handler(request, response) {
+    return response.status(201).json({
+      id: '1',
+      title: request.validated.body.title,
+    });
+  },
+});
+```
+
+- If your schema object already has a named type, you can also type options using `satisfies RouteOptions<typeof schema>`.
+- Use plain `RouteOptions` for metadata and handlers without a schema; those handlers receive an empty `request.validated` object.
+
+## HTTP Request & Response Behavior
+
+### Input Validation & Body Parsing
+
+- Validation runs when middleware reaches the contracted handler, even when HTTP OpenAPI documentation is disabled.
+- Decoded path parameters, repeated query values, lowercase headers, and wire cookie values are passed to the configured schema providers.
+- Validated outputs are exposed on `request.validated`, while existing request helpers continue exposing their base values.
+- A configured JSON body accepts `application/json` and `application/*+json` media types and is **required by default**. Set `bodyRequired: false` to validate an empty body as `undefined`.
+- Input failures return structured JSON containing the error location and issue paths:
+  - `400` — Invalid input
+  - `413` — Oversized request body
+  - `415` — Unsupported media type
+
+### JSON Response Schemas & Status Codes
+
+- When JSON response schemas are configured, the initial response defaults to status `200`.
+- Use `return response.status(201).json(data)` to send a different status code. Each `status()` call holds its own status across header and event listener chaining; a discarded `status(201)` call leaves the response on `200`.
+- `json()` and `send(object)` validate the payload before serializing the provider's output, and the route awaits validation even if the handler discards the send promise.
+- JSON response schemas support exact HTTP statuses `200`–`599` except `204`, `205`, and `304`.
+- `HEAD` routes do not use JSON response schemas.
+- Use `response.status(204).end()` for no-content responses.
+- Native response methods, `send(string | Buffer)`, and `writeHead(code, ...)` commit their explicit status without JSON schema validation.
+- Middleware, error handlers, and routes without JSON response schemas use the standard response helpers.
+
+### Custom Error & Not Found Handlers
+
+Register `onError` and `onNotFound` per virtual host to standardize error responses:
+
+```ts
+defaultHost.onError((error, _request, response) => {
+  console.error(error);
+  response.status(500).json({
+    success: false,
+    error: 'Internal Server Error',
+  });
+});
+
+defaultHost.onNotFound((request, response) => {
+  response.status(404).json({
+    success: false,
+    error: 'Route not found!',
+    path: request.path,
+  });
+});
+```
+
+If an unexpected exception remains unhandled and response headers are still pending, Minahasa automatically returns a generic HTTP `500` JSON response.
