@@ -99,7 +99,7 @@ class Minahasa {
   public readonly vhost: VHostManager;
 
   protected readonly config: Required<MinahasaOptions>;
-  private _initialized: boolean = false;
+  private _listening: boolean = false;
   private server: Server | null = null;
 
   constructor(options: MinahasaOptions = {}) {
@@ -117,8 +117,8 @@ class Minahasa {
     this.vhost = new VHostManager(this.config.xPoweredBy, defaultHosts);
   }
 
-  get initialized(): boolean {
-    return this._initialized;
+  get listening(): boolean {
+    return this._listening;
   }
 
   /** @internal */
@@ -130,23 +130,45 @@ class Minahasa {
     });
   }
 
-  public async initialize(): Promise<void> {
-    if (this._initialized) return;
+  public listen(): Promise<Server>;
+  public listen(callback: () => void): Promise<Server>;
+  public listen(port: number, callback?: () => void): Promise<Server>;
+  public listen(host: string, callback?: () => void): Promise<Server>;
+  public listen(host: string, port: number, callback?: () => void): Promise<Server>;
+  public async listen(
+    hostOrPortOrCallback?: string | number | (() => void),
+    portOrCallback?: number | (() => void),
+    callback?: () => void,
+  ): Promise<Server> {
+    let host = this.config.host;
+    let port = this.config.port;
+    let cb = callback;
+
+    if (typeof hostOrPortOrCallback === 'function') {
+      cb = hostOrPortOrCallback;
+    } else if (typeof hostOrPortOrCallback === 'number') {
+      port = hostOrPortOrCallback;
+      if (typeof portOrCallback === 'function') {
+        cb = portOrCallback;
+      }
+    } else if (typeof hostOrPortOrCallback === 'string') {
+      host = hostOrPortOrCallback;
+      if (typeof portOrCallback === 'number') {
+        port = portOrCallback;
+      } else if (typeof portOrCallback === 'function') {
+        cb = portOrCallback;
+      }
+    }
+
+    if (this.server) {
+      return this.server;
+    }
+
+    if (this.server && this._listening) return this.server;
 
     if (process.stdout.isTTY) {
       readline.cursorTo(process.stdout, 0, 0);
       readline.clearScreenDown(process.stdout);
-    }
-
-    this.printBanner(this.config.host, this.config.port);
-    this._initialized = true;
-  }
-
-  public async listen(callback?: () => void): Promise<Server> {
-    await this.initialize();
-
-    if (this.server) {
-      return this.server;
     }
 
     for (const host of this.vhost.list()) {
@@ -164,9 +186,15 @@ class Minahasa {
         if (this.server === server) this.server = null;
         reject(error);
       };
+
       server.once('error', onError);
-      server.listen(this.config.port, this.config.host, () => {
+
+      server.listen(port, host, () => {
         server.off('error', onError);
+
+        this.printBanner(host, port);
+        this._listening = true;
+
         callback?.();
         resolve(server);
       });
