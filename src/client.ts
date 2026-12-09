@@ -101,6 +101,7 @@ class Minahasa {
   protected readonly config: Required<MinahasaOptions>;
   private _listening: boolean = false;
   private server: Server | null = null;
+  private pendingListen: Promise<Server> | null = null;
 
   constructor(options: MinahasaOptions = {}) {
     this.config = {
@@ -131,11 +132,8 @@ class Minahasa {
   }
 
   public async listen(listenOptions?: { printBanner: boolean }): Promise<Server> {
-    if (this.server) {
-      return this.server;
-    }
-
-    if (this.server && this._listening) return this.server;
+    if (this.pendingListen) return this.pendingListen;
+    if (this.server) return this.server;
 
     for (const host of this.vhost.list()) {
       if (host.isRunning) host.prepareOpenapi();
@@ -145,31 +143,37 @@ class Minahasa {
       void this.dispatchRequest(req, res);
     });
 
-    this.server = server;
-
-    return new Promise((resolve, reject) => {
-      const onError = (error: Error) => {
-        if (this.server === server) this.server = null;
-        reject(error);
-      };
-
-      server.once('error', onError);
-
+    this.pendingListen = new Promise<Server>((resolve, reject) => {
+      server.once('error', reject);
       server.listen(this.config.port, this.config.host, () => {
-        server.off('error', onError);
-
-        if (!listenOptions?.printBanner) {
-          this.printBanner(this.config.host, this.config.port);
-        }
-
-        this._listening = true;
-
+        server.off('error', reject);
         resolve(server);
       });
     });
+
+    try {
+      this.server = await this.pendingListen;
+    } finally {
+      this.pendingListen = null;
+    }
+
+    if (!listenOptions?.printBanner) {
+      this.printBanner(this.config.host, this.config.port);
+    }
+
+    this._listening = true;
+    return server;
   }
 
   public async close(): Promise<void> {
+    if (this.pendingListen) {
+      try {
+        await this.pendingListen;
+      } catch {
+        return;
+      }
+    }
+
     if (!this.server) return;
     const activeServer = this.server;
     this.server = null;
