@@ -99,7 +99,6 @@ class Minahasa {
   public readonly vhost: VHostManager;
 
   protected readonly config: Required<MinahasaOptions>;
-  private _listening: boolean = false;
   private server: Server | null = null;
   private pendingListen: Promise<Server> | null = null;
 
@@ -119,7 +118,7 @@ class Minahasa {
   }
 
   get listening(): boolean {
-    return this._listening;
+    return this.server?.listening ?? false;
   }
 
   /** @internal */
@@ -161,7 +160,6 @@ class Minahasa {
       this.printBanner(this.config.host, this.config.port);
     }
 
-    this._listening = true;
     return server;
   }
 
