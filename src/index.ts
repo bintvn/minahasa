@@ -47,6 +47,7 @@ export type {
   RequestEndEvent,
   RequestEndHook,
   RequestHandler,
+  TrustProxy,
   VHostOptions,
 } from './types.js';
 

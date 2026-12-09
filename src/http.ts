@@ -1,14 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { MinahasaRequest, MinahasaResponse } from './types.js';
+import { isIP } from 'node:net';
+import type { MinahasaRequest, MinahasaResponse, TrustProxy } from './types.js';
 
-export function extractHost(req: IncomingMessage, trustProxy = false): string {
-  const forwardedHost = trustProxy ? req.headers['x-forwarded-host'] : undefined;
-  const rawForwarded = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
-  const rawHost =
-    typeof rawForwarded === 'string' && rawForwarded.trim().length > 0
-      ? rawForwarded.split(',')[0]
-      : req.headers.host;
-
+function normalizeHost(rawHost: string | undefined): string {
   const host = rawHost?.trim().toLowerCase() ?? '';
   if (host.startsWith('[')) {
     const closingBracket = host.indexOf(']');
@@ -18,22 +12,28 @@ export function extractHost(req: IncomingMessage, trustProxy = false): string {
   return host.split(':')[0]?.trimEnd() ?? '';
 }
 
-export function extractIp(req: IncomingMessage, trustProxy = false): string {
-  if (trustProxy) {
-    const forwarded = req.headers['x-forwarded-for'];
-
-    if (typeof forwarded === 'string' && forwarded.length > 0) {
-      return forwarded.split(',')[0]?.trim() ?? '';
-    }
-
+function extractForwardedIp(
+  req: IncomingMessage,
+  trustProxy: true | TrustProxy,
+  peer: string,
+): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (trustProxy === true) {
+    if (typeof forwarded === 'string' && forwarded) return forwarded.split(',')[0]?.trim() ?? '';
     const realIp = req.headers['x-real-ip'];
-
-    if (typeof realIp === 'string' && realIp.length > 0) {
-      return realIp.trim();
-    }
+    return typeof realIp === 'string' && realIp ? realIp.trim() : peer;
   }
 
-  return req.socket.remoteAddress ?? '';
+  let address = peer;
+  const values = Array.isArray(forwarded) ? forwarded.join(',') : forwarded;
+  const chain = values?.split(',').reverse() ?? [];
+  for (const [hop, entry] of chain.entries()) {
+    if (hop > 0 && trustProxy(address, hop) !== true) break;
+    const previous = entry.trim();
+    if (!isIP(previous)) break;
+    address = previous;
+  }
+  return address;
 }
 
 function parseQuery(searchParams: URLSearchParams): Record<string, string | string[]> {
@@ -157,22 +157,34 @@ function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBody> {
 export function enhanceRequest(
   req: IncomingMessage,
   id: string,
-  trustProxy: boolean,
+  trustProxy: boolean | TrustProxy,
   maxBodyBytes: number,
 ): MinahasaRequest {
-  const host = extractHost(req, trustProxy);
-  const forwardedProto = trustProxy ? req.headers['x-forwarded-proto'] : undefined;
+  const peer = req.socket.remoteAddress ?? '';
+  const trustedProxy =
+    trustProxy === true ||
+    (typeof trustProxy === 'function' && !!peer && trustProxy(peer, 0) === true)
+      ? trustProxy
+      : false;
+  const headerIndex = trustedProxy === true ? 0 : -1;
+  const hostHeader = trustedProxy && req.headers['x-forwarded-host'];
+  const forwardedHost = Array.isArray(hostHeader) ? hostHeader.at(headerIndex) : hostHeader;
+  const forwardedProto = trustedProxy && req.headers['x-forwarded-proto'];
+  const host = normalizeHost(
+    forwardedHost && forwardedHost.trim()
+      ? forwardedHost.split(',').at(headerIndex)
+      : req.headers.host,
+  );
   const protocol =
-    typeof forwardedProto === 'string' && forwardedProto.length > 0
-      ? forwardedProto.split(',')[0]?.trim() || 'http'
-      : 'http';
+    (typeof forwardedProto === 'string' && forwardedProto.split(',').at(headerIndex)?.trim()) ||
+    'http';
 
   const urlHost = host.includes(':') ? `[${host}]` : host || 'localhost';
   const parsedUrl = new URL(req.url ?? '/', `${protocol}://${urlHost}`);
   let cachedBody: Promise<RawBody> | undefined;
   const enhanced = Object.assign(req, { id }) as RequestWithBodyLimit;
   Object.defineProperty(enhanced, bodyLimitKey, { writable: true });
-  enhanced.ip = extractIp(req, trustProxy);
+  enhanced.ip = trustedProxy === false ? peer : extractForwardedIp(req, trustedProxy, peer);
   enhanced.host = host;
   enhanced.isDefaultHost = false;
   enhanced.path = parsedUrl.pathname;

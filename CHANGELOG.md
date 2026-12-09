@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-09
+
 ### Added
 
 - Add changelog
@@ -17,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configure `maxBodyBytes` for `request.text()`, `request.json()`, and body validation. Route options can override the application limit. Configure HTTP receive and keep-alive timeouts with the application's `http` option.
 - Correlate requests with a generated `request.id` and `X-Request-Id` response header. The optional `onRequestEnd` hook reports timing, routing, status, and completion or abort without exposing request headers or bodies.
 - Mount `app.readinessHandler` on a virtual host with `host.get('/readyz', app.readinessHandler)`. It returns 503 when `readinessCheck` fails or drain begins. Call `app.beginDrain()` to mark readiness unavailable before closing the listener.
+- Set `readinessTimeout` to bound dependency checks. A timed-out probe returns HTTP 503 and aborts the signal passed to `readinessCheck`.
+- Restrict forwarded metadata to trusted proxy addresses and hops with a `trustProxy(address, hop)` function. Client IP resolution stops when the chain reaches an untrusted address.
+- Verify a single SHA-256-checked npm tarball with JavaScript and TypeScript consumers in ESM and CommonJS on Linux and Windows. CI saves the scenario and dependency advisory reports and publishes the tested tarball on a matching version tag.
 
 ### Changed
 

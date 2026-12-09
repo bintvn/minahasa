@@ -12,18 +12,15 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 
 ## Why MinahasaJS?
 
-Modern Node.js already ships with rock-solid primitives (`node:http`, Web Streams, and native `URLPattern`). **MinahasaJS** wraps these native capabilities in a clean, strictly-typed developer experience without pulling in dozens of third-party packages.
-
-- **Native HTTP Core:** The framework uses Node.js modules. The CLI uses Commander.
-- **First-Class TypeScript:** Designed with strict type inference for routes, request parameters, headers, and JSON payloads.
+- **Native HTTP core.** Minahasa uses `node:http` and adds virtual hosts, routing, and middleware. The CLI uses Commander.
+- **TypeScript.** Route schemas infer types for validated requests and JSON responses.
 - **ESM and CommonJS** are supported on Node.js `>= 24.15.0`. Use `import Minahasa from 'minahasa'` in ESM or `const { Minahasa } = require('minahasa')` in CommonJS.
-- **Modular Architecture:** Composable routing and middleware pipeline tailored for scalable RESTful APIs.
 
 ---
 
 ## Installation
 
-> **Note:** `MinahasaJS` is currently in pre-release (`0.x`). Breaking changes may occur between minor versions while the core API stabilizes.
+The public API may change between `0.x` releases. For changes to virtual host registration and OpenAPI configuration, see the [changelog](./CHANGELOG.md).
 
 ```bash
 npm install minahasa
@@ -39,6 +36,8 @@ Create hosts with `server.vhost.create()` and register routes, middleware, route
 the returned host. Set `default: true` to create the fallback host. A request with no matching
 host or fallback receives `404 Virtual Host Not Found`.
 
+The example uses an application-owned `posts` array and `NotFoundError` class. Use [sample-data.ts](./example/src/sample-data.ts) as `post.ts` and [errors.ts](./example/src/errors.ts) as `errors.ts` to run it with the repository's sample data.
+
 ```ts
 import Minahasa from 'minahasa';
 import { posts } from './post.js';
@@ -47,8 +46,6 @@ import { NotFoundError } from './errors.js';
 const server = new Minahasa({
   host: 'localhost',
   port: 3000,
-  // trust nginx/cloudflare proxy
-  trustProxy: true,
 });
 const defaultVhost = server.vhost.create({ default: true });
 
@@ -71,7 +68,7 @@ defaultVhost.get('/posts/:id', (request, response) => {
 
 defaultVhost.onError((error, request, response) => {
   if (error instanceof NotFoundError) {
-    response.status(error.statusCode).json({
+    response.status(404).json({
       success: false,
       error: error.message,
       code: error.code,
@@ -88,7 +85,7 @@ defaultVhost.onError((error, request, response) => {
 });
 
 defaultVhost.onNotFound((request, response) => {
-  response.json({
+  response.status(404).json({
     success: false,
     error: 'Route not found!',
     code: 'ROUTE_NOT_FOUND',
@@ -101,9 +98,50 @@ await server.listen();
 
 ---
 
+## Trusted proxies
+
+Minahasa uses the socket peer address and the HTTP `Host` header by default. To accept forwarded metadata only from specific proxies, pass a `trustProxy` function.
+
+```ts
+const app = new Minahasa({
+  trustProxy(address, hop) {
+    return (hop === 0 && address === '10.0.0.5') || (hop === 1 && address === '10.0.1.5');
+  },
+});
+```
+
+The socket peer is hop zero. Minahasa walks `X-Forwarded-For` from right to left while each proxy is trusted and uses the first untrusted address, or the leftmost address in a fully trusted chain, as `request.ip`. Configure each proxy to append the address of its incoming peer. The trusted socket peer should set `X-Forwarded-Host` and `X-Forwarded-Proto` to the intended values. Minahasa uses their rightmost entries with a trust function. `trustProxy: true` keeps the legacy behavior of accepting forwarding headers from any connection.
+
+## Readiness and graceful shutdown
+
+Mount `app.readinessHandler` on a virtual host and set `readinessTimeout` in milliseconds to bound the time spent waiting for each dependency check.
+
+```ts
+const app = new Minahasa({
+  readinessTimeout: 500,
+  async readinessCheck(signal) {
+    const response = await fetch('http://dependency.internal/health', { signal });
+    return response.ok;
+  },
+});
+const host = app.vhost.create({ default: true });
+host.get('/readyz', app.readinessHandler);
+host.get('/livez', (_request, response) => response.end('alive'));
+```
+
+If the deadline expires, the handler returns HTTP 503 and aborts the signal. Pass the signal to dependency clients that support cancellation. Omitting `readinessTimeout` preserves the existing wait for the check to finish.
+
+Call `app.beginDrain()` to make readiness return 503 while the listener continues serving traffic. After the load balancer stops routing new requests to the instance, call `await app.close({ timeout: 5000 })` to wait up to five seconds for active connections. The result has `forced: true` if the deadline caused any connections to be closed.
+
+## HTTP limits and request logging
+
+Set `maxBodyBytes` on `new Minahasa()` to change the default 1 MiB limit. A route can override it through its `maxBodyBytes` option. The limit counts bytes read by `request.text()`, `request.json()`, and JSON body validation. Set `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds to tune the Node.js listener.
+
+Each request gets a generated `request.id`, also sent as `X-Request-Id` on framework responses. Set `onRequestEnd` to receive the request ID, method, virtual host, route match, duration, status, and completion reason. The event contains metadata only. `statusCode` is `null` if the connection closes before a response, and it is `408` for a native request timeout response observed after dispatch.
+
 ## Route validation and OpenAPI
 
-Route options work on `Router` and `VirtualHost`. Supply a Standard Schema v1 provider for any of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`. The example uses Zod 4.2 or newer, installed by the application. The same route can keep the `get(path, ...handlers)` form when it needs only middleware and handlers. [Standard Schema v1](https://standardschema.dev/schema)
+Route options work on `Router` and `VirtualHost`. Supply a Standard Schema v1 provider for any of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`. Install Zod in your application to run the example. The same route can keep the `get(path, ...handlers)` form when it needs only middleware and handlers. [Standard Schema v1](https://standardschema.dev/schema)
 
 ```ts
 import Minahasa, { Router } from 'minahasa';
@@ -236,8 +274,10 @@ Build your app, then run the CLI against the compiled `.js` setup module.
 npx minahasa generate openapi ./dist/app.js
 ```
 
-The CLI writes one document per running virtual host with OpenAPI enabled. It uses the host's
-OpenAPI options and routes. Files go in `openapi/` next to `dist/`, or in the working directory's
+The CLI writes one document per active virtual host with OpenAPI enabled. Generation can run
+before the HTTP listener starts. See the [virtual host example](./example/src/server.vhost.ts)
+for a module that runs as a server when invoked directly and exports its setup when imported.
+The CLI uses each host's OpenAPI options and routes. Files go in `openapi/` next to `dist/`, or in the working directory's
 `openapi/` when the entry point is outside `dist/`. A default host with an explicit hostname uses
 `default-<first-hostname>.json`, and a default host without one uses `default.json`. Other named
 hosts use `host-<first-hostname>.json`. Hosts with several names share a single file.
@@ -253,7 +293,8 @@ Run `npx minahasa generate openapi --help` for OpenAPI generation options.
   `request.validated` for that handler. Existing request helpers still expose their base values.
 - A configured JSON body accepts `application/json` and `application/*+json` media types. It is
   required by default. Set `bodyRequired: false` to validate an empty body as `undefined`. The shared
-  body reader enforces 1 MiB. Input failures return structured JSON with a location and issue paths.
+  body reader applies the configured byte limit. Input failures return structured JSON with a
+  location and issue paths.
   Statuses are 400 for invalid input, 413 for oversized bodies, and 415 for unsupported media types.
 - With JSON response schemas, the initial response sends with status 200. Use
   `return response.status(201).json(data)` to send with status 201. Each result of `status()`
@@ -266,9 +307,8 @@ Run `npx minahasa generate openapi --help` for OpenAPI generation options.
   methods and `send(string | Buffer)` use the selected status without JSON validation.
   `writeHead(code, ...)` commits its explicit code. Middleware, error handlers and routes without
   JSON response schemas use the legacy response helpers.
-- Validator exceptions, invalid JSON responses and document generation failures can be handled
-  through `onError`. The fallback for these internal failures is a generic 500 JSON response before
-  headers have been sent.
+- Use `onError` to customize error responses. If an unexpected exception remains unhandled and the headers
+  are still pending, Minahasa returns generic HTTP 500 JSON.
 
 ### Viewer integration
 
@@ -291,14 +331,20 @@ init('/docs/openapi.json', {}, document.querySelector('#viewer'));
 
 ## Contributing
 
-Since this project is still in its early architectural phase, major structural changes are underway. Feel free to open an [issue](https://github.com/bintvn/minahasa/issues) to share ideas, report bugs, or discuss API design, or join my [Discrod Server](https://discord.gg/7PNmMxykSF).
+Since this project is still in its early architectural phase, major structural changes are underway. Feel free to open an [issue](https://github.com/bintvn/minahasa/issues) to share ideas, report bugs, or discuss API design, or join my [Discord server](https://discord.gg/7PNmMxykSF).
 
 After installing the development dependencies, run these checks from the repository root.
 
 ```bash
 npm run typecheck
-npm run build
+npm run prepublishOnly
 ```
+
+## npm releases
+
+The [release workflow](./.github/workflows/release.yml) builds one tarball and checks its SHA-256 before each installation. JavaScript and TypeScript consumers exercise ESM and CommonJS on Linux and Windows. The workflow uploads the tarball, its checksum, the test logs, and the npm advisory reports as run artifacts.
+
+Update `package.json`, `package-lock.json`, and the changelog in the release commit. Run the workflow on a pull request or `main` to verify the candidate before pushing the matching `v<version>` tag. The tag run publishes its tested tarball after the matrix passes. Configure npm Trusted Publishing for `release.yml` and the `npm` GitHub environment with direct publishing enabled. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
 ---
 

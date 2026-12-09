@@ -13,7 +13,8 @@ export type JSONResponseStatus = Exclude<
 export type MinahasaOptions = {
   port?: number;
   host?: string;
-  trustProxy?: boolean;
+  /** Select trusted proxy addresses and hops, or trust forwarding from all peers. Defaults to false. */
+  trustProxy?: boolean | TrustProxy;
   /** Maximum bytes read by the body helpers. Defaults to 1 MiB. */
   maxBodyBytes?: number;
   http?: HttpTimeoutOptions;
@@ -21,6 +22,8 @@ export type MinahasaOptions = {
   onRequestEnd?: RequestEndHook;
   /** Return true when the dependencies needed to receive traffic are ready. */
   readinessCheck?: ReadinessCheck;
+  /** Maximum time in milliseconds to wait for a readiness check. */
+  readinessTimeout?: number;
   /**
    * Set X-Powered-By on response headers
    * @type {string | boolean}
@@ -51,7 +54,10 @@ export type RequestEndEvent = {
 
 export type RequestEndHook = (event: RequestEndEvent) => void | Promise<void>;
 
-export type ReadinessCheck = () => boolean | Promise<boolean>;
+export type ReadinessCheck = (signal: AbortSignal) => boolean | Promise<boolean>;
+
+/** Return true to trust the address at this hop. The socket peer is hop zero. */
+export type TrustProxy = (address: string, hop: number) => boolean;
 
 export type CloseOptions = {
   /** Time in milliseconds to drain connections before forcing them closed. */

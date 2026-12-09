@@ -135,8 +135,18 @@ class Minahasa {
       http: { ...options.http },
       ...(options.onRequestEnd === undefined ? {} : { onRequestEnd: options.onRequestEnd }),
       ...(options.readinessCheck === undefined ? {} : { readinessCheck: options.readinessCheck }),
+      ...(options.readinessTimeout === undefined
+        ? {}
+        : { readinessTimeout: options.readinessTimeout }),
     };
     validateBodyLimit(this.config.maxBodyBytes);
+    const timeout = this.config.readinessTimeout;
+    if (
+      timeout !== undefined &&
+      (!Number.isInteger(timeout) || timeout < 1 || timeout > 2 ** 31 - 1)
+    ) {
+      throw new RangeError('readinessTimeout must be an integer from 1 to 2147483647 milliseconds');
+    }
 
     const defaultHosts = [this.config.host, 'localhost', '127.0.0.1']
       .map((h) => h.trim().toLowerCase())
@@ -166,12 +176,30 @@ class Minahasa {
     const server = this.server;
     if (this.draining || !server?.listening) return false;
 
+    const { readinessCheck, readinessTimeout } = this.config;
+    if (!readinessCheck) return true;
+
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const check = this.config.readinessCheck;
-      const ready = check === undefined || (await check()) === true;
-      return ready && !this.draining && this.server === server && server.listening;
+      const check = readinessCheck(controller.signal);
+      const ready =
+        readinessTimeout === undefined
+          ? await check
+          : await Promise.race([
+              check,
+              new Promise<false>((resolve) => {
+                timer = setTimeout(() => {
+                  resolve(false);
+                  controller.abort(new DOMException('Readiness check timed out', 'TimeoutError'));
+                }, readinessTimeout);
+              }),
+            ]);
+      return ready === true && !this.draining && this.server === server && server.listening;
     } catch {
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
