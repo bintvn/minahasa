@@ -1,6 +1,13 @@
-import Minahasa, { cors, helmet, Router } from 'minahasa';
-import { posts } from './post.js';
-import { NotFoundError } from './errors.js';
+import Minahasa from 'minahasa';
+import {
+  getPostById,
+  getPosts,
+  getUserById,
+  getUserPosts,
+  getUsers,
+  getUserWithPost,
+} from './sample-data.js';
+import { handleOnError, NotFoundError } from './errors.js';
 
 const server = new Minahasa({
   host: 'localhost',
@@ -14,35 +21,52 @@ server.get('/', (request, response) => {
 });
 
 server.get('/posts', (request, response) => {
-  response.json({ success: true, data: posts });
+  response.json({ success: true, data: getPosts() });
 });
 
 server.get('/posts/:id', (request, response) => {
   const id = request.params.id;
-  const data = posts.find((post) => post.id === id);
+  const data = getPostById(id);
 
   if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
 
   response.json({ success: true, data });
 });
 
-server.onError((error, request, response) => {
-  if (error instanceof NotFoundError) {
-    response.status(error.statusCode).json({
-      success: false,
-      error: error.message,
-      code: error.code,
-    });
-
-    return;
-  }
-
-  console.error(error);
-
-  response
-    .status(500)
-    .json({ success: false, error: 'Error! Please check console!', code: 'INTERNAL_SERVER_ERROR' });
+server.get('/users', (request, response) => {
+  response.json({ success: true, data: getUsers() });
 });
+
+server.get('/users/:id', (request, response) => {
+  const id = request.params.id;
+  const data = getUserById(id);
+
+  if (!data) throw new NotFoundError(`User with ID ${id} is not found!`);
+
+  response.json({ success: true, data });
+});
+
+server.get('/users/:id/post/:postId', (request, response) => {
+  const userId = request.params.id;
+  const postId = request.params.postId;
+  const data = getUserWithPost(userId, postId);
+
+  if (!data)
+    throw new NotFoundError(`User with ID ${userId} and Post with ID ${postId} is not found!`);
+
+  response.json({ success: true, data });
+});
+
+server.get('/users/:id/posts', (request, response) => {
+  const id = request.params.id;
+  const data = getUserPosts(id);
+
+  if (!data) throw new NotFoundError(`User with ID ${id} is not found!`);
+
+  response.json({ success: true, data });
+});
+
+server.onError(handleOnError);
 
 server.onNotFound((request, response) => {
   response.json({

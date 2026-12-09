@@ -1,6 +1,7 @@
 import Minahasa, { cors, helmet, Router } from 'minahasa';
 import { logger } from './utils/logger.js';
-import { posts } from './post.js';
+import { getPostById, getPosts } from './sample-data.js';
+import { handleOnError, NotFoundError } from './errors.js';
 
 const server = new Minahasa({
   host: 'localhost',
@@ -30,31 +31,21 @@ defaultVhost.get('/', (request, response) => {
 const router = new Router();
 
 router.get('/posts', (request, response) => {
-  response.json({ success: true, data: posts });
+  response.json({ success: true, data: getPosts() });
 });
 
 router.get('/posts/:id', (request, response) => {
   const id = request.params.id;
-  const data = posts.find((post) => post.id === id);
+  const data = getPostById(id);
 
-  if (!data) {
-    response.status(404).json({
-      success: false,
-      code: 'POST_NOT_FOUND',
-      error: `Post with ID ${id} is not found!`,
-    });
-  }
+  if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
 
   response.json({ success: true, data });
 });
 
 defaultVhost.router.add(router);
 
-defaultVhost.onError((error, request, response) => {
-  console.error(error);
-
-  response.json({ success: false, message: 'Error! Please check console!' });
-});
+defaultVhost.onError(handleOnError);
 
 defaultVhost.onNotFound((request, response) => {
   response.json({
