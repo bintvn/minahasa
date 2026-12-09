@@ -351,11 +351,7 @@ class Minahasa {
         return;
       }
 
-      const message = error instanceof Error ? error.message : 'Internal Server Error';
-      response.status(500).json({
-        error: 'Internal Server Error',
-        message,
-      });
+      response.status(500).json({ error: 'Internal Server Error' });
     }
   }
 
