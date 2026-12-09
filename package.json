@@ -1,8 +1,11 @@
 {
   "name": "minahasa",
   "version": "0.0.2",
-  "description": "Zero dependencies backend for building RESTfull API and HTTP Server",
+  "description": "HTTP server and REST API framework with a development CLI",
   "type": "module",
+  "bin": {
+    "minahasa": "dist/esm/bin/cli.js"
+  },
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
@@ -42,7 +45,7 @@
     "nodejs",
     "backend",
     "http-server",
-    "zero-dependencies"
+    "openapi"
   ],
   "author": "Bintan <hello@bintvn.co>",
   "license": "MIT",
@@ -55,10 +58,14 @@
   },
   "homepage": "https://github.com/bintvn/minahasa#readme",
   "devDependencies": {
+    "@commander-js/extra-typings": "^15.1.0",
     "@redocly/openapi-core": "2.88.0",
     "@types/node": "^26.6.11",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "zod": "4.6.7"
+  },
+  "dependencies": {
+    "commander": "^15.1.0"
   }
 }

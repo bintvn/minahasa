@@ -2,11 +2,19 @@ import http from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import readline from 'node:readline';
 import { enhanceRequest, enhanceResponse, PayloadTooLargeError } from './http.js';
+import type { OpenapiDocument } from './openapi-types.js';
 import { InternalRouteError } from './route-contract.js';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
 import { VirtualHost } from './vhost.js';
 import type { MinahasaOptions, NotFoundHandler, VHostOptions } from './types.js';
+
+const minahasaDefaultOptions: Required<MinahasaOptions> = {
+  host: 'localhost',
+  port: 3000,
+  trustProxy: false,
+  xPoweredBy: 'MinahasaJS',
+};
 
 class VHostManager {
   private readonly vhosts: VirtualHost[] = [];
@@ -96,10 +104,10 @@ class Minahasa {
 
   constructor(options: MinahasaOptions = {}) {
     this.config = {
-      host: options.host ?? '0.0.0.0',
-      port: options.port ?? 3000,
-      trustProxy: options.trustProxy ?? false,
-      xPoweredBy: options.xPoweredBy ?? 'MinahasaJS',
+      host: options.host ?? minahasaDefaultOptions.host,
+      port: options.port ?? minahasaDefaultOptions.port,
+      trustProxy: options.trustProxy ?? minahasaDefaultOptions.trustProxy,
+      xPoweredBy: options.xPoweredBy ?? minahasaDefaultOptions.xPoweredBy,
     };
 
     const defaultHosts = [this.config.host, 'localhost', '127.0.0.1']
@@ -111,6 +119,15 @@ class Minahasa {
 
   get initialized(): boolean {
     return this._initialized;
+  }
+
+  /** @internal */
+  public generateOpenapiDocuments(): { host: VirtualHost; document: OpenapiDocument }[] {
+    return this.vhost.list().flatMap((host) => {
+      if (!host.isRunning) return [];
+      const document = host.generateOpenapiDocument();
+      return document === undefined ? [] : [{ host, document }];
+    });
   }
 
   public async initialize(): Promise<void> {
@@ -238,5 +255,5 @@ class Minahasa {
   }
 }
 
-export { Minahasa, VHostManager, type MinahasaOptions };
+export { minahasaDefaultOptions, Minahasa, VHostManager, type MinahasaOptions };
 export default Minahasa;

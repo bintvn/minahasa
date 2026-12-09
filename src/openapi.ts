@@ -571,7 +571,11 @@ export class Openapi {
   ) {}
 
   public async generateFile(path: string): Promise<void> {
-    const document = Openapi.generate(this.routes, this.options);
+    await Openapi.writeDocument(Openapi.generate(this.routes, this.options), path);
+  }
+
+  /** @internal */
+  public static async writeDocument(document: OpenapiDocument, path: string): Promise<void> {
     const destination = resolve(path);
     const directory = dirname(destination);
 

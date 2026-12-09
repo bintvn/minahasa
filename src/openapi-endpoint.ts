@@ -1,6 +1,6 @@
 import { InternalRouteError } from './route-contract.js';
 import { Openapi } from './openapi.js';
-import type { OpenapiHttpOptions, OpenapiOptions } from './openapi-types.js';
+import type { OpenapiDocument, OpenapiHttpOptions, OpenapiOptions } from './openapi-types.js';
 import type { MinahasaRequest, MinahasaResponse } from './types.js';
 import { copyJSON } from './utils/json.js';
 import { normalizePath } from './utils/path.js';
@@ -69,11 +69,15 @@ export class OpenapiEndpoint {
     response.end(json);
   }
 
+  public generate(host: VirtualHost): OpenapiDocument {
+    return Openapi.generate(host.getRouteDescriptors(), this.options);
+  }
+
   private documentFor(host: VirtualHost): string {
     const version = host.getRouteVersion();
     const previous = this.cache;
     if (previous?.version === version) return previous.json;
-    const json = JSON.stringify(Openapi.generate(host.getRouteDescriptors(), this.options));
+    const json = JSON.stringify(this.generate(host));
     this.cache = { version, json };
     return json;
   }

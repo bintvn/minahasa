@@ -93,4 +93,4 @@ unknownVhost.use((request, response) => {
   });
 });
 
-await server.listen();
+export default server;

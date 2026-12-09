@@ -2,12 +2,11 @@
 
 > **Status:** 🚧 **Under Active Development** — APIs are evolving and not yet recommended for production workloads.
 
-A lightweight, **zero-dependency** HTTP server and RESTful API framework for Node.js, built from the ground up in pure TypeScript (ESM).
+A lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript.
 
 [![npm version](https://img.shields.io/npm/v/minahasa.svg?style=flat-square)](https://www.npmjs.com/package/minahasa)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0+-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg?style=flat-square)](#)
 
 ---
 
@@ -15,7 +14,7 @@ A lightweight, **zero-dependency** HTTP server and RESTful API framework for Nod
 
 Modern Node.js already ships with rock-solid primitives (`node:http`, Web Streams, and native `URLPattern`). **MinahasaJS** wraps these native capabilities in a clean, strictly-typed developer experience without pulling in dozens of third-party packages.
 
-- **Zero Dependencies:** Built strictly on native Node.js modules—fast installs, tiny footprint, and zero supply-chain bloat.
+- **Native HTTP Core:** The framework uses Node.js modules. The CLI uses Commander.
 - **First-Class TypeScript:** Designed with strict type inference for routes, request parameters, headers, and JSON payloads.
 - **Pure ESM:** Native ES Modules targeting modern Node.js runtimes (`>= 24.15.0`).
 - **Modular Architecture:** Composable routing and middleware pipeline tailored for scalable RESTful APIs.
@@ -206,6 +205,46 @@ To export the document to a file, pass the route snapshot and optional document 
 ```ts
 await new Openapi(routes, { info: { title: 'Echo API' } }).generateFile('./docs/openapi.json');
 ```
+
+### Generate OpenAPI from the CLI
+
+Export the configured Minahasa instance as the default export of a setup module. Create the hosts
+and register the routes in that module. Import the same instance from a separate server entry
+point to call `listen()`.
+
+```ts
+// src/app.ts
+import Minahasa from 'minahasa';
+
+const app = new Minahasa();
+const host = app.vhost.create({ default: true, openapi: true });
+host.get('/health', (_request, response) => response.json({ ok: true }));
+
+export default app;
+```
+
+```ts
+// src/server.ts
+import app from './app.js';
+
+await app.listen();
+```
+
+Build your app, then run the CLI against the compiled `.js` setup module.
+
+```sh
+npx minahasa generate openapi ./dist/app.js
+```
+
+The CLI writes one document per running virtual host with OpenAPI enabled. It uses the host's
+OpenAPI options and routes. Files go in `openapi/` next to `dist/`, or in the working directory's
+`openapi/` when the entry point is outside `dist/`. A default host with an explicit hostname uses
+`default-<first-hostname>.json`, and a default host without one uses `default.json`. Other named
+hosts use `host-<first-hostname>.json`. Hosts with several names share a single file.
+
+Run `npx minahasa`, `npx minahasa -h`, or `npx minahasa --help` for general help.
+`npx minahasa dev --help` lists the development command's `-p, --port` and `-h, --host` options.
+The development command currently prints a startup message and exits.
 
 ### HTTP behavior
 

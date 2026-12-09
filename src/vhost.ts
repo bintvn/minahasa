@@ -1,4 +1,5 @@
 import { OpenapiEndpoint } from './openapi-endpoint.js';
+import type { OpenapiDocument } from './openapi-types.js';
 import { InternalRouteError } from './route-contract.js';
 import { Router } from './router.js';
 import type { RouteRegistration } from './router.js';
@@ -63,6 +64,8 @@ class VirtualHostRouterManager {
 
 class VirtualHost {
   public readonly hosts: string[];
+  /** @internal */
+  public readonly configuredHostname: string | undefined;
   public readonly isDefault: boolean;
   public readonly xPoweredBy: string | false;
   public readonly router: VirtualHostRouterManager;
@@ -86,10 +89,10 @@ class VirtualHost {
 
     this.isDefault = options.default ?? false;
 
-    const combinedHosts = this.isDefault ? [...defaultHosts, ...rawHosts] : rawHosts;
-    this.hosts = Array.from(
-      new Set(combinedHosts.map((h) => h.trim().toLowerCase()).filter(Boolean)),
-    );
+    const fallbackHosts = this.isDefault ? defaultHosts : [];
+    const hostnames = [...fallbackHosts, ...rawHosts].map((host) => host.trim().toLowerCase());
+    this.configuredHostname = hostnames.slice(fallbackHosts.length).find(Boolean);
+    this.hosts = Array.from(new Set(hostnames.filter(Boolean)));
     this.xPoweredBy = options.xPoweredBy !== undefined ? options.xPoweredBy : defaultXPoweredBy;
     this._running = options.autoStart ?? true;
     this.openapi = OpenapiEndpoint.from(options.openapi);
@@ -366,6 +369,11 @@ class VirtualHost {
   /** @internal */
   public prepareOpenapi(): void {
     this.openapi?.prepare(this);
+  }
+
+  /** @internal */
+  public generateOpenapiDocument(): OpenapiDocument | undefined {
+    return this.openapi?.generate(this);
   }
 
   public async handle(

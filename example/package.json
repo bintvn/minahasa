@@ -4,8 +4,11 @@
   "description": "",
   "main": "dist/server.minimal.js",
   "scripts": {
+    "build": "npm run clean && tsc",
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
     "dev": "tsx watch --include ../dist/**/* ./src/server.minimal.js",
     "dev:vhost": "tsx watch --include ../dist/**/* ./src/server.vhost.js",
+    "generate:openapi": "minahasa generate openapi ./dist/server.vhost.js",
     "start": "node ./dist/server.minimal.js",
     "start:vhost": "node ./dist/server.vhost.js",
     "typecheck": "tsc --noEmit"
