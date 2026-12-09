@@ -114,7 +114,11 @@ export function cors(options: CorsOptions = {}): RequestHandler {
       response.setHeader('Access-Control-Expose-Headers', exposedHeadersValue);
     }
 
-    if ((request.method ?? '').toUpperCase() === 'OPTIONS') {
+    const isPreflight =
+      (request.method ?? '').toUpperCase() === 'OPTIONS' &&
+      requestOrigin &&
+      request.headers['access-control-request-method'];
+    if (isPreflight) {
       if (methodsHeader) {
         response.setHeader('Access-Control-Allow-Methods', methodsHeader);
       }

@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reset the content type and length of a pending response before sending fallback HTTP 500 JSON.
 - Apply the active route's body limit when a Minahasa application and its routers mix ESM and CommonJS.
 - Keep text files on LF in Windows checkouts so the release format check can run with `core.autocrlf=true`.
+- Pass ordinary `OPTIONS` requests through CORS middleware to their registered handlers.
 
 ## [0.0.2] - 2026-12-08
 
