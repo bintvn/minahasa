@@ -156,7 +156,7 @@ class Minahasa {
       this.pendingListen = null;
     }
 
-    if (!listenOptions?.printBanner) {
+    if (listenOptions?.printBanner ?? true) {
       this.printBanner(this.config.host, this.config.port);
     }
 
