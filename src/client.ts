@@ -12,7 +12,6 @@ import {
 } from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
 import { observeRequest } from './request-observation.js';
-import { InternalRouteError } from './route-contract.js';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
 import { getSelfVersion } from './utils/package-info.js';
 import { VirtualHost } from './vhost.js';
@@ -344,13 +343,9 @@ class Minahasa {
         response.status(413).json({ error: error.message, location: 'body', issues: [] });
         return;
       }
-      if (error instanceof InternalRouteError) {
-        response.removeHeader('Content-Length');
-        response.setHeader('Content-Type', 'application/json; charset=utf-8');
-        response.status(500).json({ error: 'Internal Server Error' });
-        return;
-      }
 
+      response.removeHeader('Content-Length');
+      response.setHeader('Content-Type', 'application/json; charset=utf-8');
       response.status(500).json({ error: 'Internal Server Error' });
     }
   }

@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document both ESM and CommonJS package entry points in the README.
 - Replace outdated README test commands with the repository's typecheck and build commands.
 - Return a generic fallback HTTP 500 response when an exception goes unhandled. Custom `onError` handlers can still define the response.
+- Reset the content type and length of a pending response before sending fallback HTTP 500 JSON.
 
 ## [0.0.2] - 2026-12-08
 
