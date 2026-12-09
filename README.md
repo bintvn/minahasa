@@ -127,10 +127,10 @@ const users = new Router();
 users.post('/users/:id', {
   schema: {
     params: z.object({ id: z.string() }),
-    query: z.object({ page: z.string().pipe(z.coerce.number().int().positive()) }),
+    query: z.object({ page: z.string().pipe(z.coerce.number<string>().int().positive()) }),
     body: z.object({ name: z.string().min(1) }),
     responses: {
-      201: z.object({ id: z.string(), page: z.string().pipe(z.coerce.number()) }),
+      201: z.object({ id: z.string(), page: z.string().pipe(z.coerce.number<string>()) }),
     },
   },
   openapi: { summary: 'Create a user', operationId: 'createUser' },
