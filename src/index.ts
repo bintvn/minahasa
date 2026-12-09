@@ -7,6 +7,22 @@ import { VirtualHost, VirtualHostRouterManager } from './vhost.js';
 export { Minahasa, Router, VHostManager, VirtualHost, VirtualHostRouterManager, cors, helmet };
 
 export type { CorsOptions, CustomOrigin, StaticOrigin } from './middlewares/cors.js';
+export { Schema } from './schema.js';
+export { Openapi } from './openapi.js';
+export { defineRoute } from './route-types.js';
+export type * from './schema.js';
+export type {
+  RequestSchemaLocation,
+  RouteDescriptor,
+  RouteHandler,
+  RouteOptions,
+  RouteSchema,
+  SchemalessRouteOptions,
+  SchemaRouteOptions,
+  ValidatedRequest,
+  ValidatedResponse,
+} from './route-types.js';
+export type * from './openapi-types.js';
 
 export type {
   ContentSecurityPolicyOptions,

@@ -45,7 +45,6 @@ function getCurrentModuleDir(): string | null {
   const stack = new Error().stack;
 
   if (typeof stack === 'string') {
-    // Mencocokkan file:///... hingga sebelum :line:column
     const match = /(file:\/\/\/.+?):\d+:\d+/.exec(stack);
     const fileUrl = match?.[1];
     if (fileUrl !== undefined) {

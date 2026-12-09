@@ -1,10 +1,20 @@
+import { InternalRouteError } from './route-contract.js';
 import { Router } from './router.js';
+import type { RouteRegistration } from './router.js';
+import type {
+  RouteDescriptor,
+  RouteSchema,
+  SchemalessRouteOptions,
+  SchemaRouteOptions,
+} from './route-types.js';
 import type {
   ErrorHandler,
+  HttpMethod,
   MinahasaRequest,
   MinahasaResponse,
   NotFoundHandler,
   RequestHandler,
+  RequestShape,
   VHostOptions,
 } from './types.js';
 
@@ -58,6 +68,7 @@ class VirtualHost {
 
   private _running: boolean;
   private readonly layers: PipelineLayer[] = [];
+  private layerVersion = 0;
   private errorHandler: ErrorHandler | null = null;
   private notFoundHandler: NotFoundHandler | null = null;
   private readonly getFallbackNotFoundHandler: () => NotFoundHandler | null;
@@ -87,6 +98,7 @@ class VirtualHost {
           kind: 'mounted',
           entry: { router, prefix, enabled: true },
         });
+        this.layerVersion++;
       },
       onDelete: (target) => {
         const before = this.layers.length;
@@ -96,13 +108,18 @@ class VirtualHost {
             this.layers.splice(i, 1);
           }
         }
-        return this.layers.length !== before;
+        if (this.layers.length === before) return false;
+        this.layerVersion++;
+        return true;
       },
       onSetEnabled: (target, enabled) => {
         let updated = false;
         for (const layer of this.layers) {
           if (layer.kind === 'mounted' && layer.entry.router === target) {
-            layer.entry.enabled = enabled;
+            if (layer.entry.enabled !== enabled) {
+              layer.entry.enabled = enabled;
+              this.layerVersion++;
+            }
             updated = true;
           }
         }
@@ -150,44 +167,140 @@ class VirtualHost {
     return this;
   }
 
-  public get(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().get(path, ...handlers);
-    return this;
+  public get(path: string, ...handlers: RequestHandler[]): this;
+  public get<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public get<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public get<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public get(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('GET', path, registration);
   }
 
-  public post(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().post(path, ...handlers);
-    return this;
+  public post(path: string, ...handlers: RequestHandler[]): this;
+  public post<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public post<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public post<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public post(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('POST', path, registration);
   }
 
-  public put(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().put(path, ...handlers);
-    return this;
+  public put(path: string, ...handlers: RequestHandler[]): this;
+  public put<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public put<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public put<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public put(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('PUT', path, registration);
   }
 
-  public patch(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().patch(path, ...handlers);
-    return this;
+  public patch(path: string, ...handlers: RequestHandler[]): this;
+  public patch<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public patch<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public patch<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public patch(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('PATCH', path, registration);
   }
 
-  public delete(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().delete(path, ...handlers);
-    return this;
+  public delete(path: string, ...handlers: RequestHandler[]): this;
+  public delete<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public delete<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public delete<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public delete(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('DELETE', path, registration);
   }
 
-  public options(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().options(path, ...handlers);
-    return this;
+  public options(path: string, ...handlers: RequestHandler[]): this;
+  public options<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public options<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public options<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public options(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('OPTIONS', path, registration);
   }
 
-  public head(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().head(path, ...handlers);
-    return this;
+  public head(path: string, ...handlers: RequestHandler[]): this;
+  public head<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public head<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape, never>,
+  ): this;
+  public head<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public head(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('HEAD', path, registration);
   }
 
-  public all(path: string, ...handlers: RequestHandler[]): this {
-    this.getOrCreateTailDirectRouter().all(path, ...handlers);
-    return this;
+  public all(path: string, ...handlers: RequestHandler[]): this;
+  public all<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public all<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public all<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public all(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('ALL', path, registration);
   }
 
   public matchesHost(hostname: string): 'exact' | 'wildcard' | 'catchall' | null {
@@ -211,7 +324,47 @@ class VirtualHost {
     return best;
   }
 
-  public async handle(request: MinahasaRequest, response: MinahasaResponse): Promise<void> {
+  /** @internal */
+  public registerEndpoint(method: HttpMethod, path: string, registration: RouteRegistration): this {
+    this.getOrCreateTailDirectRouter().registerEndpoint(method, path, registration);
+    return this;
+  }
+
+  public getRouteDescriptors(): RouteDescriptor[] {
+    return this.layers.flatMap((layer) => {
+      if (layer.kind === 'direct') return layer.router.getRouteDescriptors();
+      const { enabled, router, prefix } = layer.entry;
+      return enabled ? router.getRouteDescriptors(prefix) : [];
+    });
+  }
+
+  /** @internal */
+  public getRouteVersion(): string {
+    return [
+      this.layerVersion,
+      ...this.layers.map(
+        (layer) => (layer.kind === 'direct' ? layer.router : layer.entry.router).getRoutes().length,
+      ),
+    ].join(':');
+  }
+
+  /** @internal */
+  public findEndpoint(method: string, path: string): string | undefined {
+    for (const layer of this.layers) {
+      const route =
+        layer.kind === 'direct'
+          ? layer.router.findEndpoint(method, path)
+          : layer.entry.router.findEndpoint(method, path, layer.entry.prefix, !layer.entry.enabled);
+      if (route) return route;
+    }
+    return undefined;
+  }
+
+  public async handle(
+    request: MinahasaRequest,
+    response: MinahasaResponse,
+    beforeNotFound?: RequestHandler,
+  ): Promise<void> {
     request.isDefaultHost = this.isDefault;
 
     if (this.xPoweredBy) {
@@ -252,6 +405,11 @@ class VirtualHost {
         }
       }
 
+      if (beforeNotFound) {
+        await beforeNotFound(request, response, () => {});
+        if (response.writableEnded) return;
+      }
+
       if (!response.writableEnded) {
         const handler = this.notFoundHandler ?? this.getFallbackNotFoundHandler();
 
@@ -267,7 +425,7 @@ class VirtualHost {
         });
       }
     } catch (error) {
-      if (response.writableEnded) return;
+      if (response.writableEnded && !(error instanceof InternalRouteError)) return;
 
       if (this.errorHandler) {
         await this.errorHandler(error, request, response, async (nextError?: unknown) => {
@@ -289,6 +447,7 @@ class VirtualHost {
     }
     const router = new Router();
     this.layers.push({ kind: 'direct', router });
+    this.layerVersion++;
     return router;
   }
 }

@@ -28,46 +28,98 @@ export function extractIp(req: IncomingMessage, trustProxy = false): string {
       return realIp.trim();
     }
   }
+
   return req.socket.remoteAddress ?? '';
 }
 
 function parseQuery(searchParams: URLSearchParams): Record<string, string | string[]> {
   const query: Record<string, string | string[]> = {};
+
   for (const [key, value] of searchParams.entries()) {
-    const existing = query[key];
+    const existing = Object.hasOwn(query, key) ? query[key] : undefined;
+
     if (existing === undefined) {
-      query[key] = value;
+      Object.defineProperty(query, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
     } else if (Array.isArray(existing)) {
       existing.push(value);
     } else {
       query[key] = [existing, value];
     }
   }
+
   return query;
+}
+
+export class PayloadTooLargeError extends Error {
+  constructor() {
+    super('Payload Too Large');
+  }
 }
 
 function readRawBody(req: IncomingMessage, maxBytes = 1024 * 1024): Promise<string> {
   return new Promise((resolve, reject) => {
+    if (req.readableEnded) {
+      resolve('');
+
+      return;
+    }
+
+    if (req.destroyed || req.readableAborted) {
+      reject(new Error('Request body was aborted.'));
+      return;
+    }
+
     const chunks: Buffer[] = [];
     let totalBytes = 0;
 
-    req.on('data', (chunk: Buffer) => {
-      totalBytes += chunk.length;
+    function onData(chunk: Buffer | string) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += bytes.length;
+
       if (totalBytes > maxBytes) {
-        req.destroy();
-        reject(new Error('Payload Too Large'));
+        chunks.length = 0;
+
+        req.off('data', onData);
+        req.resume();
+
+        reject(new PayloadTooLargeError());
+
         return;
       }
-      chunks.push(chunk);
-    });
 
-    req.on('end', () => {
+      chunks.push(bytes);
+    }
+
+    function cleanup() {
+      req.off('data', onData);
+      req.off('end', onEnd);
+      req.off('error', onError);
+      req.off('close', onClose);
+    }
+
+    function onEnd() {
+      cleanup();
       resolve(Buffer.concat(chunks).toString('utf8'));
-    });
+    }
 
-    req.on('error', (err) => {
-      reject(err);
-    });
+    function onError(error: Error) {
+      cleanup();
+      reject(error);
+    }
+
+    function onClose() {
+      onError(new Error('Request body was aborted.'));
+    }
+
+    req.on('data', onData);
+    req.once('end', onEnd);
+    req.once('error', onError);
+    req.once('close', onClose);
   });
 }
 
@@ -81,7 +133,6 @@ export function enhanceRequest(req: IncomingMessage, trustProxy = false): Minaha
 
   const parsedUrl = new URL(req.url ?? '/', `${protocol}://${host || 'localhost'}`);
   let cachedBody: Promise<string> | null = null;
-
   const enhanced = req as MinahasaRequest;
   enhanced.ip = extractIp(req, trustProxy);
   enhanced.host = host;
@@ -94,12 +145,15 @@ export function enhanceRequest(req: IncomingMessage, trustProxy = false): Minaha
     if (!cachedBody) {
       cachedBody = readRawBody(req);
     }
+
     return cachedBody;
   };
 
   enhanced.json = async <T = unknown>(): Promise<T> => {
     const raw = await enhanced.text();
+
     if (!raw) return {} as T;
+
     return JSON.parse(raw) as T;
   };
 
@@ -111,6 +165,7 @@ export function enhanceResponse(res: ServerResponse): MinahasaResponse {
 
   enhanced.status = (code: number): MinahasaResponse => {
     res.statusCode = code;
+
     return enhanced;
   };
 
@@ -119,6 +174,7 @@ export function enhanceResponse(res: ServerResponse): MinahasaResponse {
     if (!res.hasHeader('Content-Type')) {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
     }
+
     res.end(JSON.stringify(data));
   };
 
@@ -126,16 +182,27 @@ export function enhanceResponse(res: ServerResponse): MinahasaResponse {
     if (res.writableEnded) return;
     if (typeof body === 'object' && !Buffer.isBuffer(body)) {
       enhanced.json(body);
+
       return;
     }
+
     if (!res.hasHeader('Content-Type')) {
       res.setHeader(
         'Content-Type',
         Buffer.isBuffer(body) ? 'application/octet-stream' : 'text/plain; charset=utf-8',
       );
     }
+
     res.end(body);
   };
 
   return enhanced;
+}
+
+export function endJSON(response: MinahasaResponse, json: string): void {
+  if (!response.hasHeader('Content-Type')) {
+    response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  }
+
+  response.end(json);
 }

@@ -97,6 +97,167 @@ await server.listen();
 
 ---
 
+## Route validation and OpenAPI
+
+Route options work on `Router`, `VirtualHost`, and `Minahasa`. Supply a Standard Schema v1 provider for any of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`. The example uses Zod 4.2 or newer, installed by the application. The same route can keep the `get(path, ...handlers)` form when it needs only middleware and handlers. [Standard Schema v1](https://standardschema.dev/schema)
+
+```ts
+import Minahasa, { Router } from 'minahasa';
+import { z } from 'zod';
+
+const app = new Minahasa({
+  host: '127.0.0.1',
+  port: 3000,
+  openapi: {
+    endpoint: '/docs/openapi.json',
+    includeUndocumented: false,
+    info: { title: 'Users API', version: '1.0.0' },
+    servers: [{ url: '/' }],
+  },
+});
+const host = app.vhost.create({ host: 'api.example.test', autoStart: true });
+const users = new Router();
+
+users.post('/users/:id', {
+  schema: {
+    params: z.object({ id: z.string() }),
+    query: z.object({ page: z.string().pipe(z.coerce.number().int().positive()) }),
+    body: z.object({ name: z.string().min(1) }),
+    responses: {
+      201: z.object({ id: z.string(), page: z.string().pipe(z.coerce.number()) }),
+    },
+  },
+  openapi: { summary: 'Create a user', operationId: 'createUser' },
+  handler(request, response) {
+    const { params, query } = request.validated;
+    return response.status(201).json({ id: params.id, page: String(query.page) });
+  },
+});
+
+host.router.add(users, '/api/v1');
+await app.listen();
+```
+
+For options declared before registration, use `defineRoute({ schema, handler })` to infer the
+validated request and response types. If the schema already has a name, the options can also use
+`satisfies RouteOptions<typeof schema>`. Use plain `RouteOptions` for metadata and handlers without
+a schema. Those handlers receive an empty `request.validated` object.
+
+The selected host serves its own document. With the example running locally, use
+`curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json`.
+Set `openapi: true` for the default `GET /openapi.json`. Documentation is off by default.
+With `includeUndocumented: true`, concrete endpoints are discovered unless their route sets
+`openapi: false`. With `includeUndocumented: false`, set `openapi: true` or provide metadata to
+include an endpoint. `use()` is middleware. `all()` and routes with a `*` segment are skipped by
+automatic discovery. Explicitly opting those routes in is a configuration error. OpenAPI detects
+ambiguous templates, duplicate operations and duplicate explicit operation IDs. The initial document
+and endpoint collisions are checked before the server binds. Route and mount changes refresh that
+host’s document on its next access. [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html)
+
+### Manual schemas and standalone generation
+
+Request schemas document the wire input, so `page` in the example is a string in OpenAPI and a
+number in the handler. Response schemas document the validated output. Operation metadata adds
+descriptions, examples, other responses, security requirements, and extensions. Merge slots are
+identified by parameter location and name, response status, and media type. Conflicting schemas or
+required flags on the same generated slot cause document generation to fail. A validation-only
+provider or a converter that cannot express a section needs explicit manual schemas for that
+section. Complex parameter serialization may also require manual metadata. [Standard JSON Schema v1](https://standardschema.dev/json-schema)
+
+```ts
+import { Openapi, Router, type StandardSchemaV1 } from 'minahasa';
+
+const textBody: StandardSchemaV1<unknown, string> = {
+  '~standard': {
+    version: 1,
+    vendor: 'my-app',
+    validate: (value) =>
+      typeof value === 'string' ? { value } : { issues: [{ message: 'Expected a string' }] },
+  },
+};
+
+const router = new Router().post('/echo', {
+  schema: { body: textBody },
+  openapi: {
+    requestBody: {
+      content: { 'application/json': { schema: { type: 'string' }, example: 'hello' } },
+    },
+  },
+  handler(request, response) {
+    response.json({ text: request.validated.body });
+  },
+});
+
+const routes = Openapi.snapshot(router, '/api/v1');
+const document = Openapi.generate(routes);
+```
+
+To export the document to a file, pass the route snapshot and optional document settings to
+`Openapi`. `generateFile()` creates the parent directory if needed.
+
+```ts
+await new Openapi(routes, { info: { title: 'Echo API' } }).generateFile('./docs/openapi.json');
+```
+
+### HTTP behavior
+
+- Validation runs when middleware reaches the contracted handler, including when HTTP documentation
+  is disabled. Decoded path parameters, repeated query values, lowercase headers and wire cookie
+  values are passed to the configured providers. Validation results are available on
+  `request.validated` for that handler. Existing request helpers still expose their base values.
+- A configured JSON body accepts `application/json` and `application/*+json` media types. It is
+  required by default. Set `bodyRequired: false` to validate an empty body as `undefined`. The shared
+  body reader enforces 1 MiB. Input failures return structured JSON with a location and issue paths.
+  Statuses are 400 for invalid input, 413 for oversized bodies, and 415 for unsupported media types.
+- With JSON response schemas, the initial response sends with status 200. Use
+  `return response.status(201).json(data)` to send with status 201. Each result of `status()`
+  holds its own status, including through header and event listener chaining. A discarded
+  `status(201)` call leaves the initial response on 200. `json()` and `send(object)` validate
+  the input before serializing the provider’s output. The route waits for validation even when the
+  handler discards the send promise.
+- JSON response schemas support exact statuses 200–599 except 204, 205 and 304. HEAD has no JSON
+  response schemas. Use `response.status(204).end()` for a no-content response. Native response
+  methods and `send(string | Buffer)` use the selected status without JSON validation.
+  `writeHead(code, ...)` commits its explicit code. Middleware, error handlers and routes without
+  JSON response schemas use the legacy response helpers.
+- Validator exceptions, invalid JSON responses and document generation failures can be handled
+  through `onError`. The fallback for these internal failures is a generic 500 JSON response before
+  headers have been sent.
+
+### Viewer integration
+
+Serve a viewer page and the JSON endpoint on the same origin. With the viewer's browser bundle
+loaded, pass the URL for the selected host to its initializer. [Scalar](https://github.com/scalar/scalar/blob/main/documentation/guides/api-references/index.md) · [Swagger UI](https://github.com/swagger-api/swagger-ui) · [Redoc](https://redocly.com/docs/redoc)
+
+```js
+// Use the initializer for the bundle loaded on this page.
+Scalar.createApiReference('#viewer', { url: '/docs/openapi.json' });
+SwaggerUIBundle({ dom_id: '#viewer', url: '/docs/openapi.json' });
+```
+
+With the Redoc CE 3.x standalone bundle served as an ES module, use its exported initializer.
+
+```js
+import { init } from './redoc.standalone.js';
+
+init('/docs/openapi.json', {}, document.querySelector('#viewer'));
+```
+
+To run the same-origin viewer smoke test from this repository, build first and install the pinned
+viewer bundles into the temporary fixture directory.
+
+```bash
+npm run build
+npm install --prefix .temp/openapi-smoke --no-save @scalar/api-reference@1.87.1 swagger-ui-dist@5.36.0 redoc@3.3.0 playwright@1.58.2
+node .temp/openapi-smoke/node_modules/playwright/cli.js install chromium
+node scripts/openapi-viewers.mjs
+```
+
+Set `MINAHASA_BROWSER` to use an existing Chromium executable. The smoke test sends a documented
+request in Scalar and Swagger UI and checks the rendered request, responses, authentication, and
+referenced schema in Redoc. `npm test` lints the HTTP fixture and runs the integration suite.
+`npm run test:types` checks route inference.
+
 ## Contributing
 
 Since this project is still in its early architectural phase, major structural changes are underway. Feel free to open an [issue](https://github.com/bintvn/minahasa/issues) to share ideas, report bugs, or discuss API design, or join my [Discrod Server](https://discord.gg/7PNmMxykSF).

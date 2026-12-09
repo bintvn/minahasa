@@ -1,11 +1,20 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { OpenapiHttpOptions } from './openapi-types.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD' | 'ALL';
+
+type HttpDigit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type HttpStatus = `${1 | 2 | 3 | 4 | 5}${HttpDigit}${HttpDigit}`;
+export type JSONResponseStatus = Exclude<
+  HttpStatus,
+  `1${HttpDigit}${HttpDigit}` | '204' | '205' | '304'
+>;
 
 export type MinahasaOptions = {
   port?: number;
   host?: string;
   trustProxy?: boolean;
+  openapi?: boolean | OpenapiHttpOptions;
   /**
    * Set X-Powered-By on response headers
    * @type {string | boolean}
@@ -39,15 +48,32 @@ export type VHostOptions = {
   xPoweredBy?: string | false;
 };
 
-export interface MinahasaRequest extends IncomingMessage {
+type RequestPart<Shape, Key extends PropertyKey, Default> = Key extends keyof Shape
+  ? Shape[Key]
+  : Default;
+
+type WireFields<Fields, Value> = Fields extends readonly unknown[] | ((...args: never[]) => unknown)
+  ? never
+  : Fields extends object
+    ? { [Key in keyof Fields]: Value }
+    : never;
+
+/** Restrict raw fields while allowing named interfaces without an index signature. */
+export type RequestShape<Shape> = {
+  params?: WireFields<NonNullable<RequestPart<Shape, 'params', {}>>, string>;
+  query?: WireFields<NonNullable<RequestPart<Shape, 'query', {}>>, string | string[]>;
+  body?: unknown;
+};
+
+export interface MinahasaRequest<Shape extends RequestShape<Shape> = {}> extends IncomingMessage {
   ip: string;
   host: string;
   isDefaultHost: boolean;
   path: string;
-  params: Record<string, string>;
-  query: Record<string, string | string[]>;
+  params: RequestPart<Shape, 'params', Record<string, string>>;
+  query: RequestPart<Shape, 'query', Record<string, string | string[]>>;
   text: () => Promise<string>;
-  json: <T = unknown>() => Promise<T>;
+  json: <T = RequestPart<Shape, 'body', unknown>>() => Promise<T>;
 }
 
 export interface MinahasaResponse extends ServerResponse {
@@ -58,8 +84,8 @@ export interface MinahasaResponse extends ServerResponse {
 
 export type NextFunction = (error?: unknown) => void;
 
-export type RequestHandler = (
-  request: MinahasaRequest,
+export type RequestHandler<Shape extends RequestShape<Shape> = {}> = (
+  request: MinahasaRequest<Shape>,
   response: MinahasaResponse,
   next: NextFunction,
 ) => unknown;

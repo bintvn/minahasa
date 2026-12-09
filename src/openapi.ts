@@ -1,0 +1,679 @@
+import { mkdir, mkdtempDisposable, rename, writeFile } from 'node:fs/promises';
+import { STATUS_CODES } from 'node:http';
+import { dirname, join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  rebaseProviderSchema,
+  resolvePointer,
+  verifyLocalReferences,
+} from './openapi-references.js';
+import type {
+  OpenapiDocument,
+  OpenapiMediaType,
+  OpenapiOperation,
+  OpenapiOptions,
+  OpenapiParameter,
+  OpenapiReference,
+  OpenapiResponse,
+} from './openapi-types.js';
+import type { RouteDescriptor, RouteSchema } from './route-types.js';
+import type { Router } from './router.js';
+import type { JSONResponseStatus } from './types.js';
+import { Schema } from './schema.js';
+import type { JSONSchema, SchemaDirection, StandardSchemaV1 } from './schema.js';
+import { isJSONMediaType, responseAllowsBody, snapshotSchema } from './route-schema.js';
+import { copyJSON, isRecord } from './utils/json.js';
+import { joinPaths, normalizePath } from './utils/path.js';
+
+const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
+const parameterLocations = {
+  params: 'path',
+  query: 'query',
+  headers: 'header',
+  cookies: 'cookie',
+} as const;
+const ignoredHeaders = new Set(['accept', 'content-type', 'authorization']);
+const json = 'application/json';
+type Parameter = OpenapiParameter | OpenapiReference;
+type Response = OpenapiResponse | OpenapiReference;
+type ParametersByName = Map<string, { entry: Parameter; resolved?: OpenapiParameter }>;
+
+function parameterKey(location: string, name: string): string {
+  return `${location}:${location === 'header' ? name.toLowerCase() : name}`;
+}
+
+function ignoredParameter(location: string, name: string): boolean {
+  return location === 'header' && ignoredHeaders.has(name.toLowerCase());
+}
+
+function isSchema(value: unknown): value is JSONSchema {
+  return typeof value === 'boolean' || isRecord(value);
+}
+
+function isReference<T extends object>(value: T | OpenapiReference): value is OpenapiReference {
+  return '$ref' in value;
+}
+
+function routePath(pattern: string): { path: string; shape: string; names: string[] } {
+  const names = new Set<string>();
+  const parts = pattern.split('/').map((segment) => {
+    if (segment.startsWith(':')) {
+      const name = segment.slice(1);
+      if (!/^[\w.-]+$/.test(name)) throw new Error(`Unsupported path parameter "${name}".`);
+      if (names.has(name)) throw new Error(`Duplicate path parameter "${name}".`);
+      names.add(name);
+      return { path: `{${name}}`, shape: '{}' };
+    }
+    if (/[{}?#\\\s]/.test(segment) || /^\.{1,2}$/.test(segment)) {
+      throw new Error(`Unsupported OpenAPI path segment "${segment}".`);
+    }
+    return { path: segment, shape: segment };
+  });
+  if (
+    pattern.startsWith('//') ||
+    /%(?![a-f\d]{2})/i.test(pattern) ||
+    new URL(pattern, 'http://localhost').pathname !== pattern
+  ) {
+    throw new Error('The route pattern does not map to a literal OpenAPI path.');
+  }
+  return {
+    path: parts.map((part) => part.path).join('/'),
+    shape: parts.map((part) => part.shape).join('/'),
+    names: [...names],
+  };
+}
+
+function collectParameterNames(schema: JSONSchema): string[] {
+  if (!isRecord(schema)) return [];
+  const names = Object.keys(isRecord(schema['properties']) ? schema['properties'] : {});
+  if (Array.isArray(schema['required'])) {
+    names.push(...schema['required'].filter((value) => typeof value === 'string'));
+  }
+  for (const keyword of ['allOf', 'anyOf', 'oneOf']) {
+    const list = schema[keyword];
+    if (Array.isArray(list)) {
+      for (const child of list) if (isSchema(child)) names.push(...collectParameterNames(child));
+    }
+  }
+  for (const keyword of ['if', 'then', 'else']) {
+    const child = schema[keyword];
+    if (isSchema(child)) names.push(...collectParameterNames(child));
+  }
+  return names;
+}
+
+class OperationBuilder {
+  private readonly parameters: ParametersByName = new Map();
+  private readonly document: OpenapiDocument;
+  private readonly label: string;
+  private readonly pathNames: readonly string[];
+
+  constructor(document: OpenapiDocument, label: string, pathNames: readonly string[]) {
+    this.document = document;
+    this.label = label;
+    this.pathNames = pathNames;
+  }
+
+  public build(route: RouteDescriptor, operation: OpenapiOperation): OpenapiOperation {
+    this.readParameters(operation.parameters ?? []);
+    const schema = route.schema && snapshotSchema(route.schema, route.method, this.label);
+    for (const [section, location] of Object.entries(parameterLocations) as [
+      keyof typeof parameterLocations,
+      OpenapiParameter['in'],
+    ][]) {
+      const provider = schema?.[section];
+      if (provider) this.addParameterSchemas(section, location, provider);
+    }
+    for (const name of this.pathNames) {
+      if (!this.hasManualSchema(this.parameters.get(parameterKey('path', name))?.resolved)) {
+        this.addParameter('path', name, { type: 'string' }, true);
+      }
+    }
+    for (const [key, { resolved }] of this.parameters) {
+      if (resolved && !this.hasManualSchema(resolved))
+        throw new Error(`Parameter ${key} requires schema or content.`);
+    }
+
+    if (schema?.body) {
+      const required = schema.bodyRequired ?? true;
+      const manual = this.resolve(operation.requestBody);
+      if (operation.requestBody && !manual)
+        throw new Error('requestBody requires a local reference when a body schema is set.');
+      if (manual?.required !== undefined && manual.required !== required) {
+        throw new Error('Conflicting requestBody.required and schema.bodyRequired.');
+      }
+      if (
+        manual?.content &&
+        Object.keys(manual.content).some((media) => !isJSONMediaType(media) || media.includes(';'))
+      ) {
+        throw new Error(
+          'Body validation accepts application/json and application/*+json media types.',
+        );
+      }
+      const content = this.mergeJSON('body', 'input', schema.body, manual?.content);
+      if (operation.requestBody && isReference(operation.requestBody)) {
+        if (
+          manual?.content?.[json]?.schema === undefined ||
+          (manual.required ?? false) !== required
+        ) {
+          throw new Error(
+            'The requestBody reference must declare the matching required flag and JSON schema.',
+          );
+        }
+      } else {
+        for (const [media, entry] of Object.entries(content)) {
+          if (media !== json && entry.schema === undefined) {
+            content[media] = { ...entry, schema: content[json].schema };
+          }
+        }
+        operation.requestBody = { ...manual, required, content };
+      }
+    }
+
+    const body = this.resolve(operation.requestBody);
+    if (body && (!isRecord(body.content) || !Object.keys(body.content).length)) {
+      throw new Error('requestBody must declare content.');
+    }
+    if (body) this.checkContent(body.content);
+    if (this.parameters.size || operation.parameters) {
+      operation.parameters = [...this.parameters.values()].map(({ entry }) => entry);
+    }
+    operation.responses = this.buildResponses(route, operation.responses, schema?.responses);
+    return operation;
+  }
+
+  private resolve<T extends object>(value: T | OpenapiReference | undefined): T | undefined {
+    const seen = new Set<string>();
+    while (value && isReference(value)) {
+      const ref = value.$ref;
+      if (typeof ref !== 'string') throw new Error('Expected a string $ref.');
+      if (!/^#(?:\/|%2f|$)/i.test(ref)) return undefined;
+      if (seen.has(ref)) throw new Error(`Circular OpenAPI object reference "${ref}".`);
+      seen.add(ref);
+      const target = resolvePointer(this.document, ref);
+      if (!isRecord(target)) throw new Error(`Unresolved OpenAPI object reference "${ref}".`);
+      value = target as T;
+    }
+    return value;
+  }
+
+  private convert(section: string, io: SchemaDirection, provider: StandardSchemaV1) {
+    const root = copyJSON(Schema.toJSONSchema(provider, io));
+    if (!isSchema(root)) throw new Error('Converter did not return a JSON Schema.');
+    const nameBase = `Minahasa_${this.label}_${section}_${io}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+    let name = nameBase;
+    let suffix = 1;
+    while (Object.hasOwn(this.document.components?.schemas ?? {}, name))
+      name = `${nameBase}_${++suffix}`;
+    const rebased = rebaseProviderSchema(root, name);
+    return { root, name, rebased };
+  }
+
+  private saveComponent(converted: ReturnType<OperationBuilder['convert']>): JSONSchema {
+    if (!converted.rebased) return converted.root;
+    const components = (this.document.components ??= {});
+    const schemas = (components.schemas ??= {});
+    schemas[converted.name] = converted.root;
+    return { $ref: `#/components/schemas/${converted.name}` };
+  }
+
+  private conversionError(section: string, io: SchemaDirection, cause: unknown): Error {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    return new Error(
+      `${section} (${io}): ${reason} Supply a complete manual OpenAPI schema for this section.`,
+      { cause },
+    );
+  }
+
+  private mergeJSON(
+    section: string,
+    io: SchemaDirection,
+    provider: StandardSchemaV1,
+    content?: Record<string, OpenapiMediaType>,
+  ): Record<string, OpenapiMediaType> & { [json]: OpenapiMediaType & { schema: JSONSchema } } {
+    const manual = content?.[json];
+    let schema: JSONSchema;
+    try {
+      schema = this.saveComponent(this.convert(section, io, provider));
+    } catch (cause) {
+      if (!isSchema(manual?.schema)) throw this.conversionError(section, io, cause);
+      schema = manual.schema;
+    }
+    this.matchSchema(manual?.schema, schema, `${section}.content.${json}`);
+    return { ...content, [json]: { ...manual, schema } };
+  }
+
+  private matchSchema(manual: JSONSchema | undefined, generated: JSONSchema, section: string) {
+    if (manual !== undefined && !isDeepStrictEqual(manual, generated)) {
+      throw new Error(`Conflicting manual and generated schema for ${section}.`);
+    }
+  }
+
+  private readParameters(parameters: readonly Parameter[]) {
+    if (!Array.isArray(parameters)) throw new Error('OpenAPI parameters must be an array.');
+    for (const entry of parameters) {
+      const resolved = this.resolve(entry);
+      if (!resolved) {
+        const key = `ref:${(entry as OpenapiReference).$ref}`;
+        if (this.parameters.has(key)) throw new Error(`Duplicate OpenAPI parameter ${key}.`);
+        this.parameters.set(key, { entry });
+        continue;
+      }
+      const { name, in: location, schema, content } = resolved;
+      if (
+        typeof name !== 'string' ||
+        !name ||
+        !Object.values(parameterLocations).includes(location)
+      ) {
+        throw new Error('An OpenAPI parameter must declare its name and location.');
+      }
+      if (ignoredParameter(location, name)) continue;
+      const key = parameterKey(location, name);
+      if (this.parameters.has(key)) throw new Error(`Duplicate OpenAPI parameter ${key}.`);
+      if (location === 'path') {
+        if (!this.pathNames.includes(name)) throw new Error(`Unexpected path parameter "${name}".`);
+        if (resolved.required !== true && (resolved.required !== undefined || isReference(entry))) {
+          throw new Error(`Path parameter "${name}" must be required.`);
+        }
+        resolved.required = true;
+      }
+      if (
+        (schema !== undefined && !isSchema(schema)) ||
+        (content !== undefined &&
+          (!isRecord(content) || Object.keys(content).length !== 1 || schema !== undefined))
+      ) {
+        throw new Error(`Invalid schema or content for OpenAPI parameter ${key}.`);
+      }
+      if (content) this.checkContent(content);
+      this.parameters.set(key, { entry, resolved });
+    }
+  }
+
+  private addParameterSchemas(
+    section: string,
+    location: OpenapiParameter['in'],
+    provider: StandardSchemaV1,
+  ) {
+    let converted: ReturnType<OperationBuilder['convert']> | undefined;
+    let properties: Record<string, unknown> | undefined;
+    let required: string[] = [];
+    let knownNames: string[] = [];
+    let automatic: { name: string; schema: JSONSchema; array: boolean }[];
+    try {
+      converted = this.convert(section, 'input', provider);
+      const schema = this.parameterShape(converted.root, converted);
+      knownNames = collectParameterNames(schema);
+      if (isRecord(schema)) {
+        if (isRecord(schema['properties'])) properties = schema['properties'];
+        if (
+          Array.isArray(schema['required']) &&
+          schema['required'].every((name) => typeof name === 'string')
+        ) {
+          required = schema['required'];
+        } else if (schema['required'] !== undefined) {
+          throw new Error('Parameter schema required must be an array of property names.');
+        }
+      }
+      const structural = [
+        'type',
+        'properties',
+        'required',
+        'additionalProperties',
+        '$schema',
+        '$defs',
+        'definitions',
+        'title',
+        'description',
+        'default',
+        'examples',
+        'deprecated',
+        '$comment',
+        'readOnly',
+        'writeOnly',
+      ];
+      if (
+        !isRecord(schema) ||
+        schema['type'] !== 'object' ||
+        Object.keys(schema).some((key) => !structural.includes(key)) ||
+        (schema['additionalProperties'] !== undefined &&
+          typeof schema['additionalProperties'] !== 'boolean') ||
+        required.some((name) => !Object.hasOwn(properties ?? {}, name))
+      ) {
+        throw new Error(
+          'Parameter schemas must be objects with individually serializable properties.',
+        );
+      }
+      automatic = Object.entries(properties ?? {})
+        .filter(([name]) => !ignoredParameter(location, name))
+        .map(([name, schema]) => {
+          if (!isSchema(schema)) throw new Error(`Invalid parameter schema for "${name}".`);
+          return {
+            name,
+            schema,
+            array: this.parameterArray(schema, converted!, location === 'query'),
+          };
+        });
+    } catch (cause) {
+      const names = [...(location === 'path' ? this.pathNames : []), ...knownNames].filter(
+        (name) => !ignoredParameter(location, name),
+      );
+      if (
+        names.length
+          ? names.every((name) =>
+              this.hasManualSchema(this.parameters.get(parameterKey(location, name))?.resolved),
+            )
+          : [...this.parameters.values()].some(
+              ({ resolved }) => resolved?.in === location && this.hasManualSchema(resolved),
+            )
+      ) {
+        return;
+      }
+      throw this.conversionError(section, 'input', cause);
+    }
+    this.saveComponent(converted);
+    for (const { name, schema, array } of automatic) {
+      this.addParameter(
+        location,
+        name,
+        schema,
+        location === 'path' || required.includes(name),
+        array,
+      );
+    }
+  }
+
+  private parameterShape(
+    value: JSONSchema,
+    converted: ReturnType<OperationBuilder['convert']>,
+  ): JSONSchema {
+    const seen = new Set<string>();
+    const prefix = `#/components/schemas/${converted.name}`;
+    while (isRecord(value) && typeof value['$ref'] === 'string') {
+      const ref = value['$ref'];
+      if (!ref.startsWith(prefix) || seen.has(ref)) {
+        throw new Error('Parameter reference cannot be mapped to one wire value.');
+      }
+      if (
+        Object.keys(value).some(
+          (key) =>
+            ![
+              '$ref',
+              '$schema',
+              '$defs',
+              'definitions',
+              'description',
+              'title',
+              '$comment',
+            ].includes(key),
+        )
+      ) {
+        throw new Error(
+          'Parameter reference has sibling constraints that require manual metadata.',
+        );
+      }
+      const target = resolvePointer(converted.root, `#${ref.slice(prefix.length)}`);
+      if (!isSchema(target)) throw new Error('Parameter reference does not resolve to a schema.');
+      seen.add(ref);
+      value = target;
+    }
+    return value;
+  }
+
+  private parameterArray(
+    schema: JSONSchema,
+    converted: ReturnType<OperationBuilder['convert']>,
+    allowArray: boolean,
+  ): boolean {
+    const shape = this.parameterShape(schema, converted);
+    if (typeof shape === 'boolean') return false;
+    const types = Array.isArray(shape['type']) ? shape['type'] : [shape['type']];
+    if (
+      types.includes('object') ||
+      'properties' in shape ||
+      'patternProperties' in shape ||
+      ['allOf', 'anyOf', 'oneOf', 'if', 'not', 'prefixItems'].some((keyword) => keyword in shape)
+    ) {
+      throw new Error(
+        'Nested or combined parameter schemas require manual serialization metadata.',
+      );
+    }
+    if (!types.includes('array')) return false;
+    const items = shape['items'];
+    if (
+      !allowArray ||
+      types.length !== 1 ||
+      (isSchema(items) && this.parameterArray(items, converted, false))
+    ) {
+      throw new Error('Parameter array cannot be mapped to repeated query values.');
+    }
+    return true;
+  }
+
+  private hasManualSchema(parameter?: OpenapiParameter): boolean {
+    return isSchema(parameter?.schema) || Boolean(parameter?.content);
+  }
+
+  private addParameter(
+    location: OpenapiParameter['in'],
+    name: string,
+    schema: JSONSchema,
+    required: boolean,
+    array = false,
+  ) {
+    const key = parameterKey(location, name);
+    if (location === 'path' && !this.pathNames.includes(name))
+      throw new Error(`Unexpected path parameter "${name}".`);
+    const existing = this.parameters.get(key);
+    const manual = existing?.resolved;
+    const { content, ...metadata } = manual ?? {};
+    if (manual?.required !== undefined && manual.required !== required)
+      throw new Error(`Conflicting required flag for ${key}.`);
+    if (content) {
+      throw new Error(`Conflicting manual content and generated schema for ${key}.`);
+    }
+    this.matchSchema(manual?.schema, schema, key);
+    if (
+      array &&
+      ((manual?.style !== undefined && manual.style !== 'form') || manual?.explode === false)
+    ) {
+      throw new Error(`Conflicting serialization for repeated query parameter "${name}".`);
+    }
+    const generated: OpenapiParameter = {
+      ...metadata,
+      ...(location === 'path' ? { in: location, required: true } : { in: location, required }),
+      name: manual?.name ?? name,
+      schema,
+    };
+    if (array) Object.assign(generated, { style: 'form', explode: true });
+    if (existing && isReference(existing.entry)) {
+      if (
+        manual?.schema === undefined ||
+        (manual.required ?? false) !== required ||
+        (array && ((manual.style ?? 'form') !== 'form' || manual.explode === false))
+      ) {
+        throw new Error(
+          `Parameter reference must contain the matching schema and serialization for ${key}.`,
+        );
+      }
+    } else {
+      this.parameters.set(key, { entry: generated, resolved: generated });
+    }
+  }
+
+  private checkContent(content: unknown): void {
+    if (!isRecord(content)) throw new Error('Expected an OpenAPI content map.');
+    for (const media of Object.values(content)) {
+      if (!isRecord(media) || (media['schema'] !== undefined && !isSchema(media['schema']))) {
+        throw new Error('Expected an OpenAPI media type with a JSON Schema.');
+      }
+    }
+  }
+
+  private buildResponses(
+    route: RouteDescriptor,
+    manual: OpenapiOperation['responses'],
+    schemas?: RouteSchema['responses'],
+  ): OpenapiOperation['responses'] & object {
+    if (manual !== undefined && !isRecord(manual))
+      throw new Error('Expected an OpenAPI responses object.');
+    const responses = { ...manual };
+    for (const [key, provider] of Object.entries(schemas ?? {})) {
+      const status = key as JSONResponseStatus;
+      const entry = responses[status];
+      const resolved = this.resolve<OpenapiResponse>(entry);
+      if (entry && !resolved)
+        throw new Error(
+          `Response ${status} requires a local reference when a response schema is set.`,
+        );
+      const content = this.mergeJSON(`responses.${status}`, 'output', provider, resolved?.content);
+      if (entry && isReference(entry)) {
+        if (resolved?.content?.[json]?.schema === undefined) {
+          throw new Error(`Response ${status} reference must contain the matching JSON schema.`);
+        }
+      } else {
+        responses[status] = { ...resolved, content };
+      }
+    }
+    for (const [status, entry] of Object.entries(responses)) {
+      if (status.startsWith('x-')) continue;
+      if (!/^(?:[1-5](?:\d\d|XX)|default)$/.test(status) || !isRecord(entry)) {
+        throw new Error(`Invalid OpenAPI response "${status}".`);
+      }
+      const response = this.resolve<OpenapiResponse>(entry as Response);
+      if (!response) continue;
+      if (response.content) {
+        this.checkContent(response.content);
+        if (
+          !responseAllowsBody(route.method, /^\d{3}$/.test(status) ? Number(status) : 200) &&
+          Object.keys(response.content).some(isJSONMediaType)
+        ) {
+          throw new Error(`Cannot declare JSON content for response ${status}.`);
+        }
+      }
+      if (isReference(entry as Response)) {
+        if (typeof response.description !== 'string')
+          throw new Error(`Response reference ${status} requires a description.`);
+      } else {
+        response.description ??= STATUS_CODES[Number(status)] ?? 'Response';
+      }
+    }
+    if (!Object.keys(responses).some((status) => !status.startsWith('x-'))) {
+      responses.default = { description: 'Response' };
+    }
+    return responses;
+  }
+}
+
+export class Openapi {
+  constructor(
+    private readonly routes: readonly RouteDescriptor[] = [],
+    private readonly options: OpenapiOptions = {},
+  ) {}
+
+  public async generateFile(path: string): Promise<void> {
+    const document = Openapi.generate(this.routes, this.options);
+    const destination = resolve(path);
+    const directory = dirname(destination);
+
+    await mkdir(directory, { recursive: true });
+    await using temporaryDirectory = await mkdtempDisposable(join(directory, '.openapi-'));
+    const temporaryFile = join(temporaryDirectory.path, 'document.json');
+    await writeFile(temporaryFile, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
+    await rename(temporaryFile, destination);
+  }
+
+  public static snapshot(
+    router: Pick<Router, 'getRouteDescriptors'>,
+    prefix?: string,
+  ): RouteDescriptor[] {
+    return router.getRouteDescriptors(prefix);
+  }
+
+  public static generate(
+    routes: readonly RouteDescriptor[],
+    options: OpenapiOptions = {},
+  ): OpenapiDocument {
+    const { info, includeUndocumented = true, ...metadata } = copyJSON(options);
+    const document: OpenapiDocument = {
+      ...metadata,
+      openapi: '3.1.2',
+      info: { title: 'Minahasa API', version: '1.0.0', ...info },
+      paths: {},
+    };
+    if (
+      typeof document.info.title !== 'string' ||
+      !document.info.title.trim() ||
+      typeof document.info.version !== 'string' ||
+      !document.info.version.trim()
+    ) {
+      throw new Error('OpenAPI info requires a non-empty title and API version.');
+    }
+    const pathShapes = new Map<string, { path: string; source: string }>();
+    const operations = new Map<string, string>();
+    const ids = new Map<string, string>();
+    const builders: (() => void)[] = [];
+    for (const route of routes) {
+      if (
+        route.method === 'USE' ||
+        route.openapi === false ||
+        (route.openapi === undefined && !includeUndocumented)
+      )
+        continue;
+      const pattern = route.prefix
+        ? joinPaths(route.prefix, route.pattern)
+        : normalizePath(route.pattern);
+      const source = `${route.method} ${pattern}${route.prefix ? ` (mount "${route.prefix}", route "${route.pattern}")` : ''}`;
+      try {
+        if (!methods.has(route.method) || pattern.split('/').includes('*')) {
+          if (route.openapi === undefined) continue;
+          throw new Error(
+            'Declare a concrete path and HTTP method for explicit OpenAPI documentation.',
+          );
+        }
+        const { path, shape, names } = routePath(pattern);
+        const existingShape = pathShapes.get(shape);
+        if (existingShape && existingShape.path !== path) {
+          throw new Error(`Equivalent template conflicts with ${existingShape.source}.`);
+        }
+        const key = `${route.method} ${path}`;
+        const existing = operations.get(key);
+        if (existing) throw new Error(`Duplicate operation conflicts with ${existing}.`);
+        const operation = typeof route.openapi === 'object' ? copyJSON(route.openapi) : {};
+        if (operation.operationId !== undefined) {
+          if (typeof operation.operationId !== 'string' || !operation.operationId.trim()) {
+            throw new Error('operationId must be a non-empty string.');
+          }
+          const other = ids.get(operation.operationId);
+          if (other)
+            throw new Error(
+              `Duplicate operationId "${operation.operationId}" conflicts with ${other}.`,
+            );
+          ids.set(operation.operationId, source);
+        }
+        pathShapes.set(shape, { path, source });
+        operations.set(key, source);
+        const item = (document.paths[path] ??= {});
+        const method = route.method.toLowerCase() as keyof Omit<typeof item, `x-${string}`>;
+        item[method] = operation;
+        builders.push(() => {
+          try {
+            new OperationBuilder(document, key, names).build(route, operation);
+          } catch (cause) {
+            throw operationError(source, cause);
+          }
+        });
+      } catch (cause) {
+        throw operationError(source, cause);
+      }
+    }
+    for (const build of builders) build();
+    verifyLocalReferences(document);
+    return copyJSON(document);
+  }
+}
+
+function operationError(source: string, cause: unknown): Error {
+  return new Error(`OpenAPI ${source}: ${cause instanceof Error ? cause.message : String(cause)}`, {
+    cause,
+  });
+}

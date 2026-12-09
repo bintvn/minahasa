@@ -1,3 +1,14 @@
+import { contractHandler } from './route-contract.js';
+import { snapshotSchema } from './route-schema.js';
+import type {
+  RegisteredRouteOptions,
+  RouteDescriptor,
+  RouteSchema,
+  SchemalessRouteOptions,
+  SchemaRouteOptions,
+} from './route-types.js';
+import { copyJSON } from './utils/json.js';
+import { joinPaths, normalizePath } from './utils/path.js';
 import type {
   DisabledHandler,
   HttpMethod,
@@ -5,31 +16,17 @@ import type {
   MinahasaResponse,
   NextFunction,
   RequestHandler,
+  RequestShape,
 } from './types.js';
 
-type CompiledRoute = {
-  method: HttpMethod | 'USE';
-  pattern: string;
+type RouteRegistration = [RegisteredRouteOptions] | RequestHandler[];
+
+type CompiledRoute = RouteDescriptor & {
   regex: RegExp;
   paramNames: string[];
   handlers: RequestHandler[];
+  contract?: { schema: RouteSchema; handler: RegisteredRouteOptions['handler'] };
 };
-
-function normalizePath(path: string): string {
-  if (!path || path === '/') return '/';
-  const withLeading = path.startsWith('/') ? path : `/${path}`;
-  return withLeading.length > 1 && withLeading.endsWith('/')
-    ? withLeading.slice(0, -1)
-    : withLeading;
-}
-
-function joinPaths(prefix: string, path: string): string {
-  const cleanPrefix = normalizePath(prefix);
-  const cleanPath = normalizePath(path);
-  if (cleanPrefix === '/') return cleanPath;
-  if (cleanPath === '/') return cleanPrefix;
-  return `${cleanPrefix}${cleanPath}`;
-}
 
 function compilePattern(
   pattern: string,
@@ -49,7 +46,7 @@ function compilePattern(
         return '([^/]+)';
       }
       if (segment === '*') {
-        return '(.*)';
+        return '.*';
       }
       return segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     })
@@ -117,38 +114,47 @@ class Router {
   }
 
   public matches(request: MinahasaRequest, basePrefix = ''): boolean {
-    const method = (request.method ?? 'GET').toUpperCase();
-    const pathname = normalizePath(request.path);
+    const found = this.matchRoutes(request.method, request.path, basePrefix, true).next().value;
+    if (!found) return false;
 
+    const params = extractParams(found.match, found.paramNames, Boolean(found.route.contract));
+    request.params = { ...request.params, ...params.values };
+    return true;
+  }
+
+  /** @internal */
+  public findEndpoint(
+    method: string,
+    path: string,
+    prefix = '',
+    disabled = false,
+  ): string | undefined {
+    for (const { route, pattern } of this.matchRoutes(method, path, prefix, disabled)) {
+      if (route.method !== 'USE' || disabled) return `${route.method} ${pattern}`;
+    }
+    return undefined;
+  }
+
+  private *matchRoutes(method: string | undefined, path: string, prefix: string, disabled = false) {
+    const requestMethod = (method ?? 'GET').toUpperCase();
+    const pathname = normalizePath(path);
     for (const route of this.routes) {
-      if (route.method === 'USE' && route.pattern === '/' && !basePrefix) {
+      if (disabled && route.method === 'USE' && route.pattern === '/' && !prefix) {
         continue;
       }
 
-      if (route.method !== 'USE' && route.method !== 'ALL' && route.method !== method) {
+      if (route.method !== 'USE' && route.method !== 'ALL' && route.method !== requestMethod) {
         continue;
       }
 
-      const fullPattern = basePrefix ? joinPaths(basePrefix, route.pattern) : route.pattern;
-      const { regex, paramNames } = basePrefix
-        ? compilePattern(fullPattern, route.method === 'USE')
+      const pattern = prefix ? joinPaths(prefix, route.pattern) : route.pattern;
+      const { regex, paramNames } = prefix
+        ? compilePattern(pattern, route.method === 'USE')
         : route;
 
       const match = regex.exec(pathname);
-      if (!match) continue;
-
-      const extractedParams: Record<string, string> = {};
-      paramNames.forEach((name, idx) => {
-        const rawVal = match[idx + 1];
-        if (rawVal !== undefined) {
-          extractedParams[name] = decodeURIComponent(rawVal);
-        }
-      });
-      request.params = { ...request.params, ...extractedParams };
-      return true;
+      if (match) yield { route, pattern, match, paramNames };
     }
-
-    return false;
   }
 
   public use(handler: RequestHandler, ...moreHandlers: RequestHandler[]): this;
@@ -162,40 +168,171 @@ class Router {
     return this;
   }
 
-  public get(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('GET', path, handlers, false);
+  public get(path: string, ...handlers: RequestHandler[]): this;
+  public get<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public get<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public get<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public get(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('GET', path, registration);
   }
 
-  public post(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('POST', path, handlers, false);
+  public post(path: string, ...handlers: RequestHandler[]): this;
+  public post<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public post<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public post<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public post(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('POST', path, registration);
   }
 
-  public put(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('PUT', path, handlers, false);
+  public put(path: string, ...handlers: RequestHandler[]): this;
+  public put<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public put<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public put<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public put(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('PUT', path, registration);
   }
 
-  public patch(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('PATCH', path, handlers, false);
+  public patch(path: string, ...handlers: RequestHandler[]): this;
+  public patch<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public patch<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public patch<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public patch(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('PATCH', path, registration);
   }
 
-  public delete(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('DELETE', path, handlers, false);
+  public delete(path: string, ...handlers: RequestHandler[]): this;
+  public delete<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public delete<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public delete<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public delete(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('DELETE', path, registration);
   }
 
-  public options(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('OPTIONS', path, handlers, false);
+  public options(path: string, ...handlers: RequestHandler[]): this;
+  public options<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public options<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public options<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public options(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('OPTIONS', path, registration);
   }
 
-  public head(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('HEAD', path, handlers, false);
+  public head(path: string, ...handlers: RequestHandler[]): this;
+  public head<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public head<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape, never>,
+  ): this;
+  public head<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public head(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('HEAD', path, registration);
   }
 
-  public all(path: string, ...handlers: RequestHandler[]): this {
-    return this.addRoute('ALL', path, handlers, false);
+  public all(path: string, ...handlers: RequestHandler[]): this;
+  public all<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public all<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public all<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public all(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('ALL', path, registration);
   }
 
   public getRoutes(): readonly CompiledRoute[] {
     return this.routes;
+  }
+
+  public getRouteDescriptors(prefix?: string): RouteDescriptor[] {
+    return this.routes.map(({ method, pattern, schema, openapi }) => ({
+      method,
+      pattern,
+      ...(prefix === undefined ? {} : { prefix }),
+      ...(schema === undefined ? {} : { schema: snapshotSchema(schema, method, pattern) }),
+      ...(openapi === undefined ? {} : { openapi: copyJSON(openapi) }),
+    }));
+  }
+
+  /** @internal */
+  public registerEndpoint(method: HttpMethod, path: string, registration: RouteRegistration): this {
+    const options = registration[0];
+    if (typeof options !== 'object') {
+      return this.addRoute(method, path, registration as RequestHandler[], false);
+    }
+
+    const schema =
+      options.schema === undefined ? undefined : snapshotSchema(options.schema, method, path);
+    const { openapi, handler } = options;
+    return this.addRoute(method, path, [...(options.middleware ?? [])], false, {
+      ...(openapi === undefined ? {} : { openapi: copyJSON(openapi) }),
+      ...(schema && { schema }),
+      contract: { schema: schema ?? {}, handler },
+    });
   }
 
   public async handle(
@@ -203,32 +340,29 @@ class Router {
     response: MinahasaResponse,
     basePrefix = '',
   ): Promise<boolean> {
-    const method = (request.method ?? 'GET').toUpperCase();
-    const pathname = normalizePath(request.path);
-
-    for (const route of this.routes) {
-      if (route.method !== 'USE' && route.method !== 'ALL' && route.method !== method) {
-        continue;
-      }
-
-      const fullPattern = basePrefix ? joinPaths(basePrefix, route.pattern) : route.pattern;
-      const { regex, paramNames } = basePrefix
-        ? compilePattern(fullPattern, route.method === 'USE')
-        : route;
-
-      const match = regex.exec(pathname);
-      if (!match) continue;
-
-      const extractedParams: Record<string, string> = {};
-      paramNames.forEach((name, idx) => {
-        const rawVal = match[idx + 1];
-        if (rawVal !== undefined) {
-          extractedParams[name] = decodeURIComponent(rawVal);
-        }
-      });
-      request.params = { ...request.params, ...extractedParams };
-
-      const proceedToNextRoute = await runHandlers(route.handlers, request, response);
+    for (const { route, match, paramNames } of this.matchRoutes(
+      request.method,
+      request.path,
+      basePrefix,
+    )) {
+      const params = extractParams(
+        match,
+        paramNames,
+        route.method === 'USE' || Boolean(route.contract),
+      );
+      request.params = { ...request.params, ...params.values };
+      const handlers = route.contract
+        ? [
+            ...route.handlers,
+            contractHandler(
+              route.contract.schema,
+              route.contract.handler,
+              params.values,
+              params.malformed,
+            ),
+          ]
+        : route.handlers;
+      const proceedToNextRoute = await runHandlers(handlers, request, response);
       if (response.writableEnded || !proceedToNextRoute) {
         return true;
       }
@@ -242,6 +376,7 @@ class Router {
     path: string,
     handlers: RequestHandler[],
     isPrefixMatch: boolean,
+    metadata?: Pick<CompiledRoute, 'schema' | 'openapi' | 'contract'>,
   ): this {
     const pattern = normalizePath(path);
     const { regex, paramNames } = compilePattern(pattern, isPrefixMatch);
@@ -251,9 +386,33 @@ class Router {
       regex,
       paramNames,
       handlers,
+      ...metadata,
     });
     return this;
   }
 }
 
-export { Router, joinPaths, normalizePath, runHandlers, type CompiledRoute };
+function extractParams(match: RegExpExecArray, names: string[], tolerateMalformed: boolean) {
+  const values: Record<string, string> = Object.create(null);
+  let malformed = false;
+  names.forEach((name, index) => {
+    const value = match[index + 1];
+    if (value === undefined) return;
+    try {
+      values[name] = decodeURIComponent(value);
+    } catch (error) {
+      if (!tolerateMalformed) throw error;
+      malformed = true;
+    }
+  });
+  return { values, malformed };
+}
+
+export {
+  Router,
+  joinPaths,
+  normalizePath,
+  runHandlers,
+  type CompiledRoute,
+  type RouteRegistration,
+};
