@@ -50,7 +50,8 @@ function getCurrentModuleDir(): string | null {
     if (fileUrl !== undefined) {
       try {
         return path.dirname(fileURLToPath(fileUrl));
-      } catch {
+      } catch (error) {
+        console.error(error);
         return null;
       }
     }

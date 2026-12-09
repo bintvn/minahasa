@@ -5,7 +5,7 @@ import { handleOnError, handleOnRouteNotFound } from './middlewares.js';
 import postRouter from './modules/post/post.router.js';
 import userRouter from './modules/user/user.router.js';
 
-const server = new Minahasa({
+const app = new Minahasa({
   host: 'localhost',
   port: 3000,
   // trust nginx/cloudflare proxy
@@ -22,7 +22,7 @@ const openapi = {
   },
 };
 
-const defaultVhost = server.vhost.create({
+const defaultVhost = app.vhost.create({
   default: true,
   openapi,
 });
@@ -60,7 +60,7 @@ userRouter.onDisabled((_request, response) => {
 
 // Creating new Virtual Host
 // host: {example.your-port-forwarding-url.com}
-const newVhost = server.vhost.create({
+const newVhost = app.vhost.create({
   host: 'chnwsrwm-3000.asse.devtunnels.ms',
   openapi,
 });
@@ -80,7 +80,7 @@ newVhost.get('/', (request, response) => {
 newVhost.router.add(postRouter);
 
 // Create vhost for catching unknown host
-const unknownVhost = server.vhost.create({
+const unknownVhost = app.vhost.create({
   host: '*',
 });
 
@@ -93,4 +93,4 @@ unknownVhost.use((request, response) => {
   });
 });
 
-export default server;
+await app.listen();

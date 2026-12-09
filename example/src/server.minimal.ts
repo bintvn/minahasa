@@ -10,14 +10,14 @@ import {
 import { NotFoundError } from './errors.js';
 import { handleOnError, handleOnRouteNotFound } from './middlewares.js';
 
-const server = new Minahasa({
+const app = new Minahasa({
   host: 'localhost',
   port: 3000,
   // trust nginx/cloudflare proxy
   trustProxy: true,
 });
 
-const defaultVhost = server.vhost.create({
+const defaultVhost = app.vhost.create({
   default: true,
   openapi: {
     includeUndocumented: true,
@@ -80,4 +80,4 @@ defaultVhost.get<{ params: { id: string } }>('/users/:id/posts', (request, respo
 defaultVhost.onError(handleOnError);
 defaultVhost.onNotFound(handleOnRouteNotFound);
 
-export default server;
+await app.listen();

@@ -130,46 +130,12 @@ class Minahasa {
     });
   }
 
-  public listen(): Promise<Server>;
-  public listen(callback: () => void): Promise<Server>;
-  public listen(port: number, callback?: () => void): Promise<Server>;
-  public listen(host: string, callback?: () => void): Promise<Server>;
-  public listen(host: string, port: number, callback?: () => void): Promise<Server>;
-  public async listen(
-    hostOrPortOrCallback?: string | number | (() => void),
-    portOrCallback?: number | (() => void),
-    callback?: () => void,
-  ): Promise<Server> {
-    let host = this.config.host;
-    let port = this.config.port;
-    let cb = callback;
-
-    if (typeof hostOrPortOrCallback === 'function') {
-      cb = hostOrPortOrCallback;
-    } else if (typeof hostOrPortOrCallback === 'number') {
-      port = hostOrPortOrCallback;
-      if (typeof portOrCallback === 'function') {
-        cb = portOrCallback;
-      }
-    } else if (typeof hostOrPortOrCallback === 'string') {
-      host = hostOrPortOrCallback;
-      if (typeof portOrCallback === 'number') {
-        port = portOrCallback;
-      } else if (typeof portOrCallback === 'function') {
-        cb = portOrCallback;
-      }
-    }
-
+  public async listen(listenOptions?: { printBanner: boolean }): Promise<Server> {
     if (this.server) {
       return this.server;
     }
 
     if (this.server && this._listening) return this.server;
-
-    if (process.stdout.isTTY) {
-      readline.cursorTo(process.stdout, 0, 0);
-      readline.clearScreenDown(process.stdout);
-    }
 
     for (const host of this.vhost.list()) {
       if (host.isRunning) host.prepareOpenapi();
@@ -189,13 +155,15 @@ class Minahasa {
 
       server.once('error', onError);
 
-      server.listen(port, host, () => {
+      server.listen(this.config.port, this.config.host, () => {
         server.off('error', onError);
 
-        this.printBanner(host, port);
+        if (!listenOptions?.printBanner) {
+          this.printBanner(this.config.host, this.config.port);
+        }
+
         this._listening = true;
 
-        cb?.();
         resolve(server);
       });
     });
@@ -262,6 +230,11 @@ class Minahasa {
   }
 
   private printBanner(host = '0.0.0.0', port: number): void {
+    if (process.stdout.isTTY) {
+      readline.cursorTo(process.stdout, 0, 0);
+      readline.clearScreenDown(process.stdout);
+    }
+
     const isTTY = Boolean(process.stdout.isTTY);
     const red = isTTY ? RED : '';
     const bold = isTTY ? BOLD : '';
