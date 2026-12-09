@@ -59,10 +59,18 @@ function parseQuery(searchParams: URLSearchParams): Record<string, string | stri
   return query;
 }
 
+const payloadTooLarge = Symbol.for('minahasa.error.payloadTooLarge');
+
 export class PayloadTooLargeError extends Error {
+  readonly [payloadTooLarge] = true;
+
   constructor() {
     super('Payload Too Large');
   }
+}
+
+export function isPayloadTooLargeError(error: unknown): error is PayloadTooLargeError {
+  return error instanceof Error && payloadTooLarge in error;
 }
 
 export function validateBodyLimit(maxBytes: number): void {
@@ -71,14 +79,13 @@ export function validateBodyLimit(maxBytes: number): void {
   }
 }
 
-const bodyLimits = new WeakMap<MinahasaRequest, number | (() => number | undefined)>();
+// Keep the override on the request so both package entry points see the active route's limit.
+const bodyLimitKey = Symbol.for('minahasa.request.bodyLimit');
+type BodyLimit = number | (() => number | undefined);
+type RequestWithBodyLimit = MinahasaRequest & { [bodyLimitKey]: BodyLimit | undefined };
 
-export function setBodyLimit(
-  request: MinahasaRequest,
-  limit: number | (() => number | undefined) | undefined,
-): void {
-  if (limit === undefined) bodyLimits.delete(request);
-  else bodyLimits.set(request, limit);
+export function setBodyLimit(request: MinahasaRequest, limit: BodyLimit | undefined): void {
+  (request as RequestWithBodyLimit)[bodyLimitKey] = limit;
 }
 
 type RawBody = { text: string; bytes: number };
@@ -163,7 +170,8 @@ export function enhanceRequest(
   const urlHost = host.includes(':') ? `[${host}]` : host || 'localhost';
   const parsedUrl = new URL(req.url ?? '/', `${protocol}://${urlHost}`);
   let cachedBody: Promise<RawBody> | undefined;
-  const enhanced = Object.assign(req, { id }) as MinahasaRequest;
+  const enhanced = Object.assign(req, { id }) as RequestWithBodyLimit;
+  Object.defineProperty(enhanced, bodyLimitKey, { writable: true });
   enhanced.ip = extractIp(req, trustProxy);
   enhanced.host = host;
   enhanced.isDefaultHost = false;
@@ -172,7 +180,7 @@ export function enhanceRequest(
   enhanced.query = parseQuery(parsedUrl.searchParams);
 
   enhanced.text = async () => {
-    const limit = bodyLimits.get(enhanced);
+    const limit = enhanced[bodyLimitKey];
     const maxBytes = (typeof limit === 'function' ? limit() : limit) ?? maxBodyBytes;
     cachedBody ??= readRawBody(req, maxBytes);
     const body = await cachedBody;

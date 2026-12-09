@@ -1,4 +1,4 @@
-import { endJSON, PayloadTooLargeError } from './http.js';
+import { endJSON, isPayloadTooLargeError } from './http.js';
 import { isJSONMediaType, isJSONResponseStatus, requestSchemaLocations } from './route-schema.js';
 import type {
   RegisteredRouteOptions,
@@ -43,7 +43,7 @@ async function readJSON(
   try {
     raw = await request.text();
   } catch (error) {
-    if (error instanceof PayloadTooLargeError) {
+    if (isPayloadTooLargeError(error)) {
       throw new InvalidRequest(413, 'Payload Too Large', 'body');
     }
     throw error;

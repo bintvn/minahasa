@@ -6,7 +6,7 @@ import readline from 'node:readline';
 import {
   enhanceRequest,
   enhanceResponse,
-  PayloadTooLargeError,
+  isPayloadTooLargeError,
   setBodyLimit,
   validateBodyLimit,
 } from './http.js';
@@ -339,7 +339,7 @@ class Minahasa {
         return;
       }
 
-      if (error instanceof PayloadTooLargeError) {
+      if (isPayloadTooLargeError(error)) {
         response.status(413).json({ error: error.message, location: 'body', issues: [] });
         return;
       }
