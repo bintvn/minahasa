@@ -17,7 +17,7 @@
   "author": "Bintan <hello@bintvn.co>",
   "type": "module",
   "dependencies": {
-    "minahasa": "file:..",
+    "minahasa": "^0.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
