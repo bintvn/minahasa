@@ -195,7 +195,7 @@ class Minahasa {
         this.printBanner(host, port);
         this._listening = true;
 
-        callback?.();
+        cb?.();
         resolve(server);
       });
     });
@@ -271,7 +271,7 @@ class Minahasa {
     const reset = isTTY ? RESET : '';
     const version = getSelfVersion();
     const lines = [
-      `${red}    █    ${reset}   ${bold}${white}Minahasa${reset} ${dim}v${version}${reset}`,
+      `${red}    █    ${reset}   ${bold}${white}MinahasaJS${reset} ${dim}v${version}${reset}`,
       `${red}   ███   ${reset}   ${dim}Zero-dependency HTTP Server${reset}`,
       `${red}▄▄█████▄▄${reset}`,
       `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Local:   ${bold}http://${host}:${port}${reset}`,
