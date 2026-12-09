@@ -157,7 +157,9 @@ class Minahasa {
     }
 
     if (listenOptions?.printBanner ?? true) {
-      this.printBanner(this.config.host, this.config.port);
+      const address = server.address();
+      const port = address && typeof address !== 'string' ? address.port : this.config.port;
+      this.printBanner(this.config.host, port);
     }
 
     return server;
@@ -244,11 +246,12 @@ class Minahasa {
     const cyan = isTTY ? CYAN : '';
     const reset = isTTY ? RESET : '';
     const version = getSelfVersion();
+    const urlHost = host.includes(':') ? `[${host}]` : host;
     const lines = [
       `${red}    █    ${reset}   ${bold}${white}MinahasaJS${reset} ${dim}v${version}${reset}`,
       `${red}   ███   ${reset}   ${dim}Zero-dependency HTTP Server${reset}`,
       `${red}▄▄█████▄▄${reset}`,
-      `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Local:   ${bold}http://${host}:${port}${reset}`,
+      `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Local:   ${bold}http://${urlHost}:${port}${reset}`,
       `${red}   ███   ${reset}   ${cyan}➜${reset}  Runtime: Node.js ${process.version}`,
       `${red}    █    ${reset}`,
     ];
