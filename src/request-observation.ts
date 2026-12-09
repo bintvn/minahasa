@@ -9,7 +9,10 @@ type RequestMatch = {
   virtualHost: string | null;
 };
 
-const matches = new WeakMap<IncomingMessage, RequestMatch>();
+// The application and router can load this module through different package entry points.
+const requestMatchKey = Symbol.for('minahasa.request.match');
+type ObservedRequest = IncomingMessage & { [requestMatchKey]?: RequestMatch };
+
 const receiving = new WeakMap<
   Socket,
   { request: IncomingMessage; response: ServerResponse; timedOut: boolean }
@@ -41,7 +44,7 @@ export function setRequestMatch(
   match: RequestEndEvent['match'],
   route: string | null = null,
 ): void {
-  const current = matches.get(request);
+  const current = (request as ObservedRequest)[requestMatchKey];
   if (current) {
     current.match = match;
     current.route = route;
@@ -57,7 +60,7 @@ export function observeRequest(
   const started = performance.now();
   const method = request.method ?? 'GET';
   const match: RequestMatch = { match: 'unmatched', route: null, virtualHost: null };
-  matches.set(request, match);
+  Object.defineProperty(request, requestMatchKey, { value: match, configurable: true });
   const socket = request.socket;
   const incoming = { request, response, timedOut: false };
   receiving.set(socket, incoming);
@@ -65,7 +68,7 @@ export function observeRequest(
   function report(reason: RequestEndEvent['reason']): void {
     response.off('finish', onFinish);
     response.off('close', onClose);
-    matches.delete(request);
+    delete (request as ObservedRequest)[requestMatchKey];
     if (receiving.get(socket) === incoming) receiving.delete(socket);
 
     const event: RequestEndEvent = {
