@@ -36,6 +36,8 @@ export type {
   CloseResult,
   DisabledHandler,
   ErrorHandler,
+  FileResponseOptions,
+  FileResponseSource,
   HttpMethod,
   HttpTimeoutOptions,
   MinahasaOptions,

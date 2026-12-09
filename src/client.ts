@@ -3,10 +3,11 @@ import { Server } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import readline from 'node:readline';
+import { FileNotFoundError } from './file-response.js';
 import {
   enhanceRequest,
   enhanceResponse,
-  isPayloadTooLargeError,
+  isRequestBodyError,
   setBodyLimit,
   validateBodyLimit,
 } from './http.js';
@@ -371,13 +372,20 @@ class Minahasa {
         return;
       }
 
-      if (isPayloadTooLargeError(error)) {
-        response.status(413).json({ error: error.message, location: 'body', issues: [] });
+      response.removeHeader('Content-Length');
+      response.setHeader('Content-Type', 'application/json; charset=utf-8');
+      if (isRequestBodyError(error)) {
+        response
+          .status(error.statusCode)
+          .json({ error: error.message, location: 'body', issues: [] });
         return;
       }
 
-      response.removeHeader('Content-Length');
-      response.setHeader('Content-Type', 'application/json; charset=utf-8');
+      if (error instanceof FileNotFoundError) {
+        response.status(404).json({ error: 'Not Found' });
+        return;
+      }
+
       response.status(500).json({ error: 'Internal Server Error' });
     }
   }

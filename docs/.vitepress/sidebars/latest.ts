@@ -10,6 +10,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Virtual Hosts & Routing', link: '/guide/virtual-hosts-and-routing' },
       { text: 'Request & Response', link: '/guide/request-and-response' },
+      { text: 'File Uploads & Responses', link: '/guide/file-uploads-and-responses' },
       { text: 'Middleware', link: '/guide/middleware' },
     ],
   },

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
+import type { Readable } from 'node:stream';
 import type { OpenapiHttpOptions } from './openapi-types.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD' | 'ALL';
@@ -122,12 +123,26 @@ export interface MinahasaRequest<Shape extends RequestShape<Shape> = {}> extends
   query: RequestPart<Shape, 'query', Record<string, string | string[]>>;
   text: () => Promise<string>;
   json: <T = RequestPart<Shape, 'body', unknown>>() => Promise<T>;
+  formData: () => Promise<FormData>;
+  file: (field: string) => Promise<File | undefined>;
+  files: (field: string) => Promise<File[]>;
 }
+
+export type FileResponseSource = string | Uint8Array | Blob | Readable;
+
+export type FileResponseOptions = {
+  root?: string;
+  filename?: string;
+  contentType?: string;
+  contentLength?: number;
+};
 
 export interface MinahasaResponse extends ServerResponse {
   status: (code: number) => MinahasaResponse;
   json: (data: unknown) => void;
   send: (body: string | Buffer | Record<string, unknown>) => void;
+  sendFile: (source: FileResponseSource, options?: FileResponseOptions) => Promise<void>;
+  download: (source: FileResponseSource, options?: FileResponseOptions) => Promise<void>;
 }
 
 export type NextFunction = (error?: unknown) => void;

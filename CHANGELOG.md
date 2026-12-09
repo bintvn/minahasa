@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Read multipart and URL-encoded forms with `request.formData()` and retrieve uploaded files with `request.file()` or `request.files()`.
+- Serve inline files with `response.sendFile()` or attachments with `response.download()`. Local files, byte arrays, and blobs support single byte ranges for `GET` responses.
+- Add the **File Uploads & Responses** guide to the latest VitePress documentation.
+
 ## [0.0.3] - 2026-12-09
 
 ### Added

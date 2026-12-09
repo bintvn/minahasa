@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
+import { sendFile } from './file-response.js';
 import type { MinahasaRequest, MinahasaResponse, TrustProxy } from './types.js';
 
 function normalizeHost(rawHost: string | undefined): string {
@@ -59,18 +60,23 @@ function parseQuery(searchParams: URLSearchParams): Record<string, string | stri
   return query;
 }
 
-const payloadTooLarge = Symbol.for('minahasa.error.payloadTooLarge');
+const requestBodyError = Symbol.for('minahasa.error.requestBody');
 
-export class PayloadTooLargeError extends Error {
-  readonly [payloadTooLarge] = true;
+export class RequestBodyError extends Error {
+  readonly [requestBodyError] = true;
 
-  constructor() {
-    super('Payload Too Large');
+  constructor(
+    readonly statusCode: 400 | 413 | 415,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = 'RequestBodyError';
   }
 }
 
-export function isPayloadTooLargeError(error: unknown): error is PayloadTooLargeError {
-  return error instanceof Error && payloadTooLarge in error;
+export function isRequestBodyError(error: unknown): error is RequestBodyError {
+  return error instanceof Error && requestBodyError in error;
 }
 
 export function validateBodyLimit(maxBytes: number): void {
@@ -88,12 +94,10 @@ export function setBodyLimit(request: MinahasaRequest, limit: BodyLimit | undefi
   (request as RequestWithBodyLimit)[bodyLimitKey] = limit;
 }
 
-type RawBody = { text: string; bytes: number };
-
-function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBody> {
+function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Buffer<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
     if (req.readableEnded) {
-      resolve({ text: '', bytes: 0 });
+      resolve(Buffer.alloc(0));
 
       return;
     }
@@ -116,7 +120,7 @@ function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBody> {
         req.off('data', onData);
         req.resume();
 
-        reject(new PayloadTooLargeError());
+        reject(new RequestBodyError(413, 'Payload Too Large'));
 
         return;
       }
@@ -134,7 +138,7 @@ function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBody> {
     function onEnd() {
       cleanup();
       if (totalBytes <= maxBytes) {
-        resolve({ text: Buffer.concat(chunks, totalBytes).toString('utf8'), bytes: totalBytes });
+        resolve(Buffer.concat(chunks, totalBytes));
       }
     }
 
@@ -152,6 +156,14 @@ function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBody> {
     req.once('error', onError);
     req.once('close', onClose);
   });
+}
+
+async function parseFormData(body: Buffer<ArrayBuffer>, contentType: string): Promise<FormData> {
+  try {
+    return await new Response(body, { headers: { 'content-type': contentType } }).formData();
+  } catch (cause) {
+    throw new RequestBodyError(400, 'Malformed Form Data', { cause });
+  }
 }
 
 export function enhanceRequest(
@@ -181,7 +193,9 @@ export function enhanceRequest(
 
   const urlHost = host.includes(':') ? `[${host}]` : host || 'localhost';
   const parsedUrl = new URL(req.url ?? '/', `${protocol}://${urlHost}`);
-  let cachedBody: Promise<RawBody> | undefined;
+  let cachedBody: Promise<Buffer<ArrayBuffer>> | undefined;
+  let cachedText: string | undefined;
+  let cachedForm: Promise<FormData> | undefined;
   const enhanced = Object.assign(req, { id }) as RequestWithBodyLimit;
   Object.defineProperty(enhanced, bodyLimitKey, { writable: true });
   enhanced.ip = trustedProxy === false ? peer : extractForwardedIp(req, trustedProxy, peer);
@@ -191,13 +205,18 @@ export function enhanceRequest(
   enhanced.params = {};
   enhanced.query = parseQuery(parsedUrl.searchParams);
 
-  enhanced.text = async () => {
+  async function getBody(): Promise<Buffer<ArrayBuffer>> {
     const limit = enhanced[bodyLimitKey];
     const maxBytes = (typeof limit === 'function' ? limit() : limit) ?? maxBodyBytes;
     cachedBody ??= readRawBody(req, maxBytes);
     const body = await cachedBody;
-    if (body.bytes > maxBytes) throw new PayloadTooLargeError();
-    return body.text;
+    if (body.length > maxBytes) throw new RequestBodyError(413, 'Payload Too Large');
+    return body;
+  }
+
+  enhanced.text = async () => {
+    const body = await getBody();
+    return (cachedText ??= body.toString('utf8'));
   };
 
   enhanced.json = async <T = unknown>(): Promise<T> => {
@@ -207,6 +226,26 @@ export function enhanceRequest(
 
     return JSON.parse(raw) as T;
   };
+
+  enhanced.formData = async () => {
+    const body = await getBody();
+    if (cachedForm) return cachedForm;
+
+    const contentType = req.headers['content-type'] ?? '';
+    const mediaType = contentType.split(';', 1)[0]?.trim().toLowerCase();
+    if (mediaType !== 'multipart/form-data' && mediaType !== 'application/x-www-form-urlencoded') {
+      throw new RequestBodyError(415, 'Unsupported Media Type');
+    }
+
+    return (cachedForm = parseFormData(body, contentType));
+  };
+
+  enhanced.files = async (field) => {
+    const form = await enhanced.formData();
+    return form.getAll(field).filter((value) => typeof value !== 'string');
+  };
+
+  enhanced.file = async (field) => (await enhanced.files(field))[0];
 
   return enhanced;
 }
@@ -246,6 +285,9 @@ export function enhanceResponse(res: ServerResponse): MinahasaResponse {
 
     res.end(body);
   };
+
+  enhanced.sendFile = (source, options) => sendFile(res, source, 'inline', options);
+  enhanced.download = (source, options) => sendFile(res, source, 'attachment', options);
 
   return enhanced;
 }

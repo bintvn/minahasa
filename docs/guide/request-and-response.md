@@ -44,3 +44,5 @@ host.post('/echo', async (request, response) => {
 ```
 
 Routes with a response schema validate JSON against the selected status. See the [response schema rules](./virtual-hosts-and-routing.md#json-response-schemas-status-codes) for status selection and native response methods.
+
+Use `request.formData()`, `request.file()`, and `request.files()` to read forms and uploads. Use `response.sendFile()` or `response.download()` to send files. See the [File Uploads & Responses guide](./file-uploads-and-responses.md) for runnable examples.

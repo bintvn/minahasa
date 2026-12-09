@@ -1,4 +1,4 @@
-import { endJSON, isPayloadTooLargeError } from './http.js';
+import { endJSON, isRequestBodyError } from './http.js';
 import { isJSONMediaType, isJSONResponseStatus, requestSchemaLocations } from './route-schema.js';
 import type {
   RegisteredRouteOptions,
@@ -39,15 +39,7 @@ async function readJSON(
   request: Parameters<RequestHandler>[0],
   required: boolean,
 ): Promise<unknown> {
-  let raw: string;
-  try {
-    raw = await request.text();
-  } catch (error) {
-    if (isPayloadTooLargeError(error)) {
-      throw new InvalidRequest(413, 'Payload Too Large', 'body');
-    }
-    throw error;
-  }
+  const raw = await request.text();
   if (raw === '') {
     if (required) throw new InvalidRequest(400, 'Request body is required', 'body');
     return undefined;
@@ -126,12 +118,22 @@ function responseContract(
         selectStatus(status);
         return response.send(body);
       },
+      sendFile(...args: Parameters<MinahasaResponse['sendFile']>) {
+        if (pending) return pending;
+        selectStatus(status);
+        return response.sendFile(...args);
+      },
+      download(...args: Parameters<MinahasaResponse['download']>) {
+        if (pending) return pending;
+        selectStatus(status);
+        return response.download(...args);
+      },
     };
 
     const proxy = new Proxy(response, {
       get(target, key) {
         if (key === 'statusCode') return status;
-        if (key === 'status' || key === 'json' || key === 'send') return helpers[key];
+        if (Object.hasOwn(helpers, key)) return helpers[key as keyof typeof helpers];
         const value: unknown = Reflect.get(target, key);
         if (typeof value !== 'function' || key === 'constructor') return value;
 
@@ -208,6 +210,12 @@ export function contractHandler(
         validated[location] = result.value;
       }
     } catch (error) {
+      if (isRequestBodyError(error)) {
+        response
+          .status(error.statusCode)
+          .json({ error: error.message, location: 'body', issues: [] });
+        return;
+      }
       if (!(error instanceof InvalidRequest)) throw error;
       response.status(error.status).json({
         error: error.message,
