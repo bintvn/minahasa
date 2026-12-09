@@ -289,24 +289,16 @@ import { init } from './redoc.standalone.js';
 init('/docs/openapi.json', {}, document.querySelector('#viewer'));
 ```
 
-To run the same-origin viewer smoke test from this repository, build first and install the pinned
-viewer bundles into the temporary fixture directory.
-
-```bash
-npm run build
-npm install --prefix .temp/openapi-smoke --no-save @scalar/api-reference@1.87.1 swagger-ui-dist@5.36.0 redoc@3.3.0 playwright@1.58.2
-node .temp/openapi-smoke/node_modules/playwright/cli.js install chromium
-node scripts/openapi-viewers.mjs
-```
-
-Set `MINAHASA_BROWSER` to use an existing Chromium executable. The smoke test sends a documented
-request in Scalar and Swagger UI and checks the rendered request, responses, authentication, and
-referenced schema in Redoc. `npm test` lints the HTTP fixture and runs the integration suite.
-`npm run test:types` checks route inference.
-
 ## Contributing
 
 Since this project is still in its early architectural phase, major structural changes are underway. Feel free to open an [issue](https://github.com/bintvn/minahasa/issues) to share ideas, report bugs, or discuss API design, or join my [Discrod Server](https://discord.gg/7PNmMxykSF).
+
+After installing the development dependencies, run these checks from the repository root.
+
+```bash
+npm run typecheck
+npm run build
+```
 
 ---
 
