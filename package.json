@@ -30,13 +30,16 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepublishOnly": "npm run format:check && npm run build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:openapi": "node scripts/test-openapi.mjs"
   },
   "files": [
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "docs/guide",
+    "docs/index.md"
   ],
   "engines": {
     "node": ">=24.15.0"
@@ -59,8 +62,10 @@
   "homepage": "https://github.com/bintvn/minahasa#readme",
   "devDependencies": {
     "@commander-js/extra-typings": "^15.1.0",
+    "@redocly/ajv": "8.18.3",
     "@redocly/openapi-core": "2.88.0",
     "@types/node": "^26.6.11",
+    "ajv-formats": "3.0.1",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "zod": "4.6.7"

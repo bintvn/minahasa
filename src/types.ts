@@ -2,7 +2,19 @@ import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
 import type { OpenapiHttpOptions } from './openapi-types.js';
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD' | 'ALL';
+/** Additional methods must be supported by the Node HTTP parser. CONNECT uses a separate transport. */
+export type HttpRouteMethod =
+  | 'GET'
+  | 'POST'
+  | 'PUT'
+  | 'PATCH'
+  | 'DELETE'
+  | 'OPTIONS'
+  | 'HEAD'
+  | 'QUERY'
+  | 'TRACE'
+  | (string & {});
+export type HttpMethod = HttpRouteMethod | 'ALL';
 
 type HttpDigit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type HttpStatus = `${1 | 2 | 3 | 4 | 5}${HttpDigit}${HttpDigit}`;

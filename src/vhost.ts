@@ -1,3 +1,4 @@
+import { validateRouteMethod } from './http-methods.js';
 import { OpenapiEndpoint } from './openapi-endpoint.js';
 import type { OpenapiDocument } from './openapi-types.js';
 import { setRequestMatch } from './request-observation.js';
@@ -5,6 +6,8 @@ import { InternalRouteError } from './route-contract.js';
 import { Router } from './router.js';
 import type { EndpointMatch, RouteRegistration } from './router.js';
 import type {
+  MethodSchemaRouteOptions,
+  MethodSchemalessRouteOptions,
   RouteDescriptor,
   RouteSchema,
   SchemalessRouteOptions,
@@ -13,6 +16,7 @@ import type {
 import type {
   ErrorHandler,
   HttpMethod,
+  HttpRouteMethod,
   MinahasaRequest,
   MinahasaResponse,
   NotFoundHandler,
@@ -92,6 +96,7 @@ class VirtualHost {
 
     const fallbackHosts = this.isDefault ? defaultHosts : [];
     const hostnames = [...fallbackHosts, ...rawHosts].map((host) => host.trim().toLowerCase());
+
     this.configuredHostname = hostnames.slice(fallbackHosts.length).find(Boolean);
     this.hosts = Array.from(new Set(hostnames.filter(Boolean)));
     this.xPoweredBy = options.xPoweredBy !== undefined ? options.xPoweredBy : defaultXPoweredBy;
@@ -109,27 +114,33 @@ class VirtualHost {
       },
       onDelete: (target) => {
         const before = this.layers.length;
+
         for (let i = this.layers.length - 1; i >= 0; i--) {
           const layer = this.layers[i];
-          if (layer?.kind === 'mounted' && layer.entry.router === target) {
-            this.layers.splice(i, 1);
-          }
+
+          if (layer?.kind === 'mounted' && layer.entry.router === target) this.layers.splice(i, 1);
         }
+
         if (this.layers.length === before) return false;
+
         this.layerVersion++;
+
         return true;
       },
       onSetEnabled: (target, enabled) => {
         let updated = false;
+
         for (const layer of this.layers) {
           if (layer.kind === 'mounted' && layer.entry.router === target) {
             if (layer.entry.enabled !== enabled) {
               layer.entry.enabled = enabled;
               this.layerVersion++;
             }
+
             updated = true;
           }
         }
+
         return updated;
       },
     });
@@ -163,14 +174,15 @@ class VirtualHost {
   public use(path: string, handler: RequestHandler, ...moreHandlers: RequestHandler[]): this;
   public use(pathOrHandler: string | RequestHandler, ...rest: RequestHandler[]): this {
     const directRouter = this.getOrCreateTailDirectRouter();
+
     if (typeof pathOrHandler === 'string') {
       const [firstHandler, ...moreHandlers] = rest;
-      if (firstHandler) {
-        directRouter.use(pathOrHandler, firstHandler, ...moreHandlers);
-      }
+
+      if (firstHandler) directRouter.use(pathOrHandler, firstHandler, ...moreHandlers);
     } else {
       directRouter.use(pathOrHandler, ...rest);
     }
+
     return this;
   }
 
@@ -293,6 +305,69 @@ class VirtualHost {
     return this.registerEndpoint('HEAD', path, registration);
   }
 
+  public query(path: string, ...handlers: RequestHandler[]): this;
+  public query<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public query<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public query<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public query(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('QUERY', path, registration);
+  }
+
+  public trace(path: string, ...handlers: RequestHandler[]): this;
+  public trace<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public trace<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: MethodSchemaRouteOptions<'TRACE', S, Shape>,
+  ): this;
+  public trace<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: MethodSchemalessRouteOptions<'TRACE', Shape>,
+  ): this;
+  public trace(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('TRACE', path, registration);
+  }
+
+  public route<const Method extends HttpRouteMethod>(
+    method: Method,
+    path: string,
+    ...handlers: RequestHandler[]
+  ): this;
+  public route<const Method extends HttpRouteMethod, Shape extends RequestShape<Shape> = {}>(
+    method: Method,
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public route<
+    const Method extends HttpRouteMethod,
+    const S extends RouteSchema,
+    Shape extends RequestShape<Shape> = {},
+  >(
+    method: Method,
+    path: string,
+    options: MethodSchemaRouteOptions<NoInfer<Method>, S, Shape>,
+  ): this;
+  public route<const Method extends HttpRouteMethod, Shape extends RequestShape<Shape> = {}>(
+    method: Method,
+    path: string,
+    options: MethodSchemalessRouteOptions<NoInfer<Method>, Shape>,
+  ): this;
+  public route(method: HttpRouteMethod, path: string, ...registration: RouteRegistration): this {
+    validateRouteMethod(method);
+    return this.registerEndpoint(method, path, registration);
+  }
+
   public all(path: string, ...handlers: RequestHandler[]): this;
   public all<Shape extends RequestShape<Shape> = {}>(
     path: string,
@@ -315,16 +390,14 @@ class VirtualHost {
     let best: 'exact' | 'wildcard' | 'catchall' | null = null;
 
     for (const pattern of this.hosts) {
-      if (pattern === target) {
-        return 'exact';
-      }
+      if (pattern === target) return 'exact';
+
       if (pattern === '*') {
         best ??= 'catchall';
       } else if (pattern.startsWith('*.')) {
         const suffix = pattern.slice(1);
-        if (target.endsWith(suffix) && target.length > suffix.length) {
-          best = 'wildcard';
-        }
+
+        if (target.endsWith(suffix) && target.length > suffix.length) best = 'wildcard';
       }
     }
 
@@ -334,13 +407,16 @@ class VirtualHost {
   /** @internal */
   public registerEndpoint(method: HttpMethod, path: string, registration: RouteRegistration): this {
     this.getOrCreateTailDirectRouter().registerEndpoint(method, path, registration);
+
     return this;
   }
 
   public getRouteDescriptors(): RouteDescriptor[] {
     return this.layers.flatMap((layer) => {
       if (layer.kind === 'direct') return layer.router.getRouteDescriptors();
+
       const { enabled, router, prefix } = layer.entry;
+
       return enabled ? router.getRouteDescriptors(prefix) : [];
     });
   }
@@ -362,8 +438,10 @@ class VirtualHost {
         layer.kind === 'direct'
           ? layer.router.findEndpoint(method, path)
           : layer.entry.router.findEndpoint(method, path, layer.entry.prefix, !layer.entry.enabled);
+
       if (route) return route;
     }
+
     return undefined;
   }
 
@@ -392,6 +470,7 @@ class VirtualHost {
 
     if (!this._running) {
       setRequestMatch(request, 'virtual-host-stopped');
+
       response.status(503).json({
         error: 'Service Unavailable',
         message: `Virtual host "${request.host}" is currently stopped.`,
@@ -404,15 +483,19 @@ class VirtualHost {
       for (const layer of this.layers) {
         if (layer.kind === 'direct') {
           const handled = await layer.router.handle(request, response);
+
           if (handled || response.writableEnded) return;
         } else if (layer.entry.enabled) {
           const handled = await layer.entry.router.handle(request, response, layer.entry.prefix);
+
           if (handled || response.writableEnded) return;
         } else if (layer.entry.router.matches(request, layer.entry.prefix)) {
           setRequestMatch(request, 'router-disabled');
           const disabledHandler = layer.entry.router.getDisabledHandler();
+
           if (disabledHandler) {
             await disabledHandler(request, response, async () => {});
+
             if (response.writableEnded) return;
           }
 
@@ -420,21 +503,26 @@ class VirtualHost {
             error: 'Service Unavailable',
             message: 'Router is currently disabled.',
           });
+
           return;
         }
       }
 
       if (beforeNotFound) {
         await beforeNotFound(request, response, () => {});
+
         if (response.writableEnded) return;
       }
 
       this.openapi?.handle(this, request, response);
+
       if (response.writableEnded) return;
 
       const handler = this.notFoundHandler ?? this.getFallbackNotFoundHandler();
+
       if (handler) {
         await handler(request, response, async () => {});
+
         if (response.writableEnded) return;
       }
 
@@ -452,6 +540,7 @@ class VirtualHost {
             throw nextError;
           }
         });
+
         if (response.writableEnded) return;
       }
 
@@ -461,12 +550,13 @@ class VirtualHost {
 
   private getOrCreateTailDirectRouter(): Router {
     const lastLayer = this.layers[this.layers.length - 1];
-    if (lastLayer && lastLayer.kind === 'direct') {
-      return lastLayer.router;
-    }
+
+    if (lastLayer && lastLayer.kind === 'direct') return lastLayer.router;
+
     const router = new Router();
     this.layers.push({ kind: 'direct', router });
     this.layerVersion++;
+
     return router;
   }
 }

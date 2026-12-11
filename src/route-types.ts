@@ -163,6 +163,23 @@ export type SchemaRouteOptions<
   handler: RouteHandler<NoInfer<S>, Shape>;
 };
 
+type MethodMetadata<Method extends string> = Method extends 'TRACE'
+  ? { openapi?: boolean | (Omit<OpenapiOperation, 'requestBody'> & { requestBody?: never }) }
+  : unknown;
+
+export type MethodSchemaRouteOptions<
+  Method extends string,
+  S extends RouteSchema,
+  Shape extends RequestShape<Shape> = {},
+> = SchemaRouteOptions<S, Shape, Method extends 'HEAD' ? never : JSONResponseStatus> &
+  MethodMetadata<Method> &
+  (Method extends 'TRACE' ? { schema: { body?: never; bodyRequired?: never } } : unknown);
+
+export type MethodSchemalessRouteOptions<
+  Method extends string,
+  Shape extends RequestShape<Shape> = {},
+> = SchemalessRouteOptions<Shape> & MethodMetadata<Method>;
+
 type NumericKey<Key extends string> = Key extends `${infer Code extends number}` ? Code : never;
 
 export type RouteOptions<S extends RouteSchema = never, Shape extends RequestShape<Shape> = {}> = [

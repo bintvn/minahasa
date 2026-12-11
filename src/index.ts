@@ -12,6 +12,8 @@ export { Openapi } from './openapi.js';
 export { defineRoute } from './route-types.js';
 export type * from './schema.js';
 export type {
+  MethodSchemaRouteOptions,
+  MethodSchemalessRouteOptions,
   RequestSchemaLocation,
   RouteDescriptor,
   RouteHandler,
@@ -39,6 +41,7 @@ export type {
   FileResponseOptions,
   FileResponseSource,
   HttpMethod,
+  HttpRouteMethod,
   HttpTimeoutOptions,
   MinahasaOptions,
   MinahasaRequest,

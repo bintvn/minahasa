@@ -7,11 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking** � Generate OpenAPI 3.2.1 documents instead of 3.1.2 across the HTTP endpoint, standalone file generation, and CLI. Consumers must support OpenAPI 3.2.
+
 ### Added
 
 - Read multipart and URL-encoded forms with `request.formData()` and retrieve uploaded files with `request.file()` or `request.files()`.
 - Serve inline files with `response.sendFile()` or attachments with `response.download()`. Local files, byte arrays, and blobs support single byte ranges for `GET` responses.
 - Add the **File Uploads & Responses** guide to the latest VitePress documentation.
+- Register `QUERY`, `TRACE`, and additional Node-supported HTTP methods with `query()`, `trace()`, and `route(method, path, ...)` on routers and virtual hosts. QUERY supports typed body validation and per-route limits; TRACE rejects request content and body declarations.
+- Describe additional methods with OpenAPI `additionalOperations`, and support whole-query parameters, reusable media types, streaming item schemas, positional multipart encoding, hierarchical tags, named servers, and data/serialized examples.
+- Add permanent ESM/CommonJS routing and OpenAPI tests, consumer type checks, and offline structural validation against the official OpenAPI 3.2 schema.
+- Add docs to package
 
 ## [0.0.3] - 2026-12-09
 

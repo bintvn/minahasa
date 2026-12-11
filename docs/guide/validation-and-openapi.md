@@ -1,6 +1,6 @@
 # Validation & OpenAPI
 
-Minahasa integrates with [Standard Schema v1](https://standardschema.dev/schema) providers (such as Zod) to validate requests and responses at runtime and generate [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html) specifications.
+Minahasa integrates with [Standard Schema v1](https://standardschema.dev/schema) providers (such as Zod) to validate requests and responses at runtime and generate [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html) specifications.
 
 ## Route Validation & Host OpenAPI Setup
 
@@ -61,6 +61,90 @@ curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json
 - **`includeUndocumented: false`:** Only routes with `openapi: true` or explicit `openapi` metadata are included.
 - `use()` middleware is ignored. `all()` routes and routes containing a `*` segment are skipped by automatic discovery (explicitly opting them in throws a configuration error).
 - Minahasa validates ambiguous path templates, duplicate operations, and duplicate explicit `operationId` values before the server binds. Route or router mount changes refresh that host's OpenAPI document on its next access.
+
+## OpenAPI 3.2 Metadata and HTTP Methods
+
+Every generated document declares `openapi: "3.2.1"`. `QUERY` and `TRACE` routes produce the fixed `query` and `trace` fields. Additional methods retain their spelling under `additionalOperations`:
+
+```json
+{
+  "paths": {
+    "/api/records": { "query": { "responses": { "default": { "description": "Response" } } } },
+    "/api/diagnostic": { "trace": { "responses": { "default": { "description": "Response" } } } },
+    "/api/cache": {
+      "additionalOperations": {
+        "PURGE": { "responses": { "default": { "description": "Response" } } }
+      }
+    }
+  }
+}
+```
+
+See [HTTP routing](./virtual-hosts-and-routing.md#query-trace-and-additional-methods) for registration and body restrictions. Additional operations share the same path, operation, and `operationId` conflict checks as other endpoints.
+
+Host and standalone options support `$self`, named servers, tag `summary`/`parent`/`kind`, and reusable `components.mediaTypes`. Parent tags must exist and cannot form cycles. A response may provide `summary` without `description`, including through a component reference. Examples support `dataValue` and `serializedValue`; `dataValue` is literal payload data, including any property named `$ref`.
+
+```ts
+const host = app.vhost.create({
+  default: true,
+  openapi: {
+    $self: '/openapi.json',
+    servers: [{ url: '/', name: 'primary' }],
+    tags: [
+      { name: 'api', summary: 'API', kind: 'nav' },
+      { name: 'events', parent: 'api' },
+    ],
+    components: {
+      mediaTypes: {
+        Events: { itemSchema: { type: 'object', properties: { id: { type: 'string' } } } },
+      },
+    },
+  },
+});
+host.get('/events', {
+  openapi: {
+    tags: ['events'],
+    responses: {
+      200: {
+        summary: 'Event stream',
+        content: { 'application/x-ndjson': { $ref: '#/components/mediaTypes/Events' } },
+      },
+    },
+  },
+  handler(_request, response) {
+    response.setHeader('Content-Type', 'application/x-ndjson').end('{"id":"1"}\n');
+  },
+});
+```
+
+`itemSchema` describes each item of a sequential media type. `prefixEncoding` and `itemEncoding` describe positional multipart encoding; nested `OpenapiEncoding` objects support the same fields. Encoding by name cannot be combined with positional encoding. These fields describe the contract; they do not add a runtime streaming codec.
+
+A parameter with `in: 'querystring'` describes the whole query string and must supply exactly one content entry. It cannot coexist with named `query` parameters or `schema.query`:
+
+```ts
+host.get('/filter', {
+  openapi: {
+    parameters: [
+      {
+        name: 'filters',
+        in: 'querystring',
+        content: {
+          'application/x-www-form-urlencoded': {
+            schema: { type: 'object', properties: { search: { type: 'string' } } },
+          },
+        },
+      },
+    ],
+  },
+  handler(request, response) {
+    response.json(request.query);
+  },
+});
+```
+
+`querystring` requires content instead of schema/style serialization fields. Runtime query parsing remains unchanged. Local media type references used with schema providers must resolve to complete, matching schemas. External references remain documentation-only when provider merging requires a local schema.
+
+Consumer tools must support OpenAPI 3.2. The example keeps its existing Hey API SDK generator and route coverage. That installed generator omits QUERY and additional operations; new method examples are tested directly over HTTP. No output target for OpenAPI 3.1 is provided.
 
 ## Manual Schemas & Standalone Generation
 

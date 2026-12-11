@@ -14,11 +14,15 @@ export type OpenapiReference = {
 export type OpenapiSecurity = Record<string, readonly string[]>;
 export type OpenapiServer = Extensions & {
   url: string;
+  name?: string;
   description?: string;
   variables?: Record<string, { default: string; enum?: readonly string[]; description?: string }>;
 };
 export type OpenapiTag = Extensions & {
   name: string;
+  summary?: string;
+  parent?: string;
+  kind?: string;
   description?: string;
   externalDocs?: OpenapiExternalDocs;
 };
@@ -36,33 +40,63 @@ export type OpenapiExample = Extensions & {
   summary?: string;
   description?: string;
   value?: JSONValue;
+  dataValue?: JSONValue;
+  serializedValue?: string;
   externalValue?: string;
+};
+export type OpenapiEncoding = Extensions & {
+  contentType?: string;
+  headers?: Record<string, Record<string, unknown> | OpenapiReference>;
+  style?: string;
+  explode?: boolean;
+  allowReserved?: boolean;
+  encoding?: Record<string, OpenapiEncoding>;
+  prefixEncoding?: readonly OpenapiEncoding[];
+  itemEncoding?: OpenapiEncoding;
 };
 export type OpenapiMediaType = Extensions & {
   schema?: JSONSchema;
+  itemSchema?: JSONSchema;
   example?: JSONValue;
   examples?: Record<string, OpenapiExample | OpenapiReference>;
-  encoding?: Record<string, Record<string, unknown>>;
+  encoding?: Record<string, OpenapiEncoding>;
+  prefixEncoding?: readonly OpenapiEncoding[];
+  itemEncoding?: OpenapiEncoding;
 };
-export type OpenapiContent = Record<string, OpenapiMediaType>;
+export type OpenapiContent = Record<string, OpenapiMediaType | OpenapiReference>;
 export type OpenapiParameter = Extensions & {
   name: string;
   description?: string;
   deprecated?: boolean;
-  allowEmptyValue?: boolean;
-  style?: string;
-  explode?: boolean;
-  allowReserved?: boolean;
   example?: JSONValue;
   examples?: Record<string, OpenapiExample | OpenapiReference>;
-} & ({ in: 'path'; required?: true } | { in: 'query' | 'header' | 'cookie'; required?: boolean }) &
-  ({ schema?: JSONSchema; content?: never } | { schema?: never; content: OpenapiContent });
+} & (
+    | ((
+        { in: 'path'; required?: true } | { in: 'query' | 'header' | 'cookie'; required?: boolean }
+      ) & {
+        allowEmptyValue?: boolean;
+        style?: string;
+        explode?: boolean;
+        allowReserved?: boolean;
+      } & ({ schema?: JSONSchema; content?: never } | { schema?: never; content: OpenapiContent }))
+    | {
+        in: 'querystring';
+        required?: boolean;
+        content: OpenapiContent;
+        schema?: never;
+        style?: never;
+        explode?: never;
+        allowReserved?: never;
+        allowEmptyValue?: never;
+      }
+  );
 export type OpenapiRequestBody = Extensions & {
   description?: string;
   required?: boolean;
   content?: OpenapiContent;
 };
 export type OpenapiResponse = Extensions & {
+  summary?: string;
   description?: string;
   headers?: Record<string, Record<string, unknown> | OpenapiReference>;
   content?: OpenapiContent;
@@ -88,10 +122,21 @@ export type OpenapiOperation = Extensions & {
 };
 export type OpenapiPathItem = Extensions &
   Partial<
-    Record<'get' | 'post' | 'put' | 'patch' | 'delete' | 'options' | 'head', OpenapiOperation>
-  >;
+    Record<
+      'get' | 'post' | 'put' | 'patch' | 'delete' | 'options' | 'head' | 'trace' | 'query',
+      OpenapiOperation
+    >
+  > & {
+    $ref?: string;
+    summary?: string;
+    description?: string;
+    servers?: readonly OpenapiServer[];
+    parameters?: readonly (OpenapiParameter | OpenapiReference)[];
+    additionalOperations?: Record<string, OpenapiOperation>;
+  };
 
 export type OpenapiComponents = Extensions & {
+  mediaTypes?: OpenapiContent;
   schemas?: Record<string, JSONSchema>;
   parameters?: Record<string, OpenapiParameter | OpenapiReference>;
   responses?: Record<string, OpenapiResponse | OpenapiReference>;
@@ -105,6 +150,7 @@ export type OpenapiComponents = Extensions & {
 };
 
 type OpenapiMetadata = Extensions & {
+  $self?: string;
   servers?: readonly OpenapiServer[];
   tags?: readonly OpenapiTag[];
   components?: OpenapiComponents;
@@ -114,7 +160,7 @@ type OpenapiMetadata = Extensions & {
 };
 
 export type OpenapiDocument = OpenapiMetadata & {
-  openapi: '3.1.2';
+  openapi: '3.2.1';
   info: OpenapiInfo;
   paths: Record<string, OpenapiPathItem>;
 };

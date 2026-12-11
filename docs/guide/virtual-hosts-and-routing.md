@@ -54,6 +54,37 @@ Routes can be registered in two forms on both `Router` and `VirtualHost`:
 1. **Handler list form:** `get(path, ...handlers)` when you only need middleware and handlers.
 2. **Options object form:** `post(path, { schema, openapi, maxBodyBytes, handler })` when configuring validation, OpenAPI metadata, or per-route limits.
 
+### QUERY, TRACE, and Additional Methods
+
+Both `Router` and `VirtualHost` expose `query(path, ...)`, `trace(path, ...)`, and `route(method, path, ...)`. These methods support the same handler lists, middleware, schema inference, OpenAPI metadata, and body limits as the existing helpers.
+
+```ts
+import { Router, cors } from 'minahasa';
+import { z } from 'zod';
+
+const records = new Router();
+records.use(cors({ methods: ['GET', 'POST', 'QUERY', 'PURGE'] }));
+records.query('/records', {
+  maxBodyBytes: 16_384,
+  schema: {
+    body: z.object({ search: z.string() }),
+    responses: { 200: z.object({ search: z.string() }) },
+  },
+  handler(request, response) {
+    return response.json({ search: request.validated.body.search });
+  },
+});
+records.trace('/diagnostic', (_request, response) => response.end('Diagnostic endpoint'));
+records.route('PURGE', '/cache', (_request, response) => response.status(204).end());
+apiHost.router.add(records, '/api');
+```
+
+`QUERY` accepts a validated JSON body. `TRACE` requires an explicit handler and cannot declare `schema.body`, `bodyRequired`, or OpenAPI `requestBody`. TRACE requests with positive `Content-Length` or any `Transfer-Encoding` receive `400` with connection closure before application middleware runs. A literal `route('HEAD', ...)` has the same response schema restrictions as `head()`.
+
+Additional methods must match the uppercase spelling in the running Node version's `node:http.METHODS`, such as `COPY`, `PROPFIND`, and `PURGE`. Registration rejects unsupported methods such as `X-PING`, lowercase names, internal `ALL`/`USE` markers, and `CONNECT`. CONNECT tunneling uses a separate Node transport event and is not exposed by this routing API. The minimum Node version remains 24.15.0.
+
+CORS defaults remain unchanged. Add `QUERY` or additional methods to the `methods` option for cross-origin browser requests. Test TRACE using an HTTP client that permits that method; browser Fetch forbids TRACE.
+
 ### Standalone Route Definitions
 
 When declaring route options before registration, use `defineRoute({ schema, handler })` to preserve full type inference for `request.validated` and response payloads:

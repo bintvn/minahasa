@@ -1,8 +1,11 @@
 import { setBodyLimit, validateBodyLimit } from './http.js';
+import { validateRouteMethod } from './http-methods.js';
 import { setRequestMatch } from './request-observation.js';
 import { contractHandler } from './route-contract.js';
 import { snapshotSchema } from './route-schema.js';
 import type {
+  MethodSchemaRouteOptions,
+  MethodSchemalessRouteOptions,
   RegisteredRouteOptions,
   RouteDescriptor,
   RouteSchema,
@@ -14,6 +17,7 @@ import { joinPaths, normalizePath } from './utils/path.js';
 import type {
   DisabledHandler,
   HttpMethod,
+  HttpRouteMethod,
   MinahasaRequest,
   MinahasaResponse,
   NextFunction,
@@ -90,15 +94,10 @@ async function runHandlers(
 
     await handler(request, response, next);
 
-    if (nextError !== undefined) {
-      throw nextError;
-    }
-    if (response.writableEnded) {
-      return false;
-    }
-    if (nextCalled) {
-      return dispatch();
-    }
+    if (nextError !== undefined) throw nextError;
+    if (response.writableEnded) return false;
+    if (nextCalled) return dispatch();
+
     return false;
   };
 
@@ -137,6 +136,7 @@ class Router {
     for (const { route, pattern } of this.matchRoutes(method, path, prefix, disabled)) {
       if (route.method !== 'USE' || disabled) {
         const maxBodyBytes = disabled ? undefined : route.maxBodyBytes;
+
         return {
           method: route.method,
           pattern,
@@ -144,27 +144,26 @@ class Router {
         };
       }
     }
+
     return undefined;
   }
 
   private *matchRoutes(method: string | undefined, path: string, prefix: string, disabled = false) {
     const requestMethod = (method ?? 'GET').toUpperCase();
     const pathname = normalizePath(path);
-    for (const route of this.routes) {
-      if (disabled && route.method === 'USE' && route.pattern === '/' && !prefix) {
-        continue;
-      }
 
-      if (route.method !== 'USE' && route.method !== 'ALL' && route.method !== requestMethod) {
+    for (const route of this.routes) {
+      if (disabled && route.method === 'USE' && route.pattern === '/' && !prefix) continue;
+
+      if (route.method !== 'USE' && route.method !== 'ALL' && route.method !== requestMethod)
         continue;
-      }
 
       const pattern = prefix ? joinPaths(prefix, route.pattern) : route.pattern;
       const { regex, paramNames } = prefix
         ? compilePattern(pattern, route.method === 'USE')
         : route;
-
       const match = regex.exec(pathname);
+
       if (match) yield { route, pattern, match, paramNames };
     }
   }
@@ -177,6 +176,7 @@ class Router {
     } else {
       this.addRoute('USE', '/', [pathOrHandler, ...rest], true);
     }
+
     return this;
   }
 
@@ -299,6 +299,69 @@ class Router {
     return this.registerEndpoint('HEAD', path, registration);
   }
 
+  public query(path: string, ...handlers: RequestHandler[]): this;
+  public query<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public query<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): this;
+  public query<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): this;
+  public query(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('QUERY', path, registration);
+  }
+
+  public trace(path: string, ...handlers: RequestHandler[]): this;
+  public trace<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public trace<const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: MethodSchemaRouteOptions<'TRACE', S, Shape>,
+  ): this;
+  public trace<Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: MethodSchemalessRouteOptions<'TRACE', Shape>,
+  ): this;
+  public trace(path: string, ...registration: RouteRegistration): this {
+    return this.registerEndpoint('TRACE', path, registration);
+  }
+
+  public route<const Method extends HttpRouteMethod>(
+    method: Method,
+    path: string,
+    ...handlers: RequestHandler[]
+  ): this;
+  public route<const Method extends HttpRouteMethod, Shape extends RequestShape<Shape> = {}>(
+    method: Method,
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public route<
+    const Method extends HttpRouteMethod,
+    const S extends RouteSchema,
+    Shape extends RequestShape<Shape> = {},
+  >(
+    method: Method,
+    path: string,
+    options: MethodSchemaRouteOptions<NoInfer<Method>, S, Shape>,
+  ): this;
+  public route<const Method extends HttpRouteMethod, Shape extends RequestShape<Shape> = {}>(
+    method: Method,
+    path: string,
+    options: MethodSchemalessRouteOptions<NoInfer<Method>, Shape>,
+  ): this;
+  public route(method: HttpRouteMethod, path: string, ...registration: RouteRegistration): this {
+    validateRouteMethod(method);
+    return this.registerEndpoint(method, path, registration);
+  }
+
   public all(path: string, ...handlers: RequestHandler[]): this;
   public all<Shape extends RequestShape<Shape> = {}>(
     path: string,
@@ -332,15 +395,27 @@ class Router {
 
   /** @internal */
   public registerEndpoint(method: HttpMethod, path: string, registration: RouteRegistration): this {
+    if (method !== 'ALL') validateRouteMethod(method);
+
     const options = registration[0];
-    if (typeof options !== 'object') {
+
+    if (
+      method === 'TRACE' &&
+      typeof options === 'object' &&
+      typeof options.openapi === 'object' &&
+      'requestBody' in options.openapi
+    )
+      throw new TypeError(`TRACE ${path} cannot declare a requestBody.`);
+
+    if (typeof options !== 'object')
       return this.addRoute(method, path, registration as RequestHandler[], false);
-    }
 
     const schema =
       options.schema === undefined ? undefined : snapshotSchema(options.schema, method, path);
     const { openapi, maxBodyBytes, handler } = options;
+
     if (maxBodyBytes !== undefined) validateBodyLimit(maxBodyBytes);
+
     return this.addRoute(method, path, [...(options.middleware ?? [])], false, {
       ...(openapi === undefined ? {} : { openapi: copyJSON(openapi) }),
       ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
@@ -360,13 +435,17 @@ class Router {
       basePrefix,
     )) {
       setRequestMatch(request, route.method === 'USE' ? 'middleware' : 'route', pattern);
+
       if (route.method !== 'USE') setBodyLimit(request, route.maxBodyBytes);
+
       const params = extractParams(
         match,
         paramNames,
         route.method === 'USE' || Boolean(route.contract),
       );
+
       request.params = { ...request.params, ...params.values };
+
       const handlers = route.contract
         ? [
             ...route.handlers,
@@ -385,6 +464,7 @@ class Router {
     }
 
     setRequestMatch(request, 'unmatched');
+
     return false;
   }
 
@@ -397,6 +477,7 @@ class Router {
   ): this {
     const pattern = normalizePath(path);
     const { regex, paramNames } = compilePattern(pattern, isPrefixMatch);
+
     this.routes.push({
       method,
       pattern,
@@ -405,6 +486,7 @@ class Router {
       handlers,
       ...metadata,
     });
+
     return this;
   }
 }
@@ -412,9 +494,12 @@ class Router {
 function extractParams(match: RegExpExecArray, names: string[], tolerateMalformed: boolean) {
   const values: Record<string, string> = Object.create(null);
   let malformed = false;
+
   names.forEach((name, index) => {
     const value = match[index + 1];
+
     if (value === undefined) return;
+
     try {
       values[name] = decodeURIComponent(value);
     } catch (error) {
@@ -422,6 +507,7 @@ function extractParams(match: RegExpExecArray, names: string[], tolerateMalforme
       malformed = true;
     }
   });
+
   return { values, malformed };
 }
 

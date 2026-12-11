@@ -72,18 +72,20 @@ class VHostManager {
 
   public delete(vhostOrHost: VirtualHost | string): boolean {
     const before = this.vhosts.length;
+
     for (let i = this.vhosts.length - 1; i >= 0; i--) {
       const current = this.vhosts[i];
+
       if (!current) continue;
+
       const matches =
         typeof vhostOrHost === 'string'
           ? current.hosts.includes(vhostOrHost.toLowerCase())
           : current === vhostOrHost;
 
-      if (matches) {
-        this.vhosts.splice(i, 1);
-      }
+      if (matches) this.vhosts.splice(i, 1);
     }
+
     return this.vhosts.length !== before;
   }
 
@@ -98,18 +100,11 @@ class VHostManager {
 
     for (const vhost of this.vhosts) {
       const matchType = vhost.matchesHost(hostname);
-      if (matchType === 'exact') {
-        return vhost;
-      }
-      if (matchType === 'wildcard' && !wildcardMatch) {
-        wildcardMatch = vhost;
-      }
-      if (matchType === 'catchall' && !catchAllMatch) {
-        catchAllMatch = vhost;
-      }
-      if (vhost.isDefault && !defaultMatch) {
-        defaultMatch = vhost;
-      }
+
+      if (matchType === 'exact') return vhost;
+      if (matchType === 'wildcard' && !wildcardMatch) wildcardMatch = vhost;
+      if (matchType === 'catchall' && !catchAllMatch) catchAllMatch = vhost;
+      if (vhost.isDefault && !defaultMatch) defaultMatch = vhost;
     }
 
     return wildcardMatch ?? catchAllMatch ?? defaultMatch;
@@ -140,14 +135,16 @@ class Minahasa {
         ? {}
         : { readinessTimeout: options.readinessTimeout }),
     };
+
     validateBodyLimit(this.config.maxBodyBytes);
+
     const timeout = this.config.readinessTimeout;
+
     if (
       timeout !== undefined &&
       (!Number.isInteger(timeout) || timeout < 1 || timeout > 2 ** 31 - 1)
-    ) {
+    )
       throw new RangeError('readinessTimeout must be an integer from 1 to 2147483647 milliseconds');
-    }
 
     const defaultHosts = [this.config.host, 'localhost', '127.0.0.1']
       .map((h) => h.trim().toLowerCase())
@@ -160,15 +157,15 @@ class Minahasa {
     return this.server?.listening ?? false;
   }
 
-  /** Mark readiness unavailable while the listener continues to serve requests. */
   public beginDrain(): void {
     this.draining = true;
   }
 
-  /** Register this handler on a virtual host to expose readiness at the desired path. */
   public readonly readinessHandler: RequestHandler = async (_request, response) => {
     const ready = await this.isReady();
+
     if (response.destroyed) return;
+
     response.setHeader('Cache-Control', 'no-store');
     response.status(ready ? 200 : 503).json({ ready });
   };
@@ -182,6 +179,7 @@ class Minahasa {
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     try {
       const check = readinessCheck(controller.signal);
       const ready =
@@ -196,6 +194,7 @@ class Minahasa {
                 }, readinessTimeout);
               }),
             ]);
+
       return ready === true && !this.draining && this.server === server && server.listening;
     } catch {
       return false;
@@ -208,7 +207,9 @@ class Minahasa {
   public generateOpenapiDocuments(): { host: VirtualHost; document: OpenapiDocument }[] {
     return this.vhost.list().flatMap((host) => {
       if (!host.isRunning) return [];
+
       const document = host.generateOpenapiDocument();
+
       return document === undefined ? [] : [{ host, document }];
     });
   }
@@ -217,6 +218,7 @@ class Minahasa {
     if (this.pendingClose) await this.pendingClose;
     if (this.pendingListen) return this.pendingListen;
     if (this.server) return this.server;
+
     this.draining = false;
 
     for (const host of this.vhost.list()) {
@@ -237,12 +239,13 @@ class Minahasa {
         connectionsCheckingInterval: connectionsCheckingInterval ?? timeoutCheckInterval,
       },
       (req, res) => {
-        // Reap active keep-alive sockets as they become idle during drain.
         const closeIdleAfterDrain = () => {
           if (this.pendingClose && res.writableFinished) server.closeIdleConnections();
         };
+
         res.once('finish', closeIdleAfterDrain);
         req.once('end', closeIdleAfterDrain);
+
         void this.dispatchRequest(req, res);
       },
     );
@@ -271,6 +274,7 @@ class Minahasa {
     if (listenOptions?.printBanner ?? true) {
       const address = server.address();
       const port = address && typeof address !== 'string' ? address.port : this.config.port;
+
       this.printBanner(this.config.host, port);
     }
 
@@ -281,18 +285,20 @@ class Minahasa {
   public close(options: CloseOptions): Promise<CloseResult>;
   public async close(options?: CloseOptions): Promise<CloseResult | void> {
     const timeout = options?.timeout;
+
     if (
       timeout !== undefined &&
       (!Number.isInteger(timeout) || timeout < 0 || timeout > 2_147_483_647)
-    ) {
+    )
       throw new RangeError('Close timeout must be an integer between 0 and 2147483647 ms.');
-    }
 
     this.beginDrain();
     this.pendingClose ??= this.drain(timeout).finally(() => {
       this.pendingClose = null;
     });
+
     const result = await this.pendingClose;
+
     if (options !== undefined) return result;
   }
 
@@ -306,6 +312,7 @@ class Minahasa {
     }
 
     if (!this.server) return { forced: false };
+
     const activeServer = this.server;
     let timer: NodeJS.Timeout | undefined;
     let forced = false;
@@ -318,6 +325,7 @@ class Minahasa {
         });
 
         if (timeout === undefined) return;
+
         timer = setTimeout(() => {
           for (const socket of this.sockets) {
             if (socket.destroyed) continue;
@@ -347,7 +355,19 @@ class Minahasa {
 
     try {
       const request = enhanceRequest(rawReq, id, this.config.trustProxy, this.config.maxBodyBytes);
+
+      if (
+        request.method === 'TRACE' &&
+        (Number(request.headers['content-length'] ?? 0) > 0 ||
+          request.headers['transfer-encoding'] !== undefined)
+      ) {
+        response.setHeader('Connection', 'close');
+        response.status(400).json({ error: 'TRACE requests cannot contain a body.' });
+        return;
+      }
+
       const matchedVHost = this.vhost.resolve(request.host);
+
       if (!matchedVHost) {
         response.status(404).json({
           error: 'Virtual Host Not Found',
@@ -360,29 +380,35 @@ class Minahasa {
       if (observation) {
         observation.virtualHost = matchedVHost.configuredHostname ?? '(default)';
       }
+
       setBodyLimit(
         request,
         () => matchedVHost.findEndpoint(request.method ?? 'GET', request.path)?.maxBodyBytes,
       );
+
       await matchedVHost.handle(request, response);
     } catch (error) {
       if (response.writableEnded || response.destroyed) return;
       if (response.headersSent) {
         response.destroy();
+
         return;
       }
 
       response.removeHeader('Content-Length');
       response.setHeader('Content-Type', 'application/json; charset=utf-8');
+
       if (isRequestBodyError(error)) {
         response
           .status(error.statusCode)
           .json({ error: error.message, location: 'body', issues: [] });
+
         return;
       }
 
       if (error instanceof FileNotFoundError) {
         response.status(404).json({ error: 'Not Found' });
+
         return;
       }
 

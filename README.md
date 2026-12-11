@@ -209,7 +209,23 @@ include an endpoint. `use()` is middleware. `all()` and routes with a `*` segmen
 automatic discovery. Explicitly opting those routes in is a configuration error. OpenAPI detects
 ambiguous templates, duplicate operations and duplicate explicit operation IDs. The initial document
 and endpoint collisions are checked before the server binds. Route and mount changes refresh that
-host’s document on its next access. [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html)
+host’s document on its next access. [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html)
+
+### QUERY, TRACE, and additional HTTP methods
+
+`Router` and `VirtualHost` support `query(path, ...)`, `trace(path, ...)`, and
+`route(method, path, ...)` with handler lists or typed route options. `QUERY` accepts a validated
+JSON body. `TRACE` requires an explicit handler and forbids request body schemas and content.
+Additional methods such as `COPY`, `PROPFIND`, and `PURGE` must be accepted by Node's HTTP parser.
+`CONNECT` tunneling and arbitrary methods such as `X-PING` are outside this API.
+
+OpenAPI emits `query`, `trace`, and `additionalOperations.PURGE` for their corresponding routes.
+The document types also support reusable media types, streaming `itemSchema`, whole-query
+parameters, hierarchical tags, and data/serialized examples. Consumer tooling needs OpenAPI 3.2
+support; the existing example SDK retains its previous route coverage.
+See [routing](https://minahasajs.bintvn.com/guide/virtual-hosts-and-routing#query-trace-and-additional-methods)
+and [OpenAPI metadata](https://minahasajs.bintvn.com/guide/validation-and-openapi#openapi-3-2-metadata-and-http-methods)
+for examples and restrictions.
 
 ### Manual schemas and standalone generation
 
