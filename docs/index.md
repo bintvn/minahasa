@@ -107,13 +107,11 @@ Configure trusted proxies, readiness checks, request limits, and graceful shutdo
 
 </article>
 </div>
-</section>
-
-<section class="minahasa-section">
 
 ::: warning Under Active Development
 MinahasaJS is in active `0.x` development. Public APIs may change between releases. For now, use it for development and evaluation.
 :::
 
 </section>
+
 </div>
