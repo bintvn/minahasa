@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-11
+
 ### Changed
 
 - **Breaking** � Generate OpenAPI 3.2.1 documents instead of 3.1.2 across the HTTP endpoint, standalone file generation, and CLI. Consumers must support OpenAPI 3.2.
