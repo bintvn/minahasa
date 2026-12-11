@@ -20,7 +20,7 @@ export const handleOnError = (
 };
 
 export const handleOnRouteNotFound = (request: MinahasaRequest, response: MinahasaResponse) => {
-  response.json({
+  response.status(404).json({
     success: false,
     error: 'Route not found!',
     code: 'ROUTE_NOT_FOUND',
