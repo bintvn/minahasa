@@ -20,6 +20,9 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#3178C6' }],
     ['link', { rel: 'icon', href: '/favicon.svg' }],
   ],
+  sitemap: {
+    hostname: 'https://minahasajs.bintvn.com',
+  },
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
