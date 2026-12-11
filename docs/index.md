@@ -111,14 +111,6 @@ Configure trusted proxies, readiness checks, request limits, and graceful shutdo
 
 <section class="minahasa-section">
 
-## What’s new in v0.0.3
-
-- Create the [default host](./guide/virtual-hosts-and-routing.md#creating-virtual-hosts) explicitly and configure [OpenAPI per host](./guide/validation-and-openapi.md#route-validation-host-openapi-setup).
-- [Generate OpenAPI JSON from the CLI](./guide/openapi-cli.md) using your compiled application module.
-- [Configure readiness, request limits, and shutdown](./guide/production-and-operations.md) and observe request completion with `onRequestEnd`.
-
-See the [changelog](./guide/changelog.md) for the full release history.
-
 ::: warning Under Active Development
 MinahasaJS is in active `0.x` development. Public APIs may change between releases. For now, use it for development and evaluation.
 :::
