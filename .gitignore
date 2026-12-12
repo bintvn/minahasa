@@ -10,3 +10,4 @@ coverage/
 example/openapi/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+example/advanced/openapi
