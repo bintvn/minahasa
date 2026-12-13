@@ -50,7 +50,7 @@
     "http-server",
     "openapi"
   ],
-  "author": "Bintan <hello@bintvn.com>",
+  "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
   "license": "MIT",
   "repository": {
     "type": "git",

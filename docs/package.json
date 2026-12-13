@@ -7,6 +7,7 @@
     "build": "vitepress build",
     "preview": "vitepress preview"
   },
+  "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
   "devDependencies": {
     "vitepress": "^1.6.3"
   }
