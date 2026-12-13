@@ -74,9 +74,9 @@ export function registerDevCommand(program: Command): void {
 
       const app = new Minahasa(
         {
-          port,
+          ...userConfig,
           host,
-          trustProxy: true,
+          port,
         },
         vHostManager,
       );
