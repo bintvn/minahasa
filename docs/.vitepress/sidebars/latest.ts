@@ -22,6 +22,13 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Minahasa CLI',
+    items: [
+      { text: 'minahasa dev', link: '/guide/minahasa-dev' },
+      { text: 'minahasa build', link: '/guide/minahasa-build' },
+    ],
+  },
+  {
     text: 'Deployment & Operations',
     items: [
       { text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' },

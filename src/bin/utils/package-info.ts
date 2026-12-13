@@ -35,13 +35,13 @@ function readValidPackageJson(pkgPath: string): PackageInfo | null {
   }
 }
 
-export function getSelfPackageInfo(): PackageInfo | null {
+function findSelfPackage(): { directory: string; info: PackageInfo } | null {
   let currentDir = packageInfoDirectory;
 
   while (true) {
     const info = readValidPackageJson(path.join(currentDir, 'package.json'));
 
-    if (info !== null) return info;
+    if (info !== null) return { directory: currentDir, info };
 
     const parentDir = path.dirname(currentDir);
 
@@ -49,6 +49,14 @@ export function getSelfPackageInfo(): PackageInfo | null {
 
     currentDir = parentDir;
   }
+}
+
+export function getSelfPackageInfo(): PackageInfo | null {
+  return findSelfPackage()?.info ?? null;
+}
+
+export function getSelfPackageDirectory(): string | undefined {
+  return findSelfPackage()?.directory;
 }
 
 export function getSelfVersion(fallback = '0.0.0'): string {

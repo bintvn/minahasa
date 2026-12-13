@@ -1,0 +1,203 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { constants } from 'node:os';
+import path from 'node:path';
+import { styleText } from 'node:util';
+import type { Command } from 'commander';
+import { createSpinner } from 'nanospinner';
+import { MinahasaError } from '../../errors.js';
+import { cli } from '../utils/cli.utils.js';
+import { getSelfPackageDirectory } from '../utils/package-info.js';
+
+function includesWorkspacePackage(root: string, consumer: string): boolean {
+  let workspaces: unknown;
+
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+      name?: unknown;
+      workspaces?: unknown;
+    } | null;
+
+    if (manifest?.name === 'minahasa') return false;
+
+    workspaces = manifest?.workspaces;
+  } catch {
+    return false;
+  }
+
+  if (workspaces && typeof workspaces === 'object' && 'packages' in workspaces) {
+    workspaces = workspaces.packages;
+  }
+
+  if (!Array.isArray(workspaces)) return false;
+
+  const relative = path.relative(root, consumer).split(path.sep).join('/');
+  let included = false;
+
+  for (const workspace of workspaces) {
+    if (typeof workspace !== 'string') continue;
+
+    const excluded = workspace.startsWith('!');
+    const pattern = path.posix
+      .normalize(excluded ? workspace.slice(1) : workspace)
+      .replace(/\/$/, '');
+
+    if (path.posix.matchesGlob(relative, pattern)) included = !excluded;
+  }
+
+  return included;
+}
+
+function findTypeScriptManifest(cwd: string): string | undefined {
+  const minahasaDirectory = getSelfPackageDirectory();
+  const minahasaRoot = minahasaDirectory && realpathSync.native(minahasaDirectory);
+  let directory = realpathSync.native(cwd);
+  let consumer: string | undefined;
+
+  while (true) {
+    if (!consumer && existsSync(path.join(directory, 'package.json'))) consumer = directory;
+    if (consumer && directory !== minahasaRoot) {
+      const manifest = path.join(directory, 'node_modules', 'typescript', 'package.json');
+
+      if (
+        existsSync(manifest) &&
+        (directory === consumer || includesWorkspacePackage(directory, consumer))
+      ) {
+        return manifest;
+      }
+    }
+
+    const parent = path.dirname(directory);
+
+    if (parent === directory) return undefined;
+
+    directory = parent;
+  }
+}
+
+function resolveCompiler(cwd: string): string {
+  const manifest = findTypeScriptManifest(cwd);
+
+  if (!manifest)
+    throw new MinahasaError(
+      'TypeScript is not installed in this project. Run npm i -D typescript and try again.',
+    );
+
+  const invalidInstallation =
+    'The TypeScript installation is incomplete or invalid. Reinstall it with npm i -D typescript.';
+  let entry: unknown;
+
+  try {
+    const metadata = JSON.parse(readFileSync(manifest, 'utf8')) as {
+      bin?: { tsc?: unknown };
+    } | null;
+
+    entry = metadata?.bin?.tsc;
+  } catch (error) {
+    throw new MinahasaError(invalidInstallation, { cause: error });
+  }
+
+  if (typeof entry !== 'string' || entry.length === 0) throw new MinahasaError(invalidInstallation);
+
+  const binary = path.resolve(path.dirname(manifest), entry);
+
+  if (!statSync(binary, { throwIfNoEntry: false })?.isFile())
+    throw new MinahasaError(invalidInstallation);
+
+  return binary;
+}
+
+async function compileProject(): Promise<void> {
+  const cwd = process.cwd();
+  const binary = resolveCompiler(cwd);
+  const { stdout, stderr } = process;
+  const interactive = cli.isInteractive();
+
+  console.error(
+    interactive
+      ? styleText(['bold', 'red'], '◆ Minahasa Build', { stream: stderr })
+      : 'Minahasa Build',
+  );
+
+  const progress = 'Compiling TypeScript…';
+  const startedAt = performance.now();
+  let spinner = interactive ? createSpinner(progress, { stream: stderr }).loop() : undefined;
+
+  if (!spinner) console.error(progress);
+
+  const stopSpinner = () => {
+    spinner?.stop();
+    spinner = undefined;
+  };
+
+  const finish = (success: boolean, result: string) => {
+    const duration = ((performance.now() - startedAt) / 1000).toFixed(2);
+    const message = `${result} (${duration}s)`;
+
+    if (spinner) {
+      if (success) spinner.success(message);
+      else spinner.error(message);
+    } else {
+      console.error(
+        interactive ? styleText(success ? 'green' : 'red', message, { stream: stderr }) : message,
+      );
+    }
+  };
+
+  try {
+    const compiler = spawn(process.execPath, [binary, '--locale', 'en', '--pretty', 'false'], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    compiler.stdout.once('data', stopSpinner);
+    compiler.stderr.once('data', stopSpinner);
+    compiler.stdout.pipe(stdout, { end: false });
+    compiler.stderr.pipe(stderr, { end: false });
+
+    let interruption: NodeJS.Signals | undefined;
+    const interrupt = (signal: NodeJS.Signals) => {
+      interruption = signal;
+      stopSpinner();
+      compiler.kill(signal);
+    };
+
+    process.once('SIGINT', interrupt);
+    process.once('SIGTERM', interrupt);
+
+    let result: [number | null, NodeJS.Signals | null];
+
+    try {
+      result = (await once(compiler, 'close')) as typeof result;
+    } finally {
+      process.off('SIGINT', interrupt);
+      process.off('SIGTERM', interrupt);
+    }
+
+    const [code, signal] = result;
+    const stoppedBy = interruption ?? signal;
+
+    if (stoppedBy) {
+      process.exitCode = 128 + constants.signals[stoppedBy];
+      finish(false, `Build interrupted by ${stoppedBy}`);
+    } else if (code === 0) {
+      finish(true, 'Build completed');
+    } else {
+      process.exitCode = code ?? 1;
+      finish(false, `Build failed with exit code ${process.exitCode}`);
+    }
+  } catch (error) {
+    process.exitCode = 1;
+    const detail = error instanceof Error ? `: ${error.message}` : '';
+    finish(false, `Could not run the TypeScript compiler${detail}`);
+  }
+}
+
+export function registerBuildCommand(program: Command): void {
+  program
+    .command('build')
+    .description('Compile the current TypeScript project')
+    .helpOption('--help', 'Show help')
+    .action(compileProject);
+}

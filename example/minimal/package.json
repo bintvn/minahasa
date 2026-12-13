@@ -4,7 +4,7 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "build": "tsc",
+    "build": "minahasa build",
     "dev": "minahasa dev -p 3001",
     "generate:openapi": "minahasa generate openapi",
     "start": "minahasa start",
