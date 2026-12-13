@@ -54,7 +54,7 @@ Create virtual hosts with `server.vhost.create()` and register routes, middlewar
 - Set `default: true` to create the fallback host when no hostname matches.
 - Requests with no matching host and no fallback host receive `404 Virtual Host Not Found`.
 
-The example below uses the repository's `sample-data.ts` and `errors.ts` alongside a server entry point. For a single-file server, start with the [homepage example](../index.md).
+The example below uses the repository's `sample-data.ts` and `errors.ts` alongside a server entry point. For a single-file server, start with the [homepage example](../../index.md).
 
 ```ts
 import Minahasa from 'minahasa';
