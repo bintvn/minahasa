@@ -203,6 +203,8 @@ Remove `docsEndpoint` from your host configuration when upgrading; the legacy op
 
 Serve an HTML viewer page on the same origin as your OpenAPI JSON endpoint and pass the endpoint URL to your preferred UI library:
 
+::: code-group
+
 ```js [Scalar]
 Scalar.createApiReference('#viewer', { url: '/docs/openapi.json' });
 ```
@@ -216,3 +218,5 @@ import { init } from './redoc.standalone.js';
 
 init('/docs/openapi.json', {}, document.querySelector('#viewer'));
 ```
+
+:::
