@@ -16,31 +16,30 @@ const DEFAULT_IGNORED_DIRS = [
 ] as const;
 
 export interface VirtualHostWatcherOptions {
-  /** Direktori akar yang dipantau. Default: direktori tempat entryPointPath berada */
+  /** Default: entryPointPath's dir */
   watchDir?: string | undefined;
-  /** Jeda debounce (ms) untuk menggabungkan event save beruntun dari editor. Default: 150 */
+  /** Default: 150 */
   debounceMs?: number | undefined;
-  /** Ekstensi file yang memicu reload. Default: ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json'] */
+  /** Ext to watch. Default: ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json'] */
   extensions?: readonly string[] | undefined;
-  /** Nama folder yang diabaikan. Default: ['node_modules', '.git', 'dist', 'build', '.turbo', 'coverage'] */
+  /** Exclude files and dirs. Default: ['node_modules', '.git', 'dist', 'build', '.turbo', 'coverage'] */
   ignoredDirs?: readonly string[] | undefined;
-  /** Dipanggil setiap kali VirtualHost berhasil dimuat ulang */
+  /** Called after reload success */
   onReload: (
     virtualHosts: Record<string, VirtualHost>,
     changedFiles: readonly string[],
   ) => void | Promise<void>;
-  /** Dipanggil jika terjadi syntax/runtime error saat reload atau export VirtualHost tidak valid */
   onError?: ((error: Error, changedFiles: readonly string[]) => void) | undefined;
   /** AbortSignal opsional untuk menghentikan watcher secara otomatis */
   signal?: AbortSignal | undefined;
 }
 
 export interface VirtualHostWatcher {
-  /** Direktori yang sedang dipantau */
+  /** Dir to watch */
   readonly watchDir: string;
-  /** Memicu reload VirtualHost secara manual */
+  /** Manually reload virtual hosts */
   reload: (changedFiles?: readonly string[]) => Promise<void>;
-  /** Menghentikan watcher dan membersihkan timer aktif */
+  /** Stop watcher */
   close: () => void;
 }
 
