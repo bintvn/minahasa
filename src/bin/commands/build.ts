@@ -10,6 +10,8 @@ import { MinahasaError } from '../../errors.js';
 import { cli } from '../utils/cli.utils.js';
 import { getSelfPackageDirectory } from '../utils/package-info.js';
 import { readFile, rm, writeFile } from 'node:fs/promises';
+import { serverTemplate } from '../server-template.esm.js';
+import { minifyBuild } from '../utils/minify-build.util.js';
 
 function includesWorkspacePackage(root: string, consumer: string): boolean {
   let workspaces: unknown;
@@ -147,6 +149,9 @@ async function compileProject(): Promise<void> {
   };
 
   const tsconfigBuildPath = './tsconfig.build.json';
+  const outDir = './.minahasa';
+  const resolvedOutDir = resolve(outDir);
+  const minahasaServerFilePath = path.join(resolvedOutDir, 'minahasa.server.js');
 
   try {
     const tsconfigJsonFilePath = './tsconfig.json';
@@ -160,12 +165,18 @@ async function compileProject(): Promise<void> {
         ),
       );
 
+    if (existsSync(minahasaServerFilePath))
+      throw new MinahasaError(
+        `${path.basename(minahasaServerFilePath)} is already exists. Please rename to another filename.`,
+      );
+
     const tsconfigString = await readFile(resolvedTsConfigJsonFilePath, 'utf-8');
     const tsconfigObject = JSON.parse(tsconfigString);
     tsconfigObject.compilerOptions.rootDir = './src';
-    tsconfigObject.compilerOptions.outDir = './.minahasa';
+    tsconfigObject.compilerOptions.outDir = resolvedOutDir;
     tsconfigObject.include = ['src/**/*'];
 
+    await rm(resolvedOutDir, { force: true, recursive: true });
     await writeFile(tsconfigBuildPath, JSON.stringify(tsconfigObject, null, 2), 'utf-8');
 
     const compiler = spawn(
@@ -213,6 +224,10 @@ async function compileProject(): Promise<void> {
       process.exitCode = code ?? 1;
       finish(false, `Build failed with exit code ${process.exitCode}`);
     }
+
+    await writeFile(minahasaServerFilePath, serverTemplate, 'utf-8');
+
+    await minifyBuild(resolve(resolvedOutDir));
   } catch (error) {
     process.exitCode = 1;
     const detail = error instanceof Error ? `: ${error.message}` : '';
