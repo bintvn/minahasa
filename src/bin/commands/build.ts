@@ -13,7 +13,6 @@ import { importFunction } from '../utils/import-user-config.js';
 import { getSelfPackageDirectory } from '../utils/package-info.js';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { serverTemplate } from '../server-template.esm.js';
-import { minifyBuild } from '../utils/minify-build.util.js';
 
 function includesWorkspacePackage(root: string, consumer: string): boolean {
   let workspaces: unknown;
@@ -250,6 +249,7 @@ async function compileProject(): Promise<void> {
     const server = await renderServer(cwd);
     await writeFile(minahasaServerFilePath, server, { encoding: 'utf-8', flag: 'wx' });
 
+    const { minifyBuild } = await import('../utils/minify-build.util.js');
     await minifyBuild(resolvedOutDir);
     finish(true, 'Build completed');
   } catch (error) {

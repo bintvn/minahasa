@@ -5,6 +5,7 @@ import { registerGenerateCommand } from './commands/generate.js';
 import { logoMinahasa } from './constants.js';
 import { registerDevCommand } from './commands/dev.js';
 import { registerBuildCommand } from './commands/build.js';
+import { registerStartCommand } from './commands/start.js';
 import { cli } from './utils/cli.utils.js';
 import { MinahasaError } from '../errors.js';
 import { styleText } from 'node:util';
@@ -21,6 +22,7 @@ const program = new Command('minahasa')
 registerGenerateCommand(program);
 registerDevCommand(program);
 registerBuildCommand(program);
+registerStartCommand(program);
 
 const args = process.argv.slice(2);
 

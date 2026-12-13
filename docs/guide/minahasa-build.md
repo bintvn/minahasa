@@ -16,41 +16,30 @@ npm i -D typescript @types/node
 
 The CLI looks for `tsc` in the application package first. It also accepts a shared installation in a workspace that lists the application as a member.
 
-Add the `build` script to `package.json`.
+Add the `build` and `start` scripts to `package.json`.
 
 ```json
 {
   "scripts": {
-    "build": "minahasa build"
+    "build": "minahasa build",
+    "start": "minahasa start"
   }
 }
 ```
 
-## Configure the output
+## Build and start the server
 
-TypeScript finds `tsconfig.json` from the working directory. Set `rootDir`, `outDir`, and `include` to select source files and control where the compiler emits them.
-
-```json
-{
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "types": ["node"],
-    "noEmitOnError": true
-  },
-  "include": ["src/**/*.ts"]
-}
-```
-
-Run the build from the application root.
+From the application root, build the app and start the production server.
 
 ```sh
 npm run build
+npm start
 ```
 
-With this configuration, TypeScript compiles `src/minahasa.ts` to `dist/minahasa.js`.
+The build reads `tsconfig.json`, compiles `src/` into `.minahasa/`, and generates
+`.minahasa/minahasa.server.js` using the settings in `minahasa.config.ts` when present.
+`minahasa start` runs that entry point with `NODE_ENV=production`. The server uses
+the host and port settings captured at build time.
 
 ## Build errors
 
@@ -60,6 +49,9 @@ The CLI prints TypeScript diagnostics and returns the compiler's exit code. If t
 TypeScript is not installed in this project. Run npm i -D typescript and try again.
 ```
 
-A missing or invalid compiler is reported as a build error. Compiler diagnostics and exit codes are forwarded; a compiler terminated by a signal is reported as a failure. After a successful build, run `npx minahasa generate openapi` to generate documents from `dist/minahasa.js`. See [OpenAPI CLI](./openapi-cli.md).
+A missing or invalid compiler is reported as a build error. The CLI forwards
+compiler diagnostics and exit codes and reports termination by a signal as a failure.
+After a successful build, run `npx minahasa generate openapi` to generate documents
+from `.minahasa/minahasa.js`. See [OpenAPI CLI](./openapi-cli.md).
 
 Run `npm run build -- --help` for command help.
