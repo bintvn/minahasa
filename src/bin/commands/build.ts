@@ -2,13 +2,14 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { constants } from 'node:os';
-import path from 'node:path';
+import path, { resolve } from 'node:path';
 import { styleText } from 'node:util';
 import type { Command } from 'commander';
 import { createSpinner } from 'nanospinner';
 import { MinahasaError } from '../../errors.js';
 import { cli } from '../utils/cli.utils.js';
 import { getSelfPackageDirectory } from '../utils/package-info.js';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 
 function includesWorkspacePackage(root: string, consumer: string): boolean {
   let workspaces: unknown;
@@ -145,11 +146,36 @@ async function compileProject(): Promise<void> {
     }
   };
 
+  const tsconfigBuildPath = './tsconfig.build.json';
+
   try {
-    const compiler = spawn(process.execPath, [binary, '--locale', 'en', '--pretty', 'false'], {
-      cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const tsconfigJsonFilePath = './tsconfig.json';
+    const resolvedTsConfigJsonFilePath = resolve(tsconfigJsonFilePath);
+
+    if (!existsSync(resolvedTsConfigJsonFilePath))
+      throw new MinahasaError(
+        styleText(
+          'red',
+          `Cannot find tsconfig.json: ${styleText('white', resolvedTsConfigJsonFilePath)}`,
+        ),
+      );
+
+    const tsconfigString = await readFile(resolvedTsConfigJsonFilePath, 'utf-8');
+    const tsconfigObject = JSON.parse(tsconfigString);
+    tsconfigObject.compilerOptions.rootDir = './src';
+    tsconfigObject.compilerOptions.outDir = './.minahasa';
+    tsconfigObject.include = ['src/**/*'];
+
+    await writeFile(tsconfigBuildPath, JSON.stringify(tsconfigObject, null, 2), 'utf-8');
+
+    const compiler = spawn(
+      process.execPath,
+      [binary, '-p', tsconfigBuildPath, '--locale', 'en', '--pretty', 'false'],
+      {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
 
     compiler.stdout.once('data', stopSpinner);
     compiler.stderr.once('data', stopSpinner);
@@ -191,6 +217,8 @@ async function compileProject(): Promise<void> {
     process.exitCode = 1;
     const detail = error instanceof Error ? `: ${error.message}` : '';
     finish(false, `Could not run the TypeScript compiler${detail}`);
+  } finally {
+    if (existsSync(resolve(tsconfigBuildPath))) await rm(resolve(tsconfigBuildPath));
   }
 }
 

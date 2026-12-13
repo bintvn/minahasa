@@ -23,14 +23,14 @@ export type JSONResponseStatus = Exclude<
   `1${HttpDigit}${HttpDigit}` | '204' | '205' | '304'
 >;
 
-export type MinahasaOptions = {
+export type MinahasaConfig = {
   port?: number;
   host?: string;
   /** Select trusted proxy addresses and hops, or trust forwarding from all peers. Defaults to false. */
   trustProxy?: boolean | TrustProxy;
   /** Maximum bytes read by the body helpers. Defaults to 1 MiB. */
   maxBodyBytes?: number;
-  http?: HttpTimeoutOptions;
+  http?: Partial<HttpTimeoutOptions>;
   /** Observe each finished or aborted HTTP response. */
   onRequestEnd?: RequestEndHook;
   /** Return true when the dependencies needed to receive traffic are ready. */

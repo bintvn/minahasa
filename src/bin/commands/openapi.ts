@@ -12,7 +12,7 @@ function getOutputDirectory(entryPath: string): string {
   let directory = dirname(entryPath);
   while (true) {
     const parent = dirname(directory);
-    if (basename(directory) === 'dist') return join(parent, 'openapi');
+    if (basename(directory) === '.minahasa') return join(parent, 'openapi');
     if (parent === directory) return resolve('openapi');
     directory = parent;
   }
@@ -31,7 +31,7 @@ function getFileStem(host: VirtualHost): string {
 
 async function generateOpenapi(): Promise<void> {
   let entryPoint: string | undefined;
-  const entryPointCandidate = ['./dist/minahasa.js', './app/minahasa.js'];
+  const entryPointCandidate = ['./.minahasa/minahasa.js', './app/minahasa.js'];
 
   for (const file of entryPointCandidate) {
     if (existsSync(file)) entryPoint = file;

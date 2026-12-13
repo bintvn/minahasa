@@ -60,7 +60,7 @@ export type {
   HttpMethod,
   HttpRouteMethod,
   HttpTimeoutOptions,
-  MinahasaOptions,
+  MinahasaConfig,
   MinahasaRequest,
   MinahasaResponse,
   NextFunction,

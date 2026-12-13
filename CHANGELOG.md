@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Implement CLI Development `minahasa dev`
 - Implement CLI Development `minahasa build`
+- Implement minahasa.config.ts and minahasa.config.js and load it into dev environment when using `minahasa dev`
+
+### Changed
+
+- Change types MinahasaOptions to MinahasaConfig.
 
 ### Fixed
 

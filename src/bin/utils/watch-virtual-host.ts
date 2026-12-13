@@ -8,6 +8,7 @@ const DEFAULT_WATCH_EXTENSIONS = ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', 
 const DEFAULT_IGNORED_DIRS = [
   'node_modules',
   '.git',
+  '.minahasa',
   'dist',
   'build',
   '.turbo',

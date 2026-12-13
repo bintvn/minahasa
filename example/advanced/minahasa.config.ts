@@ -1,0 +1,7 @@
+import { type MinahasaConfig } from 'minahasa';
+
+const minahasaConfig: MinahasaConfig = {
+  port: 3000,
+};
+
+export default minahasaConfig;

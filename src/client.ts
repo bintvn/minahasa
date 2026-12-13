@@ -13,7 +13,14 @@ import {
 import type { OpenapiDocument } from './openapi-types.js';
 import { observeRequest, ObservedServer } from './request-observation.js';
 import { VirtualHost } from './vhost.js';
-import type { CloseOptions, CloseResult, MinahasaOptions, RequestHandler } from './types.js';
+import type {
+  CloseOptions,
+  CloseResult,
+  HttpTimeoutOptions,
+  MinahasaConfig,
+  RequestHandler,
+  TrustProxy,
+} from './types.js';
 import type { VHostManager } from './vhost-manager.js';
 import { MinahasaError } from './errors.js';
 
@@ -24,10 +31,7 @@ const minahasaDefaultOptions = {
   xPoweredBy: 'Minahasa.js',
   maxBodyBytes: 1024 * 1024,
   http: {},
-} satisfies MinahasaOptions;
-
-type MinahasaConfig = MinahasaOptions &
-  Required<Pick<MinahasaOptions, keyof typeof minahasaDefaultOptions>>;
+} satisfies MinahasaConfig;
 
 interface MinahasaEventArgs {
   ready: [port: number];
@@ -57,7 +61,14 @@ type HostList = {
 
 class Minahasa {
   private vhostManager: VHostManager;
-  protected readonly config: MinahasaConfig;
+  protected readonly config: MinahasaConfig &
+    Required<{
+      host: string;
+      port: number;
+      trustProxy: boolean | TrustProxy;
+      maxBodyBytes: number;
+      http?: Partial<HttpTimeoutOptions>;
+    }>;
   private server: Server | null = null;
   private pendingListen: Promise<Server> | null = null;
   private pendingClose: Promise<CloseResult> | null = null;
@@ -78,7 +89,7 @@ class Minahasa {
     error: new WeakMap(),
   };
 
-  constructor(options: MinahasaOptions, vHostManager: VHostManager) {
+  constructor(options: MinahasaConfig, vHostManager: VHostManager) {
     this.config = {
       host: options.host ?? minahasaDefaultOptions.host,
       port: options.port ?? minahasaDefaultOptions.port,
@@ -530,7 +541,7 @@ class Minahasa {
 export {
   minahasaDefaultOptions,
   Minahasa,
-  type MinahasaOptions,
+  type MinahasaConfig,
   type MinahasaEventName,
   type MinahasaEventListener,
   type HostList,

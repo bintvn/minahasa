@@ -1,12 +1,14 @@
-import path from 'node:path';
+import path, { resolve } from 'node:path';
 import { InvalidArgumentError, type Command } from 'commander';
 import { MinahasaError } from '../../errors.js';
 import { createVirtualHostDetector } from '../utils/import-virtual-host.js';
 import { VHostManager } from '../../vhost-manager.js';
-import Minahasa, { minahasaDefaultOptions } from '../../client.js';
+import Minahasa, { type MinahasaConfig, minahasaDefaultOptions } from '../../client.js';
 import { watchVirtualHosts } from '../utils/watch-virtual-host.js';
 import { printBanner } from '../utils/print-banner.util.js';
 import { existsSync } from 'node:fs';
+import { importFunction } from '../utils/import-user-config.js';
+import { styleText } from 'node:util';
 
 function parsePort(value: string): number {
   const port = Number(value);
@@ -35,8 +37,18 @@ export function registerDevCommand(program: Command): void {
       if (!entryPoint)
         throw new MinahasaError(`Cannot find entry point file. ${entryPointCandidate.join(',')}`);
 
-      const port = options.port ?? minahasaDefaultOptions.port;
-      const host = options.host ?? minahasaDefaultOptions.host;
+      const userConfigPath = entryPoint.includes('.ts')
+        ? `./minahasa.config.ts`
+        : `./minahasa.config.js`;
+      const userConfig = await importFunction<MinahasaConfig>(resolve(userConfigPath));
+
+      if (!userConfig)
+        throw new MinahasaError(
+          styleText('red', `Cannot load MinahasaConfig on ${resolve(userConfigPath)}`),
+        );
+
+      const port = options.port ?? userConfig.port ?? minahasaDefaultOptions.port;
+      const host = options.host ?? userConfig.host ?? minahasaDefaultOptions.host;
 
       process.env['NODE_ENV'] = 'development';
       process.env['MINAHASA_DEV'] = 'true';

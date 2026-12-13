@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "build": "minahasa build",
-    "dev": "minahasa dev -p 3001",
+    "dev": "minahasa dev",
     "generate:openapi": "minahasa generate openapi",
     "start": "minahasa start",
     "typecheck": "tsc --noEmit"
