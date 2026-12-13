@@ -5,7 +5,7 @@ export function registerGenerateCommand(program: Command): void {
   const generate = program
     .command('generate')
     .description('Generate project files')
-    .addHelpText('after', '\nExample: minahasa generate openapi ./dist/app.js');
+    .addHelpText('after', '\nExample: minahasa generate openapi');
 
   registerOpenapiCommand(generate);
 }

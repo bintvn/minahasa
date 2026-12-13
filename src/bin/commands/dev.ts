@@ -20,10 +20,10 @@ function parsePort(value: string): number {
 export function registerDevCommand(program: Command): void {
   program
     .command('dev')
-    .description('Run a Node.js entry point and restart it on file changes')
+    .description('Run a development server and reload virtual hosts on file changes')
     .helpOption('--help', 'Show help')
-    .option('-p, --port <number>', 'Set MINAHASA_LISTEN_PORT in the app process', parsePort)
-    .option('-h, --host <string>', 'Set MINAHASA_LISTEN_HOST in the app process')
+    .option('-p, --port <number>', 'Set the development listener port', parsePort)
+    .option('-h, --host <string>', 'Set the development listener host')
     .action(async (options) => {
       let entryPoint: string | undefined;
       const entryPointCandidate = ['./src/minahasa.ts', './app/minahasa.js'];
