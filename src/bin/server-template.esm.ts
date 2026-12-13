@@ -46,9 +46,16 @@ function configLiteral(value: unknown, property: string, ancestors: Set<object>)
   }
 }
 
-export function serverTemplate(config: MinahasaConfig): string {
-  return `import Minahasa, { printBanner, VHostManager } from 'minahasa';
-import vhosts from './minahasa.js';
+export function serverTemplate(config: MinahasaConfig, format: 'esm' | 'cjs'): string {
+  const imports =
+    format === 'esm'
+      ? `import Minahasa, { printBanner, VHostManager } from 'minahasa';
+import vhosts from './minahasa.js';`
+      : `const { Minahasa, printBanner, VHostManager } = require('minahasa');
+const vhosts = require('./minahasa.js');`;
+  const start = format === 'esm' ? 'await app.listen();' : 'module.exports = app.listen();';
+
+  return `${imports}
 
 const vHostManager = new VHostManager();
 
@@ -71,6 +78,6 @@ app.on('ready', (port) => {
   printBanner(app.hosts, port);
 });
 
-await app.listen();
+${start}
 `;
 }

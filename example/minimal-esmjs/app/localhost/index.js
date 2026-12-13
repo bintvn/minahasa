@@ -1,5 +1,5 @@
 import { VirtualHost } from 'minahasa';
-import { localhostRouter } from './router';
+import { localhostRouter } from './router.js';
 
 const localhost = new VirtualHost({
   host: 'localhost',

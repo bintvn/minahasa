@@ -9,7 +9,7 @@ npm ci --prefix example/minimal
 npm --prefix example/minimal run dev
 ```
 
-Use the same install and dev commands with another example directory. Stop one example before reusing its port. Scripts named `start` in these packages refer to a command that is not yet implemented.
+Use the same install and dev commands with another example directory. Stop one example before reusing its port. Run `npm run build` followed by `npm start` from an example directory to test its production build.
 
 | Directory                  | Format              | Dev port | Entry point       |
 | -------------------------- | ------------------- | -------: | ----------------- |
@@ -18,7 +18,7 @@ Use the same install and dev commands with another example directory. Stop one e
 | `example/minimal-commonjs` | JavaScript CommonJS |     3002 | `app/minahasa.js` |
 | `example/minimal-esmjs`    | JavaScript ESM      |     3003 | `app/minahasa.js` |
 
-All examples provide `dev` and `generate:openapi` scripts. TypeScript examples also provide `build` and `typecheck`. The minimal TypeScript example serves `GET /` and `GET /openapi.json`:
+All examples provide `dev`, `build`, `start`, and `generate:openapi` scripts. TypeScript examples also provide `typecheck`. The minimal TypeScript example serves `GET /` and `GET /openapi.json`:
 
 ```sh
 curl http://localhost:3001/

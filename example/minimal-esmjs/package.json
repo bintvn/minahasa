@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "description": "",
   "scripts": {
+    "build": "minahasa build",
     "dev": "minahasa dev",
     "generate:openapi": "minahasa generate openapi",
     "start": "minahasa start"

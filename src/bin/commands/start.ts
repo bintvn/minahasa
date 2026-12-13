@@ -28,6 +28,7 @@ export function registerStartCommand(program: Command): void {
       if (host === undefined) delete process.env['MINAHASA_LISTEN_HOST'];
       else process.env['MINAHASA_LISTEN_HOST'] = host;
 
-      await import(pathToFileURL(entryPoint).href);
+      const server = await import(pathToFileURL(entryPoint).href);
+      if (server.default instanceof Promise) await server.default;
     });
 }

@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Implement minahasa.config.ts and minahasa.config.js and load it into dev environment when using `minahasa dev`
 - Creating server template and apply minahasa config into it
 - Implement CLI `minahasa start`
+- Support building CommonJS and ESM JavaScript projects with `minahasa build`, with minified output in `.minahasa/`.
+- Add `-p` (`--port`) and `-h` (`--host`) to `minahasa start` to override the production listener address.
 
 ### Changed
 

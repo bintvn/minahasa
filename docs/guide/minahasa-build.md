@@ -1,6 +1,6 @@
 # minahasa build
 
-Compile the current TypeScript project with `tsc`.
+Prepare a Minahasa application for production from TypeScript or JavaScript.
 
 ::: info Unreleased
 Use a Minahasa build that includes this command. See the [Unreleased changelog](./changelog.md#unreleased).
@@ -8,13 +8,21 @@ Use a Minahasa build that includes this command. See the [Unreleased changelog](
 
 ## Set up the build
 
-Install TypeScript and the Node.js type declarations in the application package.
+Install Minahasa in the application package. npm installs esbuild with Minahasa
+for build-time minification.
 
 ```sh
-npm i -D typescript @types/node
+npm install minahasa
 ```
 
-The CLI looks for `tsc` in the application package first. It also accepts a shared installation in a workspace that lists the application as a member.
+For a TypeScript project, also install the compiler and Node.js types.
+
+```sh
+npm install --save-dev typescript @types/node
+```
+
+The CLI looks for `tsc` in the application package first. It also accepts a shared
+installation in a workspace that lists the application as a member.
 
 Add the `build` and `start` scripts to `package.json`.
 
@@ -36,10 +44,18 @@ npm run build
 npm start
 ```
 
-The build reads `tsconfig.json`, compiles `src/` into `.minahasa/`, and generates
-`.minahasa/minahasa.server.js` with the settings from `minahasa.config.ts`, or from
-`minahasa.config.js` if the TypeScript file is absent. `minahasa start` sets
-`NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before running that entry point.
+For TypeScript, the build reads `tsconfig.json` and compiles `src/` into `.minahasa/`.
+For JavaScript, the build detects `app/minahasa.js` and copies the contents of
+`app/` directly into `.minahasa/`. A project with both entry points builds
+`src/minahasa.ts`. Use explicit relative import paths such as `./routes/index.js`
+in JavaScript ESM projects so Node can resolve them at runtime.
+
+Both builds generate `.minahasa/minahasa.server.js` with the settings from
+`minahasa.config.ts`, or from `minahasa.config.js` if the TypeScript file is absent.
+The build minifies JavaScript files in `.minahasa/` and preserves their module format.
+Deploy `.minahasa/` with the project's `package.json` and runtime dependencies.
+`minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before
+running the generated entry point.
 
 Use `-p, --port` and `-h, --host` to override the listener address.
 

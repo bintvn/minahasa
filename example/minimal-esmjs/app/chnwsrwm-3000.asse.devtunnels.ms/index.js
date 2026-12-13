@@ -1,5 +1,5 @@
 import { VirtualHost } from 'minahasa';
-import { devTunnelRouter } from './router';
+import { devTunnelRouter } from './router.js';
 
 const devTunnelHost = new VirtualHost({
   host: 'chnwsrwm-3000.asse.devtunnels.ms',

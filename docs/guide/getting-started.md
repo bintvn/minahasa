@@ -23,6 +23,9 @@ npm --prefix example/minimal run dev
 ```
 
 Minahasa supports ESM and CommonJS. The example below uses TypeScript and ESM.
+Minahasa installs esbuild for minification. TypeScript applications provide their
+own `typescript` and `@types/node` development dependencies. See the
+[Build Guide](./minahasa-build.md) for production setup.
 
 ## Minimal Setup
 

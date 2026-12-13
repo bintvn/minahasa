@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { transform } from 'esbuild';
 
-export async function minifyBuild(distDir: string) {
+export async function minifyBuild(distDir: string): Promise<void> {
   const files = await readdir(distDir, { recursive: true });
 
   for (const file of files) {
@@ -14,7 +14,6 @@ export async function minifyBuild(distDir: string) {
 
     const result = await transform(code, {
       minify: true,
-      format: ext === '.cjs' ? 'cjs' : 'esm',
       keepNames: true,
     });
 

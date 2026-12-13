@@ -33,7 +33,11 @@ npm ci --prefix example/minimal
 npm --prefix example/minimal run dev
 ```
 
-See [Getting Started](./docs/guide/getting-started.md) for the full application setup.
+Installing a Minahasa version with the build CLI also installs esbuild for minification.
+TypeScript applications supply `typescript` and `@types/node` as development dependencies.
+
+See [Getting Started](./docs/guide/getting-started.md) for application setup and
+the [Build Guide](./docs/guide/minahasa-build.md) for production builds.
 
 ---
 
