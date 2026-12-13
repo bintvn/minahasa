@@ -200,22 +200,20 @@ The CLI writes one JSON document per active virtual host with OpenAPI enabled. A
 
 ## API Reference Viewer Integration
 
+Remove `docsEndpoint` from your host configuration when upgrading. Host Porterman or another viewer in your consumer app and point it to the OpenAPI JSON endpoint.
+
 Serve an HTML viewer page on the same origin as your OpenAPI JSON endpoint and pass the endpoint URL to your preferred UI library:
 
-::: code-group
-
 ```js [Scalar]
-Scalar.createApiReference('#viewer', { url: '/docs/openapi.json' });
+Scalar.createApiReference('#viewer', { url: '/openapi.json' });
 ```
 
 ```js [Swagger UI]
-SwaggerUIBundle({ dom_id: '#viewer', url: '/docs/openapi.json' });
+SwaggerUIBundle({ dom_id: '#viewer', url: '/openapi.json' });
 ```
 
 ```js [Redoc CE 3.x]
 import { init } from './redoc.standalone.js';
 
-init('/docs/openapi.json', {}, document.querySelector('#viewer'));
+init('/openapi.json', {}, document.querySelector('#viewer'));
 ```
-
-:::

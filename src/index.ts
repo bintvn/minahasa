@@ -1,10 +1,27 @@
-import { Minahasa, VHostManager } from './client.js';
+import {
+  Minahasa,
+  type MinahasaEventName,
+  type MinahasaEventListener,
+  type HostList,
+} from './client.js';
+import { VHostManager } from './vhost-manager.js';
 import { cors } from './middlewares/cors.js';
 import { helmet } from './middlewares/helmet.js';
 import { Router } from './router.js';
 import { VirtualHost, VirtualHostRouterManager } from './vhost.js';
 
-export { Minahasa, Router, VHostManager, VirtualHost, VirtualHostRouterManager, cors, helmet };
+export {
+  Minahasa,
+  type MinahasaEventName,
+  type MinahasaEventListener,
+  type HostList,
+  Router,
+  VHostManager,
+  VirtualHost,
+  VirtualHostRouterManager,
+  cors,
+  helmet,
+};
 
 export type { CorsOptions, CustomOrigin, StaticOrigin } from './middlewares/cors.js';
 export { Schema } from './schema.js';

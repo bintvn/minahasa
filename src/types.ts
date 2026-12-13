@@ -97,7 +97,7 @@ export type VHostOptions = {
   /**
    * Auto start vHost
    * @type {boolean}
-   * @default false
+   * @default true
    */
   autoStart?: boolean;
   /**

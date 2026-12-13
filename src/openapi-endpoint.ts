@@ -1,11 +1,25 @@
-import { setRequestMatch } from './request-observation.js';
-import { InternalRouteError } from './route-contract.js';
 import { Openapi } from './openapi.js';
 import type { OpenapiDocument, OpenapiHttpOptions, OpenapiOptions } from './openapi-types.js';
+import { setRequestMatch } from './request-observation.js';
+import { InternalRouteError } from './route-contract.js';
 import type { MinahasaRequest, MinahasaResponse } from './types.js';
 import { copyJSON } from './utils/json.js';
 import { normalizePath } from './utils/path.js';
 import type { VirtualHost } from './vhost.js';
+
+function validateLiteralEndpoint(value: unknown, label: string): string {
+  if (
+    typeof value !== 'string' ||
+    !/^\/(?!\/)/.test(value) ||
+    /[:*?#{}\\\s]/.test(value) ||
+    new URL(value, 'http://localhost').pathname !== value ||
+    /%(?![a-f\d]{2})/i.test(value)
+  ) {
+    throw new Error(`${label} must be a literal absolute path starting with "/".`);
+  }
+
+  return normalizePath(value);
+}
 
 export class OpenapiEndpoint {
   private cache: { version: string; json: string } | undefined;
@@ -19,31 +33,28 @@ export class OpenapiEndpoint {
     options: boolean | OpenapiHttpOptions | undefined,
   ): OpenapiEndpoint | undefined {
     if (!options || (typeof options === 'object' && options.enabled === false)) return undefined;
+
+    // Discard the former UI option for JavaScript consumers using older configurations.
     const {
       endpoint = '/openapi.json',
-      enabled: _,
+      docsEndpoint: _docsEndpoint,
+      enabled: _enabled,
       ...document
-    } = options === true ? {} : copyJSON(options);
-    if (
-      typeof endpoint !== 'string' ||
-      !/^\/(?!\/)/.test(endpoint) ||
-      /[:*?#{}\\\s]/.test(endpoint) ||
-      new URL(endpoint, 'http://localhost').pathname !== endpoint ||
-      /%(?![a-f\d]{2})/i.test(endpoint)
-    ) {
-      throw new Error('OpenAPI endpoint must be a literal absolute path starting with "/".');
-    }
-    return new OpenapiEndpoint(normalizePath(endpoint), document);
+    } = options === true ? {} : copyJSON<OpenapiHttpOptions & { docsEndpoint?: unknown }>(options);
+
+    return new OpenapiEndpoint(validateLiteralEndpoint(endpoint, 'OpenAPI endpoint'), document);
   }
 
   public prepare(host: VirtualHost): void {
-    const conflict = host.findEndpoint('GET', this.endpoint);
     const name = host.hosts.join(', ') || '(unnamed)';
-    if (conflict) {
+    const specConflict = host.findEndpoint('GET', this.endpoint);
+
+    if (specConflict) {
       throw new Error(
-        `OpenAPI endpoint GET ${this.endpoint} on host "${name}" conflicts with ${conflict.method} ${conflict.pattern}.`,
+        `OpenAPI endpoint GET ${this.endpoint} on host "${name}" conflicts with ${specConflict.method} ${specConflict.pattern}.`,
       );
     }
+
     try {
       this.documentFor(host);
     } catch (cause) {
@@ -54,7 +65,11 @@ export class OpenapiEndpoint {
     }
   }
 
-  public handle(host: VirtualHost, request: MinahasaRequest, response: MinahasaResponse): void {
+  public async handle(
+    host: VirtualHost,
+    request: MinahasaRequest,
+    response: MinahasaResponse,
+  ): Promise<void> {
     if (request.method !== 'GET' || normalizePath(request.path) !== this.endpoint) return;
     if (host.findEndpoint('GET', this.endpoint)) return;
 
@@ -78,9 +93,12 @@ export class OpenapiEndpoint {
   private documentFor(host: VirtualHost): string {
     const version = host.getRouteVersion();
     const previous = this.cache;
+
     if (previous?.version === version) return previous.json;
+
     const json = JSON.stringify(this.generate(host));
     this.cache = { version, json };
+
     return json;
   }
 }

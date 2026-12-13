@@ -201,7 +201,7 @@ a schema. Those handlers receive an empty `request.validated` object.
 
 The selected host serves its own document. With the example running locally, use
 `curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json`.
-Set `openapi: true` in `vhost.create()` for the default `GET /openapi.json`. Documentation is off
+Set `openapi: true` in `vhost.create()` for the default `GET /openapi.json`. OpenAPI is off
 by default for each host.
 With `includeUndocumented: true`, concrete endpoints are discovered unless their route sets
 `openapi: false`. With `includeUndocumented: false`, set `openapi: true` or provide metadata to
@@ -343,6 +343,9 @@ See [Request & Response](./docs/guide/request-and-response.md) for the request f
   are still pending, Minahasa returns generic HTTP 500 JSON.
 
 ### Viewer integration
+
+Minahasa serves the OpenAPI JSON. The consumer app owns its viewer, including Porterman.
+Remove `docsEndpoint` from your host configuration and pass the JSON URL to the viewer.
 
 Serve a viewer page and the JSON endpoint on the same origin. With the viewer's browser bundle
 loaded, pass the URL for the selected host to its initializer. [Scalar](https://github.com/scalar/scalar/blob/main/documentation/guides/api-references/index.md) · [Swagger UI](https://github.com/swagger-api/swagger-ui) · [Redoc](https://redocly.com/docs/redoc)

@@ -170,4 +170,7 @@ export type OpenapiOptions = OpenapiMetadata & {
   includeUndocumented?: boolean;
 };
 
-export type OpenapiHttpOptions = OpenapiOptions & { enabled?: boolean; endpoint?: string };
+export type OpenapiHttpOptions = OpenapiOptions & {
+  enabled?: boolean;
+  endpoint?: string;
+};

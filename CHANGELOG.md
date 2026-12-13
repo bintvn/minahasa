@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ADD
+
+- Implement CLI Development `minahasa dev`
+
+### FIXED
+
+- Fix bugs and improvement
+
+### Removed
+
+- Remove the bundled OpenAPI viewer and `docsEndpoint` option. Consumer apps can serve their own viewer using the existing OpenAPI JSON endpoint.
+
 ## [0.0.5] - 2026-12-11
 
 ### FIXED

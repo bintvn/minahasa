@@ -20,6 +20,7 @@ const shutdown = () => {
   for (const proc of watchers) {
     proc.kill();
   }
+
   process.exit(0);
 };
 

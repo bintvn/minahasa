@@ -1,24 +1,33 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { getSelfVersion } from '../utils/package-info.js';
+import { getSelfVersion } from './utils/package-info.js';
 import { registerGenerateCommand } from './commands/generate.js';
-import readline from 'node:readline';
-import { logoMinahasa } from './common.js';
+import { logoMinahasa } from './constants.js';
+import { registerDevCommand } from './commands/dev.js';
+import { cli } from './utils/cli.utils.js';
+import { MinahasaError } from '../errors.js';
+import { styleText } from 'node:util';
 
-if (process.stdout.isTTY) {
-  readline.cursorTo(process.stdout, 0, 0);
-  readline.clearScreenDown(process.stdout);
-}
+if (process.stdout.isTTY) cli.clearScreen();
 
+const version = getSelfVersion();
 const program = new Command('minahasa')
-  .description(`${logoMinahasa} Minahasa development and code generation tools`)
-  .version(getSelfVersion());
+  .description(
+    `${logoMinahasa} ${styleText('red', 'Minahasa')}.js ${styleText('gray', `CLI v${version}`)}`,
+  )
+  .version(version);
 
 registerGenerateCommand(program);
+registerDevCommand(program);
 
 const args = process.argv.slice(2);
+
 try {
   await program.parseAsync(args.length === 0 ? ['--help'] : args, { from: 'user' });
 } catch (error) {
-  program.error(`error: ${error instanceof Error ? error.message : String(error)}`);
+  if (error instanceof MinahasaError) {
+    program.error(error.message);
+  } else {
+    program.error(`error: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Server } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
-import readline from 'node:readline';
 import { FileNotFoundError } from './file-response.js';
 import {
   enhanceRequest,
@@ -13,23 +12,16 @@ import {
 } from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
 import { observeRequest, ObservedServer } from './request-observation.js';
-import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './utils/colors.js';
-import { getSelfVersion } from './utils/package-info.js';
 import { VirtualHost } from './vhost.js';
-import type {
-  CloseOptions,
-  CloseResult,
-  MinahasaOptions,
-  NotFoundHandler,
-  RequestHandler,
-  VHostOptions,
-} from './types.js';
+import type { CloseOptions, CloseResult, MinahasaOptions, RequestHandler } from './types.js';
+import type { VHostManager } from './vhost-manager.js';
+import { MinahasaError } from './errors.js';
 
 const minahasaDefaultOptions = {
   host: 'localhost',
   port: 3000,
   trustProxy: false,
-  xPoweredBy: 'MinahasaJS',
+  xPoweredBy: 'Minahasa.js',
   maxBodyBytes: 1024 * 1024,
   http: {},
 } satisfies MinahasaOptions;
@@ -37,91 +29,56 @@ const minahasaDefaultOptions = {
 type MinahasaConfig = MinahasaOptions &
   Required<Pick<MinahasaOptions, keyof typeof minahasaDefaultOptions>>;
 
-class VHostManager {
-  private readonly vhosts: VirtualHost[] = [];
-  private readonly defaultXPoweredBy: string | false;
-  private readonly defaultHosts: string[];
-  private readonly getFallbackNotFoundHandler: () => NotFoundHandler | null;
-
-  constructor(
-    defaultXPoweredBy: string | false = 'MinahasaJS',
-    defaultHosts: string[] = ['localhost', '127.0.0.1'],
-    getFallbackNotFoundHandler: () => NotFoundHandler | null = () => null,
-  ) {
-    this.defaultXPoweredBy = defaultXPoweredBy;
-    this.defaultHosts = defaultHosts;
-    this.getFallbackNotFoundHandler = getFallbackNotFoundHandler;
-  }
-
-  public create(options: VHostOptions): VirtualHost {
-    const vhost = new VirtualHost(
-      options,
-      this.defaultXPoweredBy,
-      this.defaultHosts,
-      this.getFallbackNotFoundHandler,
-    );
-
-    this.vhosts.push(vhost);
-
-    return vhost;
-  }
-
-  public get(hostname: string): VirtualHost | undefined {
-    return this.resolve(hostname);
-  }
-
-  public delete(vhostOrHost: VirtualHost | string): boolean {
-    const before = this.vhosts.length;
-
-    for (let i = this.vhosts.length - 1; i >= 0; i--) {
-      const current = this.vhosts[i];
-
-      if (!current) continue;
-
-      const matches =
-        typeof vhostOrHost === 'string'
-          ? current.hosts.includes(vhostOrHost.toLowerCase())
-          : current === vhostOrHost;
-
-      if (matches) this.vhosts.splice(i, 1);
-    }
-
-    return this.vhosts.length !== before;
-  }
-
-  public list(): readonly VirtualHost[] {
-    return this.vhosts;
-  }
-
-  public resolve(hostname: string): VirtualHost | undefined {
-    let wildcardMatch: VirtualHost | undefined;
-    let catchAllMatch: VirtualHost | undefined;
-    let defaultMatch: VirtualHost | undefined;
-
-    for (const vhost of this.vhosts) {
-      const matchType = vhost.matchesHost(hostname);
-
-      if (matchType === 'exact') return vhost;
-      if (matchType === 'wildcard' && !wildcardMatch) wildcardMatch = vhost;
-      if (matchType === 'catchall' && !catchAllMatch) catchAllMatch = vhost;
-      if (vhost.isDefault && !defaultMatch) defaultMatch = vhost;
-    }
-
-    return wildcardMatch ?? catchAllMatch ?? defaultMatch;
-  }
+interface MinahasaEventArgs {
+  ready: [port: number];
+  shutdown: [signal?: NodeJS.Signals];
+  error: [error: Error];
 }
 
-class Minahasa {
-  public readonly vhost: VHostManager;
+type MinahasaEventName = keyof MinahasaEventArgs;
 
+type MinahasaEventListener<K extends MinahasaEventName> = (
+  ...args: MinahasaEventArgs[K]
+) => Promise<void> | void;
+
+type ListenerStore = {
+  [K in MinahasaEventName]: Set<MinahasaEventListener<K>>;
+};
+
+type OnceWrapperStore = {
+  [K in MinahasaEventName]: WeakMap<MinahasaEventListener<K>, MinahasaEventListener<K>>;
+};
+
+type HostList = {
+  id: string;
+  hosts: string[];
+  status: 'running' | 'stopped';
+}[];
+
+class Minahasa {
+  private vhostManager: VHostManager;
   protected readonly config: MinahasaConfig;
   private server: Server | null = null;
   private pendingListen: Promise<Server> | null = null;
   private pendingClose: Promise<CloseResult> | null = null;
   private readonly sockets = new Set<Socket>();
   private draining = false;
+  private _isShuttingDown = false;
+  public readonly listeningPort: number = minahasaDefaultOptions.port;
+  public readonly listeningHost: string = minahasaDefaultOptions.host;
+  private _signalHandler: ((signal: NodeJS.Signals) => void) | undefined;
+  private _listeners: ListenerStore = {
+    ready: new Set(),
+    shutdown: new Set(),
+    error: new Set(),
+  };
+  private _onceWrappers: OnceWrapperStore = {
+    ready: new WeakMap(),
+    shutdown: new WeakMap(),
+    error: new WeakMap(),
+  };
 
-  constructor(options: MinahasaOptions = {}) {
+  constructor(options: MinahasaOptions, vHostManager: VHostManager) {
     this.config = {
       host: options.host ?? minahasaDefaultOptions.host,
       port: options.port ?? minahasaDefaultOptions.port,
@@ -136,6 +93,9 @@ class Minahasa {
         : { readinessTimeout: options.readinessTimeout }),
     };
 
+    this.listeningPort = this.config.port;
+    this.listeningHost = this.config.host;
+
     validateBodyLimit(this.config.maxBodyBytes);
 
     const timeout = this.config.readinessTimeout;
@@ -146,15 +106,136 @@ class Minahasa {
     )
       throw new RangeError('readinessTimeout must be an integer from 1 to 2147483647 milliseconds');
 
-    const defaultHosts = [this.config.host, 'localhost', '127.0.0.1']
-      .map((h) => h.trim().toLowerCase())
-      .filter((h) => h && h !== '0.0.0.0' && h !== '::');
-
-    this.vhost = new VHostManager(this.config.xPoweredBy, defaultHosts);
+    this.vhostManager = vHostManager;
   }
 
   get listening(): boolean {
     return this.server?.listening ?? false;
+  }
+
+  get hosts(): HostList {
+    return this.vhostManager
+      .list()
+      .filter((vhost) => !vhost.hosts.includes('*'))
+      .map((vhost) => ({
+        id: vhost.id,
+        hosts: vhost.hosts.map((host) =>
+          vhost.isDefault ? `http://${host}:${this.listeningPort}` : `http://${host}`,
+        ),
+        status: vhost.isRunning ? 'running' : 'stopped',
+      }));
+  }
+
+  public on<K extends MinahasaEventName>(event: K, listener: MinahasaEventListener<K>): () => void {
+    this._listeners[event].add(listener);
+
+    if (event === 'shutdown') this._attachShutdownSignals();
+
+    return () => this.off(event, listener);
+  }
+
+  public once<K extends MinahasaEventName>(
+    event: K,
+    listener: MinahasaEventListener<K>,
+  ): () => void {
+    const existing = this._onceWrappers[event].get(listener);
+
+    if (existing !== undefined && this._listeners[event].has(existing)) {
+      return () => this.off(event, listener);
+    }
+
+    const wrapper: MinahasaEventListener<K> = async (...args) => {
+      this.off(event, listener);
+      await listener(...args);
+    };
+
+    this._onceWrappers[event].set(listener, wrapper);
+
+    return this.on(event, wrapper);
+  }
+
+  public off<K extends MinahasaEventName>(event: K, listener: MinahasaEventListener<K>): void {
+    const wrapper = this._onceWrappers[event].get(listener);
+
+    if (wrapper !== undefined) {
+      this._listeners[event].delete(wrapper);
+      this._onceWrappers[event].delete(listener);
+    } else {
+      this._listeners[event].delete(listener);
+    }
+
+    if (event === 'shutdown' && this._listeners.shutdown.size === 0) this._detachShutdownSignals();
+  }
+
+  public removeAllListeners<K extends MinahasaEventName>(event?: K): void {
+    if (event !== undefined) {
+      this._listeners[event].clear();
+
+      if (event === 'shutdown') this._detachShutdownSignals();
+
+      return;
+    }
+
+    for (const listeners of Object.values(this._listeners)) {
+      listeners.clear();
+    }
+
+    this._detachShutdownSignals();
+  }
+
+  protected async emit<K extends MinahasaEventName>(
+    event: K,
+    ...args: MinahasaEventArgs[K]
+  ): Promise<void> {
+    for (const listener of this._listeners[event]) {
+      try {
+        await listener(...args);
+      } catch (err) {
+        if (event === 'shutdown') {
+          console.error('Error in shutdown listener:', err);
+
+          continue;
+        }
+
+        throw err;
+      }
+    }
+  }
+
+  private _attachShutdownSignals(): void {
+    if (this._signalHandler !== undefined) return;
+
+    this._signalHandler = (signal: NodeJS.Signals) => {
+      void this._handleShutdown(signal);
+    };
+
+    process.once('SIGINT', this._signalHandler);
+    process.once('SIGTERM', this._signalHandler);
+  }
+
+  private _detachShutdownSignals(): void {
+    if (this._signalHandler === undefined) return;
+
+    process.off('SIGINT', this._signalHandler);
+    process.off('SIGTERM', this._signalHandler);
+
+    this._signalHandler = undefined;
+  }
+
+  private async _handleShutdown(signal: NodeJS.Signals): Promise<void> {
+    if (this._isShuttingDown) return;
+    this._isShuttingDown = true;
+    this._detachShutdownSignals();
+
+    console.log(`\nReceived ${signal}.`);
+    console.log('Starting graceful shutdown...');
+
+    try {
+      await this.emit('shutdown', signal);
+    } finally {
+      await this.close();
+      console.log('Starting graceful shutdown... Done');
+    }
   }
 
   public beginDrain(): void {
@@ -205,7 +286,7 @@ class Minahasa {
 
   /** @internal */
   public generateOpenapiDocuments(): { host: VirtualHost; document: OpenapiDocument }[] {
-    return this.vhost.list().flatMap((host) => {
+    return this.vhostManager.list().flatMap((host) => {
       if (!host.isRunning) return [];
 
       const document = host.generateOpenapiDocument();
@@ -214,16 +295,26 @@ class Minahasa {
     });
   }
 
-  public async listen(listenOptions?: { printBanner: boolean }): Promise<Server> {
+  public async listen(): Promise<Server> {
     if (this.pendingClose) await this.pendingClose;
     if (this.pendingListen) return this.pendingListen;
     if (this.server) return this.server;
 
     this.draining = false;
+    this._isShuttingDown = false;
 
-    for (const host of this.vhost.list()) {
+    let defaultVhost: VirtualHost | undefined;
+
+    for (const host of this.vhostManager.list()) {
       if (host.isRunning) host.prepareOpenapi();
+      if (defaultVhost && host.isDefault)
+        throw new MinahasaError(
+          `Duplicate default host. ${defaultVhost.configuredHostname} is already registered as default host.`,
+        );
+      if (host.isDefault) defaultVhost = host;
     }
+
+    if (!defaultVhost) throw new MinahasaError(`No default virtual host detected.`);
 
     const { connectionsCheckingInterval, headersTimeout, requestTimeout } = this.config.http;
     const defaultCheckInterval = 30_000;
@@ -259,8 +350,17 @@ class Minahasa {
 
     this.pendingListen = new Promise<Server>((resolve, reject) => {
       server.once('error', reject);
-      server.listen(this.config.port, this.config.host, () => {
+      server.listen(this.listeningPort, this.listeningHost, () => {
         server.off('error', reject);
+        server.on('error', (err) => {
+          if (this._listeners.error.size > 0) {
+            void this.emit('error', err).catch((listenerErr) => {
+              console.error('Error in error listener:', listenerErr);
+            });
+          } else {
+            throw err;
+          }
+        });
         resolve(server);
       });
     });
@@ -271,12 +371,7 @@ class Minahasa {
       this.pendingListen = null;
     }
 
-    if (listenOptions?.printBanner ?? true) {
-      const address = server.address();
-      const port = address && typeof address !== 'string' ? address.port : this.config.port;
-
-      this.printBanner(this.config.host, port);
-    }
+    await this.emit('ready', this.listeningPort);
 
     return server;
   }
@@ -293,6 +388,7 @@ class Minahasa {
       throw new RangeError('Close timeout must be an integer between 0 and 2147483647 ms.');
 
     this.beginDrain();
+    this._detachShutdownSignals();
     this.pendingClose ??= this.drain(timeout).finally(() => {
       this.pendingClose = null;
     });
@@ -321,7 +417,11 @@ class Minahasa {
       await new Promise<void>((resolve, reject) => {
         activeServer.close((err) => {
           if (err) reject(err);
-          else resolve();
+          else {
+            console.log('HTTP Server closed.');
+
+            resolve();
+          }
         });
 
         if (timeout === undefined) return;
@@ -363,10 +463,11 @@ class Minahasa {
       ) {
         response.setHeader('Connection', 'close');
         response.status(400).json({ error: 'TRACE requests cannot contain a body.' });
+
         return;
       }
 
-      const matchedVHost = this.vhost.resolve(request.host);
+      const matchedVHost = this.vhostManager.resolve(request.host);
 
       if (!matchedVHost) {
         response.status(404).json({
@@ -388,6 +489,15 @@ class Minahasa {
 
       await matchedVHost.handle(request, response);
     } catch (error) {
+      const isClientError = isRequestBodyError(error) || error instanceof FileNotFoundError;
+
+      if (!isClientError && this._listeners.error.size > 0) {
+        const normalizedError = error instanceof Error ? error : new Error(String(error));
+        void this.emit('error', normalizedError).catch((listenerErr) => {
+          console.error('Error in error listener:', listenerErr);
+        });
+      }
+
       if (response.writableEnded || response.destroyed) return;
       if (response.headersSent) {
         response.destroy();
@@ -415,34 +525,15 @@ class Minahasa {
       response.status(500).json({ error: 'Internal Server Error' });
     }
   }
-
-  private printBanner(host = '0.0.0.0', port: number): void {
-    if (process.stdout.isTTY) {
-      readline.cursorTo(process.stdout, 0, 0);
-      readline.clearScreenDown(process.stdout);
-    }
-
-    const isTTY = Boolean(process.stdout.isTTY);
-    const red = isTTY ? RED : '';
-    const bold = isTTY ? BOLD : '';
-    const dim = isTTY ? DIM : '';
-    const white = isTTY ? WHITE : '';
-    const cyan = isTTY ? CYAN : '';
-    const reset = isTTY ? RESET : '';
-    const version = getSelfVersion();
-    const urlHost = host.includes(':') ? `[${host}]` : host;
-    const lines = [
-      `${red}    █    ${reset}   ${bold}${white}MinahasaJS${reset} ${dim}v${version}${reset}`,
-      `${red}   ███   ${reset}   ${dim}Zero-dependency HTTP Server${reset}`,
-      `${red}▄▄█████▄▄${reset}`,
-      `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Local:   ${bold}http://${urlHost}:${port}${reset}`,
-      `${red}   ███   ${reset}   ${cyan}➜${reset}  Runtime: Node.js ${process.version}`,
-      `${red}    █    ${reset}`,
-    ];
-
-    console.log(`\n${lines.join('\n')}\n`);
-  }
 }
 
-export { minahasaDefaultOptions, Minahasa, VHostManager, type MinahasaOptions };
+export {
+  minahasaDefaultOptions,
+  Minahasa,
+  type MinahasaOptions,
+  type MinahasaEventName,
+  type MinahasaEventListener,
+  type HostList,
+};
+
 export default Minahasa;

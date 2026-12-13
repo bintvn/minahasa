@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { validateRouteMethod } from './http-methods.js';
 import { OpenapiEndpoint } from './openapi-endpoint.js';
 import type { OpenapiDocument } from './openapi-types.js';
@@ -24,6 +25,8 @@ import type {
   RequestShape,
   VHostOptions,
 } from './types.js';
+import { RouteNotFoundError } from './errors.js';
+import { minahasaDefaultOptions } from './client.js';
 
 type MountedRouterEntry = {
   router: Router;
@@ -68,14 +71,15 @@ class VirtualHostRouterManager {
 }
 
 class VirtualHost {
+  private _id: string;
   public readonly hosts: string[];
   /** @internal */
   public readonly configuredHostname: string | undefined;
   public readonly isDefault: boolean;
-  public readonly xPoweredBy: string | false;
   public readonly router: VirtualHostRouterManager;
 
   private _running: boolean;
+  private readonly xPoweredBy: string | false;
   private readonly openapi: OpenapiEndpoint | undefined;
   private readonly layers: PipelineLayer[] = [];
   private layerVersion = 0;
@@ -85,24 +89,23 @@ class VirtualHost {
 
   constructor(
     options: VHostOptions,
-    defaultXPoweredBy: string | false = 'MinahasaJS',
-    defaultHosts: string[] = ['localhost', '127.0.0.1'],
     getFallbackNotFoundHandler: () => NotFoundHandler | null = () => null,
   ) {
     const rawHosts =
       options.host === undefined ? [] : Array.isArray(options.host) ? options.host : [options.host];
-
     this.isDefault = options.default ?? false;
 
-    const fallbackHosts = this.isDefault ? defaultHosts : [];
+    const fallbackHosts = this.isDefault ? ['localhost', '127.0.0.1'] : [];
     const hostnames = [...fallbackHosts, ...rawHosts].map((host) => host.trim().toLowerCase());
 
     this.configuredHostname = hostnames.slice(fallbackHosts.length).find(Boolean);
     this.hosts = Array.from(new Set(hostnames.filter(Boolean)));
-    this.xPoweredBy = options.xPoweredBy !== undefined ? options.xPoweredBy : defaultXPoweredBy;
+    this.xPoweredBy =
+      options.xPoweredBy !== undefined ? options.xPoweredBy : minahasaDefaultOptions.xPoweredBy;
     this._running = options.autoStart ?? true;
     this.openapi = OpenapiEndpoint.from(options.openapi);
     this.getFallbackNotFoundHandler = getFallbackNotFoundHandler;
+    this._id = randomUUID();
 
     this.router = new VirtualHostRouterManager({
       onAdd: (router, prefix) => {
@@ -144,6 +147,14 @@ class VirtualHost {
         return updated;
       },
     });
+  }
+
+  get id(): string {
+    return this._id;
+  }
+
+  public setId(id: string) {
+    this._id = id;
   }
 
   get isRunning(): boolean {
@@ -472,8 +483,8 @@ class VirtualHost {
       setRequestMatch(request, 'virtual-host-stopped');
 
       response.status(503).json({
-        error: 'Service Unavailable',
-        message: `Virtual host "${request.host}" is currently stopped.`,
+        error: `Virtual host "${request.host}" is currently stopped.`,
+        code: 'SERVICE_UNAVAILABLE',
       });
 
       return;
@@ -500,8 +511,8 @@ class VirtualHost {
           }
 
           response.status(503).json({
-            error: 'Service Unavailable',
-            message: 'Router is currently disabled.',
+            code: 'SERVICE_UNAVAILABLE',
+            error: 'Route is currently disabled.',
           });
 
           return;
@@ -514,7 +525,7 @@ class VirtualHost {
         if (response.writableEnded) return;
       }
 
-      this.openapi?.handle(this, request, response);
+      await this.openapi?.handle(this, request, response);
 
       if (response.writableEnded) return;
 
@@ -526,23 +537,30 @@ class VirtualHost {
         if (response.writableEnded) return;
       }
 
-      response.status(404).json({
-        error: 'Not Found',
-        path: request.path,
-        host: request.host,
-      });
+      throw new RouteNotFoundError(undefined, request.path, request.host);
     } catch (error) {
       if (response.writableEnded && !(error instanceof InternalRouteError)) return;
 
+      if (error instanceof RouteNotFoundError) {
+        response.status(error.status).json({
+          error: error.message,
+          code: error.code,
+          path: request.path,
+          host: request.host,
+        });
+
+        return;
+      }
+
       if (this.errorHandler) {
         await this.errorHandler(error, request, response, async (nextError?: unknown) => {
-          if (nextError !== undefined) {
-            throw nextError;
-          }
+          if (nextError !== undefined) throw nextError;
         });
 
         if (response.writableEnded) return;
       }
+
+      console.error(error);
 
       throw error;
     }
