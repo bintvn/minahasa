@@ -57,7 +57,15 @@ for (const vhost of Object.values(vhosts)) {
 }
 
 const config = ${configLiteral(config, 'config', new Set())};
-const app = new Minahasa(config, vHostManager);
+const listenPort = process.env.MINAHASA_LISTEN_PORT;
+const app = new Minahasa(
+  {
+    ...config,
+    host: process.env.MINAHASA_LISTEN_HOST ?? config.host,
+    port: listenPort === undefined ? config.port : Number(listenPort),
+  },
+  vHostManager,
+);
 
 app.on('ready', (port) => {
   printBanner(app.hosts, port);

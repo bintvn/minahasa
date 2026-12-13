@@ -113,8 +113,10 @@ function resolveCompiler(cwd: string): string {
 }
 
 async function renderServer(cwd: string): Promise<string> {
-  const configPath = path.resolve(cwd, 'minahasa.config.ts');
-  if (!existsSync(configPath)) return serverTemplate({});
+  const configPath = ['minahasa.config.ts', 'minahasa.config.js']
+    .map((file) => path.resolve(cwd, file))
+    .find((file) => existsSync(file));
+  if (!configPath) return serverTemplate({});
 
   try {
     const config = await importFunction<MinahasaConfig>(configPath);

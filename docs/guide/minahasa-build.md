@@ -37,9 +37,25 @@ npm start
 ```
 
 The build reads `tsconfig.json`, compiles `src/` into `.minahasa/`, and generates
-`.minahasa/minahasa.server.js` using the settings in `minahasa.config.ts` when present.
-`minahasa start` runs that entry point with `NODE_ENV=production`. The server uses
-the host and port settings captured at build time.
+`.minahasa/minahasa.server.js` with the settings from `minahasa.config.ts`, or from
+`minahasa.config.js` if the TypeScript file is absent. `minahasa start` sets
+`NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before running that entry point.
+
+Use `-p, --port` and `-h, --host` to override the listener address.
+
+```sh
+npm start -- -p 8080 -h 127.0.0.1
+```
+
+If PowerShell runs `npm.ps1`, quote the separator.
+
+```powershell
+npm start '--' -p 8080 -h 127.0.0.1
+```
+
+For each omitted flag, the server uses the value embedded at build time, then the
+framework default (`localhost` for the host or `3000` for the port). Rebuild existing
+artifacts once to enable the listener overrides.
 
 ## Build errors
 

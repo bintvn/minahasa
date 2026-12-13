@@ -1,5 +1,5 @@
 import path, { resolve } from 'node:path';
-import { InvalidArgumentError, type Command } from 'commander';
+import type { Command } from 'commander';
 import { MinahasaError } from '../../errors.js';
 import { createVirtualHostDetector } from '../utils/import-virtual-host.js';
 import { VHostManager } from '../../vhost-manager.js';
@@ -9,15 +9,7 @@ import { printBanner } from '../utils/print-banner.util.js';
 import { existsSync } from 'node:fs';
 import { importFunction } from '../utils/import-user-config.js';
 import { styleText } from 'node:util';
-
-function parsePort(value: string): number {
-  const port = Number(value);
-
-  if (!/^\d+$/.test(value) || port > 65535)
-    throw new InvalidArgumentError('Port must be an integer from 0 to 65535.');
-
-  return port;
-}
+import { parsePort } from '../utils/cli.utils.js';
 
 export function registerDevCommand(program: Command): void {
   program

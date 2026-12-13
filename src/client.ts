@@ -124,14 +124,20 @@ class Minahasa {
     return this.server?.listening ?? false;
   }
 
+  private get boundPort(): number {
+    const address = this.server?.address();
+    return typeof address === 'object' && address !== null ? address.port : this.listeningPort;
+  }
+
   get hosts(): HostList {
+    const port = this.boundPort;
     return this.vhostManager
       .list()
       .filter((vhost) => !vhost.hosts.includes('*'))
       .map((vhost) => ({
         id: vhost.id,
         hosts: vhost.hosts.map((host) =>
-          vhost.isDefault ? `http://${host}:${this.listeningPort}` : `http://${host}`,
+          vhost.isDefault ? `http://${host}:${port}` : `http://${host}`,
         ),
         status: vhost.isRunning ? 'running' : 'stopped',
       }));
@@ -382,7 +388,7 @@ class Minahasa {
       this.pendingListen = null;
     }
 
-    await this.emit('ready', this.listeningPort);
+    await this.emit('ready', this.boundPort);
 
     return server;
   }
