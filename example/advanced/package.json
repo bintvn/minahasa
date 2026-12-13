@@ -1,0 +1,24 @@
+{
+  "name": "minahasa-advanced-example",
+  "version": "0.0.0",
+  "description": "",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "minahasa dev -p 3000",
+    "generate:openapi": "minahasa generate openapi",
+    "start": "minahasa start",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
+  "type": "module",
+  "dependencies": {
+    "minahasa": "file:../..",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
