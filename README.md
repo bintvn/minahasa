@@ -16,7 +16,7 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 
 - **Native HTTP core.** Minahasa uses `node:http` and adds virtual hosts, routing, and middleware. The CLI uses Commander. [Virtual Hosts & Routing](./docs/guide/virtual-hosts-and-routing.md) · [Middleware](./docs/guide/middleware.md)
 - **TypeScript.** Route schemas infer types for validated requests and JSON responses.
-- **ESM and CommonJS** are supported on Node.js `>= 24.15.0`. Use `import Minahasa from 'minahasa'` in ESM or `const { Minahasa } = require('minahasa')` in CommonJS.
+- **ESM and CommonJS** are supported on Node.js `>= 24.15.0`. Use `import { VirtualHost } from 'minahasa'` in ESM or `const { VirtualHost } = require('minahasa')` in CommonJS.
 
 ---
 
@@ -24,130 +24,60 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 
 The public API may change between `0.x` releases. For changes to virtual host registration and OpenAPI configuration, see the [changelog](./CHANGELOG.md).
 
-```bash
-npm install minahasa
+This guide describes v0.0.6 (Unreleased); the published stable package may not include the CLI workflow. To try the local build from the repository root:
+
+```sh
+npm ci
+npm run build
+npm ci --prefix example/minimal
+npm --prefix example/minimal run dev
 ```
 
-See the [installation guide](./docs/guide/getting-started.md#installation) for other package managers and module formats.
+See [Getting Started](./docs/guide/getting-started.md) for the full application setup.
 
 ---
 
 ## Minimal Setup
 
-See [Getting Started](./docs/guide/getting-started.md#minimal-setup) and [the minimal server example](./example/src/server.minimal.ts).
+Create a router, mount it on a default virtual host, and export the host for the CLI. The [minimal example](./example/minimal/) contains the complete files and scripts.
 
-Create hosts with `server.vhost.create()` and register routes, middleware, routers, and handlers on
-the returned host. Set `default: true` to create the fallback host. A request with no matching
-host or fallback receives `404 Virtual Host Not Found`.
+```ts [src/localhost.router.ts]
+import { Router } from 'minahasa';
 
-The example uses an application-owned `posts` array and `NotFoundError` class. Use [sample-data.ts](./example/src/sample-data.ts) as `post.ts` and [errors.ts](./example/src/errors.ts) as `errors.ts` to run it with the repository's sample data.
-
-```ts
-import Minahasa from 'minahasa';
-import { posts } from './post.js';
-import { NotFoundError } from './errors.js';
-
-const server = new Minahasa({
-  host: 'localhost',
-  port: 3000,
+const localhostRouter = new Router();
+localhostRouter.get('/', (request, response) => {
+  response.status(200).json({ success: true, host: request.host, message: 'Hello world!' });
 });
-const defaultVhost = server.vhost.create({ default: true });
-
-defaultVhost.get('/', (request, response) => {
-  response.json({ success: true, message: 'Welcome to MinahasaJS!' });
-});
-
-defaultVhost.get('/posts', (request, response) => {
-  response.json({ success: true, data: posts });
-});
-
-defaultVhost.get('/posts/:id', (request, response) => {
-  const id = request.params.id;
-  const data = posts.find((post) => post.id === id);
-
-  if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
-
-  response.json({ success: true, data });
-});
-
-defaultVhost.onError((error, request, response) => {
-  if (error instanceof NotFoundError) {
-    response.status(404).json({
-      success: false,
-      error: error.message,
-      code: error.code,
-    });
-
-    return;
-  }
-
-  console.error(error);
-
-  response
-    .status(500)
-    .json({ success: false, error: 'Error! Please check console!', code: 'INTERNAL_SERVER_ERROR' });
-});
-
-defaultVhost.onNotFound((request, response) => {
-  response.status(404).json({
-    success: false,
-    error: 'Route not found!',
-    code: 'ROUTE_NOT_FOUND',
-    path: request.path,
-  });
-});
-
-await server.listen();
+export default localhostRouter;
 ```
 
----
+```ts [src/localhost.host.ts]
+import { VirtualHost } from 'minahasa';
+import localhostRouter from './localhost.router.js';
+
+const localhost = new VirtualHost({ host: 'localhost', default: true, openapi: true });
+localhost.router.add(localhostRouter);
+export default localhost;
+```
+
+```ts [src/minahasa.ts]
+import localhost from './localhost.host.js';
+export default { localhost };
+```
+
+Run `npm run dev` in the application, then request `http://localhost:3001/` for the minimal example. The CLI defaults to port 3000; the example script selects 3001. Exactly one exported host must be the default host.
 
 ## Trusted proxies
 
-Minahasa uses the socket peer address and the HTTP `Host` header by default. To accept forwarded metadata only from specific proxies, pass a `trustProxy` function.
-
-```ts
-const app = new Minahasa({
-  trustProxy(address, hop) {
-    return (hop === 0 && address === '10.0.0.5') || (hop === 1 && address === '10.0.1.5');
-  },
-});
-```
-
-The socket peer is hop zero. Minahasa walks `X-Forwarded-For` from right to left while each proxy is trusted and uses the first untrusted address, or the leftmost address in a fully trusted chain, as `request.ip`. Configure each proxy to append the address of its incoming peer. The trusted socket peer should set `X-Forwarded-Host` and `X-Forwarded-Proto` to the intended values. Minahasa uses their rightmost entries with a trust function. `trustProxy: true` keeps the legacy behavior of accepting forwarding headers from any connection.
-
-See [Trusted Proxies](./docs/guide/production-and-operations.md#trusted-proxies) for proxy resolution and configuration.
+The development CLI sets `trustProxy: true`. The underlying server defaults to `false` and supports a predicate for trusted peers. See [Trusted Proxies](./docs/guide/production-and-operations.md#trusted-proxies). Do not expose the development server as a production deployment.
 
 ## Readiness and graceful shutdown
 
-Mount `app.readinessHandler` on a virtual host and set `readinessTimeout` in milliseconds to bound the time spent waiting for each dependency check.
-
-```ts
-const app = new Minahasa({
-  readinessTimeout: 500,
-  async readinessCheck(signal) {
-    const response = await fetch('http://dependency.internal/health', { signal });
-    return response.ok;
-  },
-});
-const host = app.vhost.create({ default: true });
-host.get('/readyz', app.readinessHandler);
-host.get('/livez', (_request, response) => response.end('alive'));
-```
-
-If the deadline expires, the handler returns HTTP 503 and aborts the signal. Pass the signal to dependency clients that support cancellation. Omitting `readinessTimeout` preserves the existing wait for the check to finish.
-
-Call `app.beginDrain()` to make readiness return 503 while the listener continues serving traffic. After the load balancer stops routing new requests to the instance, call `await app.close({ timeout: 5000 })` to wait up to five seconds for active connections. The result has `forced: true` if the deadline caused any connections to be closed.
-
-See [Readiness & Graceful Shutdown](./docs/guide/production-and-operations.md#readiness--graceful-shutdown) for the deployment sequence.
+The underlying server has readiness and draining primitives, but the development CLI does not expose their configuration or register health routes. See [Readiness & Graceful Shutdown](./docs/guide/production-and-operations.md#readiness-graceful-shutdown).
 
 ## HTTP limits and request logging
 
-Set `maxBodyBytes` on `new Minahasa()` to change the default 1 MiB limit. A route can override it through its `maxBodyBytes` option. The limit counts bytes read by `request.text()`, `request.json()`, and JSON body validation. Set `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds to tune the Node.js listener.
-
-Each request gets a generated `request.id`, also sent as `X-Request-Id` on framework responses. Set `onRequestEnd` to receive the request ID, method, virtual host, route match, duration, status, and completion reason. The event contains metadata only. `statusCode` is `null` if the connection closes before a response, and it is `408` for a native request timeout response observed after dispatch.
-
-See [Server & Host Options](./docs/guide/configuration.md#server-options) for defaults and constructor options.
+The default body limit is 1 MiB, and individual routes can override it with `maxBodyBytes`. The underlying server also supports timeout and request completion hooks; these are not CLI host options. See [HTTP Limits & Request Logging](./docs/guide/production-and-operations.md#http-limits-request-logging).
 
 ## Route validation and OpenAPI
 
@@ -156,15 +86,12 @@ Route options work on `Router` and `VirtualHost`. Supply a Standard Schema v1 pr
 See [Validation & OpenAPI](./docs/guide/validation-and-openapi.md) for host options and schema generation.
 
 ```ts
-import Minahasa, { Router } from 'minahasa';
+import { Router, VirtualHost } from 'minahasa';
 import { z } from 'zod';
 
-const app = new Minahasa({
-  host: '127.0.0.1',
-  port: 3000,
-});
-const host = app.vhost.create({
+const host = new VirtualHost({
   host: 'api.example.test',
+  default: true,
   openapi: {
     endpoint: '/docs/openapi.json',
     includeUndocumented: false,
@@ -191,7 +118,7 @@ users.post('/users/:id', {
 });
 
 host.router.add(users, '/api/v1');
-await app.listen();
+export default { host };
 ```
 
 For options declared before registration, use `defineRoute({ schema, handler })` to infer the
@@ -201,7 +128,7 @@ a schema. Those handlers receive an empty `request.validated` object.
 
 The selected host serves its own document. With the example running locally, use
 `curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json`.
-Set `openapi: true` in `vhost.create()` for the default `GET /openapi.json`. OpenAPI is off
+Set `openapi: true` in `new VirtualHost()` for the default `GET /openapi.json`. OpenAPI is off
 by default for each host.
 With `includeUndocumented: true`, concrete endpoints are discovered unless their route sets
 `openapi: false`. With `includeUndocumented: false`, set `openapi: true` or provide metadata to
@@ -222,7 +149,7 @@ Additional methods such as `COPY`, `PROPFIND`, and `PURGE` must be accepted by N
 OpenAPI emits `query`, `trace`, and `additionalOperations.PURGE` for their corresponding routes.
 The document types also support reusable media types, streaming `itemSchema`, whole-query
 parameters, hierarchical tags, and data/serialized examples. Consumer tooling needs OpenAPI 3.2
-support; the existing example SDK retains its previous route coverage.
+support.
 See [routing](https://minahasajs.bintvn.com/guide/virtual-hosts-and-routing#query-trace-and-additional-methods)
 and [OpenAPI metadata](https://minahasajs.bintvn.com/guide/validation-and-openapi#openapi-3-2-metadata-and-http-methods)
 for examples and restrictions.
@@ -274,46 +201,14 @@ await new Openapi(routes, { info: { title: 'Echo API' } }).generateFile('./docs/
 
 ### Generate OpenAPI from the CLI
 
-Export the configured Minahasa instance as the default export of a setup module. Create the hosts
-and register the routes in that module. Import the same instance from a separate server entry
-point to call `listen()`.
-
-```ts
-// src/app.ts
-import Minahasa from 'minahasa';
-
-const app = new Minahasa();
-const host = app.vhost.create({ default: true, openapi: true });
-host.get('/health', (_request, response) => response.json({ ok: true }));
-
-export default app;
-```
-
-```ts
-// src/server.ts
-import app from './app.js';
-
-await app.listen();
-```
-
-Build your app, then run the CLI against the compiled `.js` setup module.
+Export the host collection as shown above. Build TypeScript before generating documents:
 
 ```sh
-npx minahasa generate openapi ./dist/app.js
+npx minahasa build
+npx minahasa generate openapi
 ```
 
-The CLI writes one document per active virtual host with OpenAPI enabled. Generation can run
-before the HTTP listener starts. See the [virtual host example](./example/src/server.vhost.ts)
-for a module that runs as a server when invoked directly and exports its setup when imported.
-The CLI uses each host's OpenAPI options and routes. Files go in `openapi/` next to `dist/`, or in the working directory's
-`openapi/` when the entry point is outside `dist/`. A default host with an explicit hostname uses
-`default-<first-hostname>.json`, and a default host without one uses `default.json`. Other named
-hosts use `host-<first-hostname>.json`. Hosts with several names share a single file.
-
-Run `npx minahasa`, `npx minahasa -h`, or `npx minahasa --help` for general help.
-Run `npx minahasa generate openapi --help` for OpenAPI generation options.
-
-See the [OpenAPI CLI guide](./docs/guide/openapi-cli.md) for setup, output naming, and troubleshooting.
+The CLI detects the entry point and generates one document per active host with OpenAPI enabled, without opening a listener. The minimal example writes `openapi/default-localhost.json`. See the [OpenAPI CLI guide](./docs/guide/openapi-cli.md).
 
 ### HTTP behavior
 
@@ -381,11 +276,7 @@ See [Development Verification](./docs/guide/contributing-and-releases.md#develop
 
 ## npm releases
 
-The [release workflow](./.github/workflows/release.yml) builds one tarball and checks its SHA-256 before each installation. JavaScript and TypeScript consumers exercise ESM and CommonJS on Linux and Windows. The workflow uploads the tarball, its checksum, the test logs, and the npm advisory reports as run artifacts.
-
-Update `package.json`, `package-lock.json`, and the changelog in the release commit. Run the workflow on a pull request or `main` to verify the candidate before pushing the matching `v<version>` tag. The tag run publishes its tested tarball after the matrix passes. Configure npm Trusted Publishing for `release.yml` and the `npm` GitHub environment with direct publishing enabled. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
-
-See the [npm release guide](./docs/guide/contributing-and-releases.md#npm-release-workflow) for the release sequence.
+The current checkout has no release workflow at `.github/workflows/release.yml`. Verify the publication mechanism and permissions before releasing. See [npm Release Workflow](./docs/guide/contributing-and-releases.md#npm-release-workflow) for local checks and preparation.
 
 ---
 
