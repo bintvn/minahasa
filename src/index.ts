@@ -9,6 +9,7 @@ import { cors } from './middlewares/cors.js';
 import { helmet } from './middlewares/helmet.js';
 import { Router } from './router.js';
 import { VirtualHost, VirtualHostRouterManager } from './vhost.js';
+import { printBanner } from './bin/utils/print-banner.util.js';
 
 export {
   Minahasa,
@@ -21,6 +22,7 @@ export {
   VirtualHostRouterManager,
   cors,
   helmet,
+  printBanner,
 };
 
 export type { CorsOptions, CustomOrigin, StaticOrigin } from './middlewares/cors.js';
