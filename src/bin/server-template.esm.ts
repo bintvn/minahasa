@@ -1,4 +1,53 @@
-export const serverTemplate = `import Minahasa, { printBanner, VHostManager } from 'minahasa';
+import type { MinahasaConfig } from '../types.js';
+
+function stringLiteral(value: string): string {
+  const escaped = value.replace(/['\\\u0000-\u001f\u2028\u2029\ud800-\udfff]/g, (character) => {
+    return `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`;
+  });
+  return `'${escaped}'`;
+}
+
+function propertyLiteral(key: string): string {
+  if (key === '__proto__') return `[${stringLiteral(key)}]`;
+  return /^[a-zA-Z_$][\w$]*$/.test(key) ? key : stringLiteral(key);
+}
+
+function configLiteral(value: unknown, property: string, ancestors: Set<object>): string {
+  if (value === null) return 'null';
+
+  switch (typeof value) {
+    case 'string':
+      return stringLiteral(value);
+    case 'number':
+      return Object.is(value, -0) ? '-0' : String(value);
+    case 'boolean':
+    case 'undefined':
+      return String(value);
+    case 'function':
+      throw new TypeError(`Cannot embed callback at ${property}.`);
+    case 'object': {
+      const prototype: unknown = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null)
+        throw new TypeError(`Expected a plain object at ${property}.`);
+      if (ancestors.has(value)) throw new TypeError(`Found a circular reference at ${property}.`);
+
+      ancestors.add(value);
+      const properties = prototype === null ? ['__proto__: null'] : [];
+      for (const [key, entry] of Object.entries(value)) {
+        const literal = configLiteral(entry, `${property}.${key}`, ancestors);
+        properties.push(`${propertyLiteral(key)}: ${literal}`);
+      }
+      ancestors.delete(value);
+
+      return properties.length ? `{ ${properties.join(', ')} }` : '{}';
+    }
+    default:
+      throw new TypeError(`Cannot embed a ${typeof value} at ${property}.`);
+  }
+}
+
+export function serverTemplate(config: MinahasaConfig): string {
+  return `import Minahasa, { printBanner, VHostManager } from 'minahasa';
 import vhosts from './minahasa.js';
 
 const vHostManager = new VHostManager();
@@ -7,7 +56,7 @@ for (const vhost of Object.values(vhosts)) {
   vHostManager.add(vhost);
 }
 
-const config = {};
+const config = ${configLiteral(config, 'config', new Set())};
 const app = new Minahasa(config, vHostManager);
 
 app.on('ready', (port) => {
@@ -16,3 +65,4 @@ app.on('ready', (port) => {
 
 await app.listen();
 `;
+}

@@ -7,7 +7,9 @@ import { styleText } from 'node:util';
 import type { Command } from 'commander';
 import { createSpinner } from 'nanospinner';
 import { MinahasaError } from '../../errors.js';
+import type { MinahasaConfig } from '../../types.js';
 import { cli } from '../utils/cli.utils.js';
+import { importFunction } from '../utils/import-user-config.js';
 import { getSelfPackageDirectory } from '../utils/package-info.js';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { serverTemplate } from '../server-template.esm.js';
@@ -111,6 +113,24 @@ function resolveCompiler(cwd: string): string {
   return binary;
 }
 
+async function renderServer(cwd: string): Promise<string> {
+  const configPath = path.resolve(cwd, 'minahasa.config.ts');
+  if (!existsSync(configPath)) return serverTemplate({});
+
+  try {
+    const config = await importFunction<MinahasaConfig>(configPath);
+    if (typeof config !== 'object' || config === null || Array.isArray(config))
+      throw new TypeError('Expected a configuration object as the default export.');
+
+    return serverTemplate(config);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new MinahasaError(`Cannot load MinahasaConfig from ${configPath}: ${detail}`, {
+      cause: error,
+    });
+  }
+}
+
 async function compileProject(): Promise<void> {
   const cwd = process.cwd();
   const binary = resolveCompiler(cwd);
@@ -165,11 +185,6 @@ async function compileProject(): Promise<void> {
         ),
       );
 
-    if (existsSync(minahasaServerFilePath))
-      throw new MinahasaError(
-        `${path.basename(minahasaServerFilePath)} is already exists. Please rename to another filename.`,
-      );
-
     const tsconfigString = await readFile(resolvedTsConfigJsonFilePath, 'utf-8');
     const tsconfigObject = JSON.parse(tsconfigString);
     tsconfigObject.compilerOptions.rootDir = './src';
@@ -218,20 +233,29 @@ async function compileProject(): Promise<void> {
     if (stoppedBy) {
       process.exitCode = 128 + constants.signals[stoppedBy];
       finish(false, `Build interrupted by ${stoppedBy}`);
-    } else if (code === 0) {
-      finish(true, 'Build completed');
-    } else {
-      process.exitCode = code ?? 1;
-      finish(false, `Build failed with exit code ${process.exitCode}`);
+      return;
     }
 
-    await writeFile(minahasaServerFilePath, serverTemplate, 'utf-8');
+    if (code !== 0) {
+      process.exitCode = code ?? 1;
+      finish(false, `Build failed with exit code ${process.exitCode}`);
+      return;
+    }
 
-    await minifyBuild(resolve(resolvedOutDir));
+    if (existsSync(minahasaServerFilePath))
+      throw new MinahasaError(
+        `TypeScript emitted ${path.basename(minahasaServerFilePath)}. Rename the source file to avoid a conflict with the generated server.`,
+      );
+
+    const server = await renderServer(cwd);
+    await writeFile(minahasaServerFilePath, server, { encoding: 'utf-8', flag: 'wx' });
+
+    await minifyBuild(resolvedOutDir);
+    finish(true, 'Build completed');
   } catch (error) {
     process.exitCode = 1;
     const detail = error instanceof Error ? `: ${error.message}` : '';
-    finish(false, `Could not run the TypeScript compiler${detail}`);
+    finish(false, `Build failed${detail}`);
   } finally {
     if (existsSync(resolve(tsconfigBuildPath))) await rm(resolve(tsconfigBuildPath));
   }
