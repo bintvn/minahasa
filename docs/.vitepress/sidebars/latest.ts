@@ -3,20 +3,27 @@ import { DefaultTheme } from 'vitepress';
 export const sidebarLatest: DefaultTheme.SidebarItem[] = [
   {
     text: 'Start Here',
-    items: [{ text: 'Getting Started', link: '/guide/getting-started' }],
+    items: [
+      { text: 'Getting Started', link: '/guide/getting-started' },
+      { text: 'Repository Examples', link: '/guide/examples' },
+      { text: 'Migration from v0.0.5', link: '/guide/migration-from-v0-0-5' },
+    ],
   },
   {
     text: 'Core Concepts',
     items: [
       { text: 'Virtual Hosts & Routing', link: '/guide/virtual-hosts-and-routing' },
+      { text: 'Virtual Host Management', link: '/guide/virtual-host-management' },
       { text: 'Request & Response', link: '/guide/request-and-response' },
       { text: 'File Uploads & Responses', link: '/guide/file-uploads-and-responses' },
       { text: 'Middleware', link: '/guide/middleware' },
+      { text: 'Error Handling', link: '/guide/error-handling' },
     ],
   },
   {
     text: 'Schemas & API Docs',
     items: [
+      { text: 'Schema & TypeScript', link: '/guide/schema-and-types' },
       { text: 'Validation & OpenAPI', link: '/guide/validation-and-openapi' },
       { text: 'OpenAPI CLI', link: '/guide/openapi-cli' },
     ],
@@ -31,8 +38,9 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
   {
     text: 'Deployment & Operations',
     items: [
-      { text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' },
       { text: 'Server & Host Options', link: '/guide/configuration' },
+      { text: 'Server Lifecycle & Events', link: '/guide/server-lifecycle' },
+      { text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' },
     ],
   },
   {

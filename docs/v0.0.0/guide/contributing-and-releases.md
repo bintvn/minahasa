@@ -18,17 +18,11 @@ npm run prepublishOnly
 
 ## npm Release Workflow
 
-Releases are automated via `.github/workflows/release.yml`:
-
-1. **Tarball & Integrity Check:** The workflow builds a single package tarball and verifies its SHA-256 checksum prior to installation tests.
-2. **Cross-Platform Matrix:** JavaScript and TypeScript consumer suites test both **ESM** and **CommonJS** usage on **Linux** and **Windows**.
-3. **Artifacts:** The workflow uploads the tarball, SHA-256 checksum, test logs, and npm advisory reports as workflow run artifacts.
+This archive describes a historical package. The current checkout has no `.github/workflows/release.yml`; verify the publication process in the [current contribution guide](/guide/contributing-and-releases#npm-release-workflow).
 
 ### Publishing Steps
 
-1. Update `package.json`, `package-lock.json`, and `CHANGELOG.md` in the release commit.
-2. Run the release workflow on a pull request or `main` to verify the candidate build.
-3. Push the matching `v<version>` Git tag. Once the matrix passes, the workflow publishes the verified tarball using [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/).
+Follow the current release process only after verifying permissions and the package being published.
 
 ## License
 

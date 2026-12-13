@@ -9,26 +9,28 @@ MinahasaJS is in its early architectural phase, and major structural improvement
 
 ## Development Verification
 
-After installing development dependencies in the repository root, run the type-checker and package verification scripts before submitting changes:
+From the repository root, run the local checks:
 
-```bash
+```sh
+npm ci
 npm run typecheck
+npm run format:check
+npm run build
 npm run prepublishOnly
+npm pack --dry-run
+npm ci --prefix docs
+npm --prefix docs run build
 ```
+
+Use `npm --prefix docs run dev` while editing the site and `npm --prefix docs run preview` to inspect the built site. Root `npm run dev` starts the framework's TypeScript watchers; an application package's `npm run dev` starts its Minahasa CLI server.
 
 ## npm Release Workflow
 
-Releases are automated via `.github/workflows/release.yml`:
-
-1. **Tarball & Integrity Check:** The workflow builds a single package tarball and verifies its SHA-256 checksum prior to installation tests.
-2. **Cross-Platform Matrix:** JavaScript and TypeScript consumer suites test both **ESM** and **CommonJS** usage on **Linux** and **Windows**.
-3. **Artifacts:** The workflow uploads the tarball, SHA-256 checksum, test logs, and npm advisory reports as workflow run artifacts.
+The current checkout has no `.github/workflows/release.yml`. Verify the actual publication mechanism and permissions before preparing a release. The Latest [changelog](./changelog.md) includes the root changelog. Versioned archive changelogs are static snapshots.
 
 ### Publishing Steps
 
-1. Update `package.json`, `package-lock.json`, and `CHANGELOG.md` in the repository root. The [Changelog page](./changelog.md) renders the root changelog directly.
-2. Run the release workflow on a pull request or `main` to verify the candidate build.
-3. Push the matching `v<version>` Git tag. Once the matrix passes, the workflow publishes the verified tarball using [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/).
+After release work is explicitly authorized, update package versions and changelog, run the checks above, inspect the package, and verify the available publishing process. Preparing v0.0.6 documentation does not publish a package or create a tag.
 
 ## License
 

@@ -1,121 +1,49 @@
 # Getting Started
 
-**MinahasaJS** (`minahasa`) is a lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript on top of `node:http`.
+This page describes minahasa v0.0.0. This archive preserves the API of this release.
 
 ::: warning Development Status
-Public APIs may change between `0.x` releases. Check the repository `CHANGELOG.md` for updates to virtual host registration and OpenAPI configuration.
+This historical 0.x release is an early preview. Public APIs change between releases.
 :::
 
 ## Requirements
 
-- **Node.js:** `>= 24.15.0`
-- **TypeScript:** `7.0+` (recommended for full type inference)
+This package requires Node.js `>= 24.15.0`.
 
 ## Installation
 
-Install `minahasa` using your preferred package manager:
-
 ::: code-group
 
-```bash [npm]
-npm install minahasa
+```sh [npm]
+npm install minahasa@0.0.0
 ```
 
-```bash [pnpm]
-pnpm add minahasa
+```sh [pnpm]
+pnpm add minahasa@0.0.0
 ```
 
-```bash [yarn]
-yarn add minahasa
+```sh [yarn]
+yarn add minahasa@0.0.0
 ```
 
 :::
 
 ### Module Formats
 
-Minahasa ships with dual **ESM** and **CommonJS** builds:
-
-::: code-group
-
-```ts [ESM]
-import Minahasa from 'minahasa';
-```
-
-```js [CommonJS]
-const { Minahasa } = require('minahasa');
-```
-
-:::
+The package provides ESM and CommonJS entry points.
 
 ## Minimal Setup
 
-Create virtual hosts with `server.vhost.create()` and register routes, middleware, routers, and handlers on the returned host.
-
-- Set `default: true` to create the fallback host when no hostname matches.
-- Requests with no matching host and no fallback host receive `404 Virtual Host Not Found`.
-
-Below is a complete starter server using application-owned `posts` data and a custom `NotFoundError` class (matching `example/src/server.minimal.ts` in the repository):
-
 ```ts
 import Minahasa from 'minahasa';
-import { posts } from './post.js';
-import { NotFoundError } from './errors.js';
 
-const server = new Minahasa({
-  host: 'localhost',
-  port: 3000,
-});
-const defaultVhost = server.vhost.create({ default: true });
-
-defaultVhost.get('/', (request, response) => {
-  response.json({ success: true, message: 'Welcome to MinahasaJS!' });
-});
-
-defaultVhost.get('/posts', (request, response) => {
-  response.json({ success: true, data: posts });
-});
-
-defaultVhost.get('/posts/:id', (request, response) => {
-  const id = request.params.id;
-  const data = posts.find((post) => post.id === id);
-
-  if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
-
-  response.json({ success: true, data });
-});
-
-defaultVhost.onError((error, request, response) => {
-  if (error instanceof NotFoundError) {
-    response.status(404).json({
-      success: false,
-      error: error.message,
-      code: error.code,
-    });
-
-    return;
-  }
-
-  console.error(error);
-
-  response
-    .status(500)
-    .json({ success: false, error: 'Error! Please check console!', code: 'INTERNAL_SERVER_ERROR' });
-});
-
-defaultVhost.onNotFound((request, response) => {
-  response.status(404).json({
-    success: false,
-    error: 'Route not found!',
-    code: 'ROUTE_NOT_FOUND',
-    path: request.path,
-  });
-});
-
-await server.listen();
+const app = new Minahasa({ host: 'localhost', port: 3000 });
+await app.initialize();
+console.log(app.initialized);
 ```
+
+In v0.0.0, `initialize()` prints the banner; it does not set `initialized` to `true`. This release does not expose an HTTP listener or routing API.
 
 ## Next Steps
 
-- Learn how to organize modular endpoints with [Virtual Hosts & Routing](/guide/virtual-hosts-and-routing).
-- Add Standard Schema validation and auto-generated docs in [Validation & OpenAPI](/guide/validation-and-openapi).
-- Configure reverse proxies, health checks, and graceful shutdown in [Proxies, Health & Limits](/guide/production-and-operations).
+See [Virtual Hosts & Routing](./virtual-hosts-and-routing.md), [Validation & OpenAPI](./validation-and-openapi.md), and [Proxies, Health & Limits](./production-and-operations.md) for this version.

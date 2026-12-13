@@ -12,18 +12,19 @@ Run the command from the application root. Create `src/minahasa.ts` for a TypeSc
 
 Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener.
 
-```ts
-// src/minahasa.ts
-import { VirtualHost } from 'minahasa';
+Follow the three-file [minimal setup](./getting-started.md#minimal-setup): register routes on a `Router`, mount it on a `VirtualHost`, and export an object containing the host from `src/minahasa.ts`. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
 
-const host = new VirtualHost({ default: true });
+## JavaScript entry points
 
-host.get('/health', (_request, response) => {
-  response.json({ ok: true });
-});
+The CommonJS example exports an object from `app/minahasa.js`:
 
-export default { host };
+```js [app/minahasa.js]
+const localhost = require('./localhost');
+const devTunnelHost = require('./chnwsrwm-3000.asse.devtunnels.ms');
+module.exports = { localhost, devTunnelHost };
 ```
+
+The ESM example imports the same host modules and uses `export default { localhost, devTunnelHost }`. Each host mounts its own router. See [Repository Examples](./examples.md).
 
 ## Run the server
 
@@ -45,7 +46,7 @@ npm run dev
 The server listens on `localhost:3000` by default. In another terminal, request the example route.
 
 ```sh
-curl http://localhost:3000/health
+curl http://localhost:3000/
 ```
 
 Save a source file under the entry point's directory to reload the virtual hosts on the same listener.
@@ -53,7 +54,7 @@ Save a source file under the entry point's directory to reload the virtual hosts
 ## Options
 
 - `-h, --host <string>` sets the listening host. Default is `localhost`.
-- `-p, --port <number>` sets the listening port. Default is `3000`.
+- `-p, --port <number>` sets the listening port from 0 through 65535. Default is `3000`.
 - `--help` shows command help.
 
 ```sh
@@ -62,3 +63,11 @@ npm run dev -- --help
 ```
 
 Use [minahasa build](./minahasa-build.md) to compile TypeScript with the project's `tsconfig.json`.
+
+## Reloading and troubleshooting
+
+The CLI sets `NODE_ENV=development`, `MINAHASA_DEV=true`, `MINAHASA_LISTEN_PORT`, and `MINAHASA_LISTEN_HOST`. It enables `trustProxy: true` on the development listener. Do not use this development server as a production deployment.
+
+The watcher monitors the entry point directory recursively. It debounces changes for 150 ms and accepts `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, and `.json`. It ignores declaration files, backup files ending in `~`, and the `node_modules`, `.git`, `dist`, `build`, `.turbo`, and `coverage` directories. A successful reload replaces the host collection on the same listener; it does not restart the process. A failed reload is reported and leaves the existing collection active. Shutdown closes the watcher.
+
+If startup reports a missing entry point, create `src/minahasa.ts` or `app/minahasa.js` in the application root. If the export is empty or invalid, export configured `VirtualHost` instances. If the port is in use, stop the conflicting process or choose another port. For a failed reload, correct the reported source error and save again.

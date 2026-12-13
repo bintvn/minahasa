@@ -87,6 +87,7 @@ Place `photo.jpg` and `intro.mp4` in `media/` and a sample `monthly.pdf` in `rep
 
 ```ts
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import type { RequestHandler } from 'minahasa';
 
 const mediaRoot = resolve('media');

@@ -1,1 +1,64 @@
-<!--@include: ../../CHANGELOG.md-->
+# Changelog
+
+Historical release notes for this version and earlier.
+
+## [0.0.3] - 2026-12-09
+
+### Added
+
+- Add changelog
+- Initial functional implementation of the Openapi
+- Initial minahasa CLI
+- Initial functional implementation of `minahasa generate openapi` command
+- Configure a graceful shutdown deadline with `app.close({ timeout })`. Active connections can finish until the deadline, and the result reports whether any connections were forced closed.
+- Configure `maxBodyBytes` for `request.text()`, `request.json()`, and body validation. Route options can override the application limit. Configure HTTP receive and keep-alive timeouts with the application's `http` option.
+- Correlate requests with a generated `request.id` and `X-Request-Id` response header. The optional `onRequestEnd` hook reports timing, routing, status, and completion or abort without exposing request headers or bodies.
+- Mount `app.readinessHandler` on a virtual host with `host.get('/readyz', app.readinessHandler)`. It returns 503 when `readinessCheck` fails or drain begins. Call `app.beginDrain()` to mark readiness unavailable before closing the listener.
+- Set `readinessTimeout` to bound dependency checks. A timed-out probe returns HTTP 503 and aborts the signal passed to `readinessCheck`.
+- Restrict forwarded metadata to trusted proxy addresses and hops with a `trustProxy(address, hop)` function. Client IP resolution stops when the chain reaches an untrusted address.
+- Verify a single SHA-256-checked npm tarball with JavaScript and TypeScript consumers in ESM and CommonJS on Linux and Windows. CI saves the scenario and dependency advisory reports and publishes the tested tarball on a matching version tag.
+
+### Changed
+
+- **Breaking** — Create the default host explicitly with `server.vhost.create({ default: true })` and register routes, middleware, routers, and error and 404 handlers on the returned host.
+- **Breaking** — Configure `openapi` in `server.vhost.create()` for each host that serves an OpenAPI document.
+
+### Fixed
+
+- Handle bracketed IPv6 addresses in HTTP request hosts.
+- Make concurrent `listen()` calls share the same bind result, including errors.
+- Keep `app.listening` in sync with the HTTP listener after closing and restarting.
+- Fix the README's Zod route validation example and preserve the `number` type of the validated `page` query parameter.
+- Document the available `minahasa generate openapi` command in the README.
+- Make `printBanner: true` show the startup banner and `printBanner: false` silence it.
+- Show the bound port in the startup banner when the configured port is `0`.
+- Document both ESM and CommonJS package entry points in the README.
+- Replace outdated README test commands with the repository's typecheck and build commands.
+- Return a generic fallback HTTP 500 response when an exception goes unhandled. Custom `onError` handlers can still define the response.
+- Reset the content type and length of a pending response before sending fallback HTTP 500 JSON.
+- Apply the active route's body limit when a Minahasa application and its routers mix ESM and CommonJS.
+- Keep text files on LF in Windows checkouts so the release format check can run with `core.autocrlf=true`.
+- Pass ordinary `OPTIONS` requests through CORS middleware to their registered handlers.
+- Allow `app.listen()` to restart after the returned Node.js server is closed directly.
+- Report the native HTTP 408 status in `onRequestEnd` when an incomplete request body times out.
+- Include the matched route in `onRequestEnd` when a Minahasa application and its routers mix ESM and CommonJS.
+- Generate OpenAPI documents for the virtual-host example without starting an HTTP listener.
+- Import `Router` from the public `minahasa` entry point so the example builds with the published package.
+
+## [0.0.2] - 2026-12-08
+
+### Fixed
+
+- Fixed an issue where reading the package version always returned `null`.
+
+## [0.0.1] - 2026-12-08
+
+### Added
+
+- Initial functional implementation of the package with core APIs and TypeScript type definitions (pre-production preview).
+
+## [0.0.0] - 2026-12-08
+
+### Added
+
+- Initial project setup and package scaffolding.

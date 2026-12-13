@@ -144,7 +144,7 @@ host.get('/filter', {
 
 `querystring` requires content instead of schema/style serialization fields. Runtime query parsing remains unchanged. Local media type references used with schema providers must resolve to complete, matching schemas. External references remain documentation-only when provider merging requires a local schema.
 
-Consumer tools must support OpenAPI 3.2. The example keeps its existing Hey API SDK generator and route coverage. That installed generator omits QUERY and additional operations; new method examples are tested directly over HTTP. No output target for OpenAPI 3.1 is provided.
+Consumer tools must support OpenAPI 3.2. No output target for OpenAPI 3.1 is provided.
 
 ## Manual Schemas & Standalone Generation
 

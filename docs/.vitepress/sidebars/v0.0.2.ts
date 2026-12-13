@@ -4,20 +4,20 @@ export const sidebarV0_0_2: DefaultTheme.SidebarItem[] = [
   {
     text: 'Introduction',
     items: [
-      { text: 'Getting Started', link: '/guide/getting-started' },
-      { text: 'Virtual Hosts & Routing', link: '/guide/virtual-hosts-and-routing' },
+      { text: 'Getting Started', link: '/v0.0.2/guide/getting-started' },
+      { text: 'Virtual Hosts & Routing', link: '/v0.0.2/guide/virtual-hosts-and-routing' },
     ],
   },
   {
     text: 'Schemas & API Docs',
-    items: [{ text: 'Validation & OpenAPI', link: '/guide/validation-and-openapi' }],
+    items: [{ text: 'Validation & OpenAPI', link: '/v0.0.2/guide/validation-and-openapi' }],
   },
   {
     text: 'Production & Deployment',
-    items: [{ text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' }],
+    items: [{ text: 'Proxies, Health & Limits', link: '/v0.0.2/guide/production-and-operations' }],
   },
   {
     text: 'Project',
-    items: [{ text: 'Contributing & Releases', link: '/guide/contributing-and-releases' }],
+    items: [{ text: 'Contributing & Releases', link: '/v0.0.2/guide/contributing-and-releases' }],
   },
 ];

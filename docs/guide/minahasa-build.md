@@ -60,4 +60,6 @@ The CLI prints TypeScript diagnostics and returns the compiler's exit code. If t
 TypeScript is not installed in this project. Run npm i -D typescript and try again.
 ```
 
+A missing or invalid compiler is reported as a build error. Compiler diagnostics and exit codes are forwarded; a compiler terminated by a signal is reported as a failure. After a successful build, run `npx minahasa generate openapi` to generate documents from `dist/minahasa.js`. See [OpenAPI CLI](./openapi-cli.md).
+
 Run `npm run build -- --help` for command help.

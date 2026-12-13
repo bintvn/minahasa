@@ -13,130 +13,87 @@ Public APIs may change between `0.x` releases. Check the repository `CHANGELOG.m
 
 ## Installation
 
-Install `minahasa` using your preferred package manager:
+The guide describes v0.0.6 (Unreleased). The currently published stable package may not include this CLI workflow. To try the local build, clone the repository and run:
 
-::: code-group
-
-```bash [npm]
-npm install minahasa
+```sh
+npm ci
+npm run build
+npm ci --prefix example/minimal
+npm --prefix example/minimal run dev
 ```
 
-```bash [pnpm]
-pnpm add minahasa
-```
-
-```bash [yarn]
-yarn add minahasa
-```
-
-:::
-
-### Module Formats
-
-Minahasa ships with dual **ESM** and **CommonJS** builds:
-
-::: code-group
-
-```ts [ESM]
-import Minahasa from 'minahasa';
-```
-
-```js [CommonJS]
-const { Minahasa } = require('minahasa');
-```
-
-:::
+Minahasa supports ESM and CommonJS. The example below uses TypeScript and ESM.
 
 ## Minimal Setup
 
-Create virtual hosts with `server.vhost.create()` and register routes, middleware, routers, and handlers on the returned host.
+Create a router, mount it on a default virtual host, and export the host for the CLI. Exactly one host in the exported collection must have `default: true`.
 
-- Set `default: true` to create the fallback host when no hostname matches.
-- Requests with no matching host and no fallback host receive `404 Virtual Host Not Found`.
+```ts [src/localhost.router.ts]
+import { Router } from 'minahasa';
 
-The example below uses the repository's `sample-data.ts` and `errors.ts` alongside a server entry point. For a single-file server, start with the [homepage example](../index.md).
+const localhostRouter = new Router();
 
-```ts
-import Minahasa from 'minahasa';
-import { getPostById, getPosts } from './sample-data.js';
-import { NotFoundError } from './errors.js';
-
-const server = new Minahasa({
-  host: 'localhost',
-  port: 3000,
-});
-const defaultVhost = server.vhost.create({ default: true });
-
-defaultVhost.get('/', (request, response) => {
-  response.json({ success: true, message: 'Welcome to MinahasaJS!' });
-});
-
-defaultVhost.get('/posts', (_request, response) => {
-  response.json({ success: true, data: getPosts() });
-});
-
-defaultVhost.get('/posts/:id', (request, response) => {
-  const id = request.params.id;
-  const data = getPostById(id);
-
-  if (!data) throw new NotFoundError(`Post with ID ${id} is not found!`);
-
-  response.json({ success: true, data });
-});
-
-defaultVhost.onError((error, request, response) => {
-  if (error instanceof NotFoundError) {
-    response.status(404).json({
-      success: false,
-      error: error.message,
-      code: error.code,
-    });
-
-    return;
-  }
-
-  console.error(error);
-
-  response
-    .status(500)
-    .json({ success: false, error: 'Error! Please check console!', code: 'INTERNAL_SERVER_ERROR' });
-});
-
-defaultVhost.onNotFound((request, response) => {
-  response.status(404).json({
-    success: false,
-    error: 'Route not found!',
-    code: 'ROUTE_NOT_FOUND',
-    path: request.path,
+localhostRouter.get('/', (request, response) => {
+  response.status(200).json({
+    success: true,
+    host: request.host,
+    message: 'Hello world!',
   });
 });
 
-await server.listen();
+export default localhostRouter;
 ```
+
+```ts [src/localhost.host.ts]
+import { VirtualHost } from 'minahasa';
+import localhostRouter from './localhost.router.js';
+
+const localhost = new VirtualHost({
+  host: 'localhost',
+  default: true,
+  openapi: {
+    enabled: true,
+    includeUndocumented: true,
+  },
+});
+
+localhost.router.add(localhostRouter);
+export default localhost;
+```
+
+```ts [src/minahasa.ts]
+import localhost from './localhost.host.js';
+
+export default {
+  localhost,
+};
+```
+
+Configure the application scripts:
+
+```json [package.json]
+{
+  "type": "module",
+  "scripts": {
+    "dev": "minahasa dev -p 3001",
+    "build": "minahasa build",
+    "generate:openapi": "minahasa generate openapi"
+  }
+}
+```
+
+Run `npm run dev` in the application. The CLI loads the hosts, starts the listener, and watches for changes. From another terminal:
+
+```sh
+curl http://localhost:3001/
+curl http://localhost:3001/openapi.json
+```
+
+The first request returns `{"success":true,"host":"localhost","message":"Hello world!"}`. Port `3001` comes from the example script; the CLI defaults to `3000` when no port is specified.
 
 ## Repository Examples
 
-From the repository root, install the example dependencies.
-
-```sh
-npm ci --prefix example
-```
-
-Run one example at a time. Both use port 3000.
-
-::: code-group
-
-```sh [Minimal server]
-npm --prefix example run dev:minimal
-```
-
-```sh [Virtual hosts]
-npm --prefix example run dev:vhost
-```
-
-:::
-
-The minimal example serves sample users and posts. The virtual host example mounts separate routers and adds middleware, route schemas, and OpenAPI. [Minimal server source](https://github.com/bintvn/minahasa/blob/v0.0.3/example/src/server.minimal.ts) · [Virtual host source](https://github.com/bintvn/minahasa/blob/v0.0.3/example/src/server.vhost.ts)
+The repository contains TypeScript ESM, JavaScript ESM, and CommonJS applications in `example/`. Each has its own package and scripts. Start with `example/minimal` using the commands above.
 
 ## Next Steps
 

@@ -1,6 +1,18 @@
 # File Uploads & Responses
 
-Register these routes on the virtual host returned by `server.vhost.create()` before calling `server.listen()`. The examples use `host` for that instance. See [Getting Started](./getting-started.md) for server setup. The curl commands assume port `3000` and run from your project directory.
+Register these routes on a router and mount it on an exported virtual host as shown in [Getting Started](./getting-started.md). The snippets use `host` for the router or virtual host that receives the routes. The curl commands assume port `3000` and run from your project directory.
+
+For example, define the routes in `src/uploads.router.ts` and export the router. The snippets below use `host` as the router variable:
+
+```ts [src/uploads.router.ts]
+import { Router } from 'minahasa';
+
+const host = new Router();
+// Register the routes shown below on host.
+export default host;
+```
+
+Mount the exported router on the virtual host before exporting that host from `src/minahasa.ts`.
 
 ## Receive and store one file
 
@@ -87,6 +99,7 @@ Place `photo.jpg` and `intro.mp4` in `media/` and a sample `monthly.pdf` in `rep
 
 ```ts
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import type { RequestHandler } from 'minahasa';
 
 const mediaRoot = resolve('media');
@@ -159,3 +172,5 @@ curl.exe -i -H "Range: bytes=$videoSize-" http://localhost:3000/video
 | `200 OK`                    | `HEAD` returns `Content-Type: video/mp4`, `Accept-Ranges: bytes`, and the full `Content-Length`, with no body. A normal `GET` also sends the full body. |
 | `206 Partial Content`       | `Content-Range: bytes 0-99/<size>` and `Content-Length: 100`. The output file contains the first 100 bytes.                                             |
 | `416 Range Not Satisfiable` | `Content-Range: bytes */<size>` and `Content-Length: 0` for the range that starts beyond the last byte.                                                 |
+
+File responses do not use JSON response validation. A stream failure or a `contentLength` mismatch can fail the transfer. If headers have already been sent or the client disconnects, the server cannot replace the response with a JSON error and may destroy the connection. Await or return the helper so errors can reach the host handler when possible.

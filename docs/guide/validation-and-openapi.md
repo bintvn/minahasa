@@ -7,16 +7,12 @@ Minahasa integrates with [Standard Schema v1](https://standardschema.dev/schema)
 Supply a Standard Schema v1 provider for any combination of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`:
 
 ```ts
-import Minahasa, { Router } from 'minahasa';
+import { Router, VirtualHost } from 'minahasa';
 import { z } from 'zod';
 
-const app = new Minahasa({
-  host: '127.0.0.1',
-  port: 3000,
-});
-
-const host = app.vhost.create({
+const host = new VirtualHost({
   host: 'api.example.test',
+  default: true,
   openapi: {
     endpoint: '/docs/openapi.json',
     includeUndocumented: false,
@@ -44,7 +40,7 @@ users.post('/users/:id', {
 });
 
 host.router.add(users, '/api/v1');
-await app.listen();
+export default { host };
 ```
 
 Fetch the generated OpenAPI JSON document for that virtual host:
@@ -56,10 +52,11 @@ curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json
 ### Discovery & Host Options
 
 - OpenAPI generation is **disabled by default** on each virtual host.
-- Pass `openapi: true` in `vhost.create()` to serve the specification at the default `GET /openapi.json` endpoint.
-- **`includeUndocumented: true`:** Concrete endpoints are discovered automatically unless a route sets `openapi: false`.
+- Pass `openapi: true` to `new VirtualHost()` to serve the specification at the default `GET /openapi.json` endpoint.
+- **`includeUndocumented: true` (default when enabled):** Concrete endpoints are discovered automatically unless a route sets `openapi: false`.
 - **`includeUndocumented: false`:** Only routes with `openapi: true` or explicit `openapi` metadata are included.
 - `use()` middleware is ignored. `all()` routes and routes containing a `*` segment are skipped by automatic discovery (explicitly opting them in throws a configuration error).
+- The endpoint handles a literal GET path. Application routes run before the OpenAPI endpoint, so avoid registering a conflicting path. The generated document is cached and refreshed when routes or mounts change.
 - Minahasa validates ambiguous path templates, duplicate operations, and duplicate explicit `operationId` values before the server binds. Route or router mount changes refresh that host's OpenAPI document on its next access.
 
 ## OpenAPI 3.2 Metadata and HTTP Methods
@@ -85,7 +82,7 @@ See [HTTP routing](./virtual-hosts-and-routing.md#query-trace-and-additional-met
 Host and standalone options support `$self`, named servers, tag `summary`/`parent`/`kind`, and reusable `components.mediaTypes`. Parent tags must exist and cannot form cycles. A response may provide `summary` without `description`, including through a component reference. Examples support `dataValue` and `serializedValue`; `dataValue` is literal payload data, including any property named `$ref`.
 
 ```ts
-const host = app.vhost.create({
+const host = new VirtualHost({
   default: true,
   openapi: {
     $self: '/openapi.json',
@@ -144,7 +141,9 @@ host.get('/filter', {
 
 `querystring` requires content instead of schema/style serialization fields. Runtime query parsing remains unchanged. Local media type references used with schema providers must resolve to complete, matching schemas. External references remain documentation-only when provider merging requires a local schema.
 
-Consumer tools must support OpenAPI 3.2. The example keeps its existing Hey API SDK generator and route coverage. That installed generator omits QUERY and additional operations; new method examples are tested directly over HTTP. No output target for OpenAPI 3.1 is provided.
+Consumer tools must support OpenAPI 3.2. No output target for OpenAPI 3.1 is provided.
+
+Host OpenAPI options also accept `components.schemas`, responses, parameters, security schemes, security requirements, callbacks, links, `externalDocs`, and `jsonSchemaDialect`. Local and external references describe the contract; where a schema provider must be merged with a reference, the local schema must resolve and agree with the generated schema. Manual metadata documents behavior and does not itself validate requests.
 
 ## Manual Schemas & Standalone Generation
 
@@ -188,10 +187,10 @@ await new Openapi(routes, { info: { title: 'Echo API' } }).generateFile('./docs/
 
 ## Generating OpenAPI from the CLI
 
-Default-export the configured app from a setup module and call `listen()` in a separate entry point. Compile the project and point the CLI at the compiled setup module.
+Export the configured hosts from the entry point and compile TypeScript before running the CLI. The CLI detects the entry point without an argument.
 
 ```bash
-npx minahasa generate openapi ./dist/app.js
+npx minahasa generate openapi
 ```
 
 ### Output File Naming
@@ -200,20 +199,20 @@ The CLI writes one JSON document per active virtual host with OpenAPI enabled. A
 
 ## API Reference Viewer Integration
 
-Remove `docsEndpoint` from your host configuration when upgrading. Host Porterman or another viewer in your consumer app and point it to the OpenAPI JSON endpoint.
+Remove `docsEndpoint` from your host configuration when upgrading; the legacy option is ignored. Host Porterman or another viewer in your consumer app and point it to the OpenAPI JSON endpoint.
 
 Serve an HTML viewer page on the same origin as your OpenAPI JSON endpoint and pass the endpoint URL to your preferred UI library:
 
 ```js [Scalar]
-Scalar.createApiReference('#viewer', { url: '/openapi.json' });
+Scalar.createApiReference('#viewer', { url: '/docs/openapi.json' });
 ```
 
 ```js [Swagger UI]
-SwaggerUIBundle({ dom_id: '#viewer', url: '/openapi.json' });
+SwaggerUIBundle({ dom_id: '#viewer', url: '/docs/openapi.json' });
 ```
 
 ```js [Redoc CE 3.x]
 import { init } from './redoc.standalone.js';
 
-init('/openapi.json', {}, document.querySelector('#viewer'));
+init('/docs/openapi.json', {}, document.querySelector('#viewer'));
 ```

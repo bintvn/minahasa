@@ -107,6 +107,10 @@ See [Request & Response](./request-and-response.md) for the underlying HTTP help
 - Native response methods, `send(string | Buffer)`, and `writeHead(code, ...)` commit their explicit status without JSON schema validation.
 - Middleware, error handlers, and routes without JSON response schemas use the standard response helpers.
 
+### Default not-found response
+
+When no custom handler finishes the response, this version returns HTTP 404 with `{ "error": "Not Found", "path": "/missing", "host": "localhost" }` for an unmatched route.
+
 ### Custom Error & Not Found Handlers
 
 Register `onError` and `onNotFound` per virtual host to standardize error responses:

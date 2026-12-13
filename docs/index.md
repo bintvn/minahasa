@@ -12,11 +12,13 @@ layout: home
 
 [Get Started](./guide/getting-started.md) [Validation & OpenAPI](./guide/validation-and-openapi.md)
 
+[CLI](./guide/minahasa-dev.md) · [Virtual Hosts](./guide/virtual-hosts-and-routing.md) · [Repository example](https://github.com/bintvn/minahasa/tree/main/example/minimal)
+
 </div>
 <div class="minahasa-install">
 
 ```sh
-npm install minahasa
+npm --prefix example/minimal run dev
 ```
 
 </div>
@@ -24,30 +26,23 @@ npm install minahasa
 </div>
 
 <div class="minahasa-demo" aria-label="Example server">
-<div class="minahasa-demo-title">server.ts</div>
+<div class="minahasa-demo-title">src/minahasa.ts</div>
 
 ```ts
-import Minahasa from 'minahasa';
+import localhost from './localhost.host.js';
 
-const app = new Minahasa({ host: '127.0.0.1', port: 3000 });
-const host = app.vhost.create({ default: true });
-
-host.get('/', (_request, response) => {
-  response.json({ ok: true });
-});
-
-await app.listen();
+export default { localhost };
 ```
 
 <div class="minahasa-demo-run">
 
-Run `node server.ts` in an ESM project. From another terminal, send a request.
+Build the local package and install the example dependencies first. The [Getting Started guide](./guide/getting-started.md) shows the router, host, and entry point files.
 
 ```sh
-curl http://127.0.0.1:3000/
+curl http://localhost:3001/
 ```
 
-The server responds with `{"ok":true}`.
+The response includes `"message":"Hello world!"`.
 
 </div>
 </div>
@@ -89,7 +84,7 @@ Serve multiple hostnames on one listener and mount reusable routers at a path pr
 
 ### [Validate & Document APIs](./guide/validation-and-openapi.md)
 
-Infer types from Standard Schema contracts and generate OpenAPI 3.1.2 documents per host.
+Infer types from Standard Schema contracts and generate OpenAPI 3.2.1 documents per host.
 
 </article>
 <article>

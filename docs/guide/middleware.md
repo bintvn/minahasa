@@ -20,10 +20,10 @@ Throw an error or call `next(error)` to reach the virtual host's [error handler]
 Minahasa exports `cors()` and `helmet()` as request handlers. This example allows browser requests from one frontend origin and sets security headers on the default host.
 
 ```ts
-import Minahasa, { cors, helmet } from 'minahasa';
+import { Router, VirtualHost, cors, helmet } from 'minahasa';
 
-const app = new Minahasa({ host: '127.0.0.1', port: 3000 });
-const host = app.vhost.create({ default: true });
+const host = new VirtualHost({ default: true });
+const router = new Router();
 
 host.use(helmet());
 host.use(
@@ -33,11 +33,12 @@ host.use(
   }),
 );
 
-host.get('/api/status', (_request, response) => {
+router.get('/api/status', (_request, response) => {
   response.json({ ok: true });
 });
 
-await app.listen();
+host.router.add(router);
+export default { host };
 ```
 
 Check the preflight for the allowed origin.
@@ -51,3 +52,34 @@ curl -i -X OPTIONS http://127.0.0.1:3000/api/status \
 The middleware returns `204` by default with the matching `Access-Control-Allow-Origin` header. An ordinary `OPTIONS` request continues through the pipeline. Set `preflightContinue: true` when a downstream handler should finish preflights. Use explicit origins if you enable `credentials`.
 
 `helmet()` sets headers including Content Security Policy, Referrer Policy, and `X-Content-Type-Options`. Configure its options for the resources your app serves. For example, a host that serves an OpenAPI viewer may need CSP directives for the viewer's scripts and styles.
+
+## Route middleware
+
+A route options object accepts `middleware: [handler]`. Its middleware runs before schema validation and the contracted handler. `host.use()` and `router.use()` accept a handler list and an optional path prefix. Call `next()` to continue, `next(error)` to forward an error, or end the response to stop the pipeline.
+
+## CORS options
+
+| Option                 | Default                               | Behavior                                                                                                       |
+| ---------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `origin`               | `'*'`                                 | Boolean, string, regular expression, array, or synchronous/asynchronous callback receiving origin and request. |
+| `methods`              | `GET, HEAD, PUT, PATCH, POST, DELETE` | Allowed methods for preflight.                                                                                 |
+| `allowedHeaders`       | Reflected request headers             | Explicit allowed headers for preflight.                                                                        |
+| `exposedHeaders`       | Unset                                 | Headers exposed to browser code.                                                                               |
+| `credentials`          | `false`                               | Enables the credentials header; configure origins carefully.                                                   |
+| `maxAge`               | Unset                                 | Preflight cache duration in seconds.                                                                           |
+| `preflightContinue`    | `false`                               | Pass preflight to later handlers instead of ending it.                                                         |
+| `optionsSuccessStatus` | `204`                                 | Status used for completed preflight.                                                                           |
+
+## Helmet options
+
+| Option                                                             | Default                                                                                      |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `contentSecurityPolicy`                                            | Enabled with default directives; `directives`, `useDefaults`, and `reportOnly` customize it. |
+| `crossOriginEmbedderPolicy`                                        | Disabled; enabling defaults to `require-corp`.                                               |
+| `crossOriginOpenerPolicy`, `crossOriginResourcePolicy`             | Enabled, `same-origin`.                                                                      |
+| `originAgentCluster`                                               | Enabled.                                                                                     |
+| `referrerPolicy`                                                   | Enabled, `no-referrer`.                                                                      |
+| `strictTransportSecurity`                                          | Enabled, 31536000 seconds, includes subdomains, no preload.                                  |
+| `xContentTypeOptions`, `xDnsPrefetchControl`, `xDownloadOptions`   | Enabled: `nosniff`, `off`, `noopen`.                                                         |
+| `xFrameOptions`, `xPermittedCrossDomainPolicies`, `xXssProtection` | Enabled: `SAMEORIGIN`, `none`, `0`.                                                          |
+| `xPoweredBy`                                                       | Header is left unchanged; set `false` to remove it.                                          |

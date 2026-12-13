@@ -4,26 +4,18 @@ Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and com
 
 ## Creating Virtual Hosts
 
-Use `server.vhost.create()` to register a host on a `Minahasa` instance:
+Create hosts and export them from the CLI entry point:
 
-```ts
-import Minahasa from 'minahasa';
+```ts [src/minahasa.ts]
+import { VirtualHost } from 'minahasa';
 
-const app = new Minahasa({
-  host: '127.0.0.1',
-  port: 3000,
-});
+const defaultHost = new VirtualHost({ default: true });
+const apiHost = new VirtualHost({ host: 'api.example.test' });
 
-// Fallback host for unmatched Host headers
-const defaultHost = app.vhost.create({ default: true });
-
-// Named virtual host
-const apiHost = app.vhost.create({
-  host: 'api.example.test',
-});
+export default { defaultHost, apiHost };
 ```
 
-If an incoming request does not match any registered `host` and no `default: true` host exists, Minahasa responds with `404 Virtual Host Not Found`.
+The CLI requires exactly one default host at startup. It handles requests that match no registered hostname. If registrations later change and no host matches, the server can return `404 Virtual Host Not Found`.
 
 See [Server & Host Options](./configuration.md#virtual-host-options) for hostname patterns, aliases, and match order.
 
@@ -47,12 +39,36 @@ users.get('/:id', (request, response) => {
 apiHost.router.add(users, '/api/v1/users');
 ```
 
+### Managing mounts
+
+`host.router.delete(router)` removes every mount of that router on the host. `disable(router)` and `enable(router)` change every matching mount and return whether the router was found. A disabled mount returns 503 for a matching request by default. A stopped host also returns 503.
+
+```ts
+users.onDisabled((_request, response) => response.status(503).json({ error: 'Unavailable' }));
+apiHost.router.disable(users);
+apiHost.router.enable(users);
+```
+
+`router.getDisabledHandler()` returns the configured handler or `null`. `router.matches(request, prefix)` tests for a match and populates matched request parameters. `router.getRoutes()` returns registered routes; prefer `router.getRouteDescriptors(prefix)` and `host.getRouteDescriptors()` for route documentation. The host descriptors omit disabled mounts.
+
 ## Defining Routes
 
 Routes can be registered in two forms on both `Router` and `VirtualHost`:
 
 1. **Handler list form:** `get(path, ...handlers)` when you only need middleware and handlers.
 2. **Options object form:** `post(path, { schema, openapi, maxBodyBytes, handler })` when configuring validation, OpenAPI metadata, or per-route limits.
+
+Both `Router` and `VirtualHost` provide these registration methods:
+
+| Methods                                 | Purpose                                                   |
+| --------------------------------------- | --------------------------------------------------------- |
+| `get`, `post`, `put`, `patch`, `delete` | Register the corresponding HTTP method.                   |
+| `options`, `head`, `query`, `trace`     | Register the named HTTP method. Register HEAD explicitly. |
+| `all`                                   | Match any routed method.                                  |
+| `route`                                 | Register a supported method by name.                      |
+| `use`                                   | Register middleware, optionally under a path prefix.      |
+
+Patterns support named segments such as `:id` and a `*` segment. Middleware prefixes match the prefix itself and paths below it. Layers run in registration order; trailing slashes are normalized. Register the more specific layer first when order matters.
 
 ### QUERY, TRACE, and Additional Methods
 

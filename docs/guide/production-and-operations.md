@@ -6,17 +6,9 @@ For constructor options and their defaults, see [Server & Host Options](./config
 
 ## Trusted Proxies
 
-By default, Minahasa uses the direct socket peer address and the HTTP `Host` header. To accept forwarded client metadata only from specific reverse proxies, supply a `trustProxy(address, hop)` predicate:
+The underlying server defaults to `trustProxy: false`, using the direct socket peer and HTTP `Host` header. The development CLI currently sets `trustProxy: true`; it does not expose a proxy predicate option. Restrict access to the development listener and do not use it as a production server.
 
-```ts
-import Minahasa from 'minahasa';
-
-const app = new Minahasa({
-  trustProxy(address, hop) {
-    return (hop === 0 && address === '10.0.0.5') || (hop === 1 && address === '10.0.1.5');
-  },
-});
-```
+The server API also supports a `trustProxy(address, hop)` predicate for deployments that configure the server separately. The CLI does not expose its server instance to the application entry point.
 
 ### How Proxy Resolution Works
 
@@ -28,43 +20,41 @@ const app = new Minahasa({
 
 ## Readiness & Graceful Shutdown
 
-Mount `app.readinessHandler` on a virtual host and configure `readinessTimeout` (in milliseconds) to bound dependency health checks:
+The underlying server exposes a readiness handler that returns JSON `{ "ready": true }` with status 200 or `{ "ready": false }` with status 503. A configured dependency check can use an `AbortSignal`; a configured timeout aborts it and returns 503. Without a timeout, the check has no deadline.
 
-```ts
-const app = new Minahasa({
-  readinessTimeout: 500,
-  async readinessCheck(signal) {
-    const response = await fetch('http://dependency.internal/health', { signal });
-    return response.ok;
-  },
-});
-
-const host = app.vhost.create({ default: true });
-host.get('/readyz', app.readinessHandler);
-host.get('/livez', (_request, response) => response.end('alive'));
-```
-
-- If `readinessTimeout` expires, `readinessHandler` returns HTTP `503` and aborts the `AbortSignal` passed to `readinessCheck(signal)`.
-- Omitting `readinessTimeout` waits for `readinessCheck` to resolve without a deadline.
+The CLI does not expose readiness configuration or automatically register `/readyz`, `/livez`, or `/health`. Applications must explicitly register their own routes. `readinessTimeout` is a server option in the range 1–2147483647 ms, not a virtual host option.
 
 ### Connection Draining
 
-During rolling deployments or shutdowns:
-
-1. Call `app.beginDrain()` so `readinessHandler` immediately returns HTTP `503` while the server continues processing in-flight traffic.
-2. Once your load balancer stops routing new traffic to the instance, call `await app.close({ timeout: 5000 })` to wait up to 5 seconds for active connections to finish.
-3. Inspect the returned result object: `forced: true` indicates that the deadline expired and remaining connections were forcefully closed.
+The underlying server can enter drain mode, making its readiness handler return 503 while existing requests continue. Its `close({ timeout })` waits for active connections and reports whether connections were forced closed. Valid close timeouts range from 0 to 2147483647 ms; `close()` without a timeout waits without that deadline. These operations are not exposed through the CLI host entry point.
 
 ## HTTP Limits & Request Logging
 
 ### Body Size & Socket Timeouts
 
-- **`maxBodyBytes`:** Defaults to `1 MiB`. Set it globally in `new Minahasa({ maxBodyBytes })` or override it per route via route options. This limit tracks bytes read by `request.text()`, `request.json()`, and JSON body validation.
-- **Node.js Listener Timeouts:** Configure `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds on `new Minahasa()`.
+- **`maxBodyBytes`:** Defaults to `1 MiB`. Override it per route via route options. The limit applies to JSON, text, forms, and uploads. The underlying server also accepts a global nonnegative safe integer limit; the CLI does not expose it.
+- **Node.js Listener Timeouts:** The underlying server accepts `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds; the CLI does not expose these options.
 
 ### Request IDs & Completion Hooks
 
 - Every incoming request receives a generated `request.id`, which is also emitted in the `X-Request-Id` response header.
-- Set `onRequestEnd` on `new Minahasa()` to observe request metadata upon completion:
+- The underlying server accepts an `onRequestEnd` hook to observe request metadata; the CLI does not expose this hook:
   - Request ID, HTTP method, virtual host, route match, duration, status code, and completion reason.
   - `statusCode` is `null` if the client closes the connection before a response is sent, or `408` if a native request timeout occurs after dispatch.
+
+For example, a completed route may produce this `RequestEndEvent`:
+
+```json
+{
+  "requestId": "example-id",
+  "method": "GET",
+  "route": "/users/:id",
+  "virtualHost": "localhost",
+  "durationMs": 2.5,
+  "statusCode": 200,
+  "match": "route",
+  "reason": "finished"
+}
+```
+
+`match` can be `route`, `middleware`, `unmatched`, `router-disabled`, or `virtual-host-stopped`. `reason` is `finished` or `aborted`. Hook failures are isolated from request handling.

@@ -39,9 +39,9 @@ export default defineConfig({
         ],
       },
       {
-        text: 'v0.0.6 (Latest)',
+        text: 'v0.0.6 (Unreleased)',
         items: [
-          { text: 'v0.0.6 (Latest)', link: '/guide/getting-started' },
+          { text: 'v0.0.6 (Unreleased)', link: '/guide/getting-started' },
           { text: 'v0.0.5', link: '/v0.0.5/guide/getting-started' },
           { text: 'v0.0.4', link: '/v0.0.4/guide/getting-started' },
           { text: 'v0.0.3', link: '/v0.0.3/guide/getting-started' },
@@ -62,6 +62,18 @@ export default defineConfig({
     },
     search: {
       provider: 'local',
+      options: {
+        _render(source, env, markdown) {
+          const html = markdown.render(source, env);
+          if (env.frontmatter?.search === false) return '';
+          const version =
+            env.relativePath?.match(/^(v0\.0\.[0-5])\//)?.[1] ?? 'v0.0.6 (Unreleased)';
+          return html.replace(
+            /(<h[1-6]\b[^>]*>)([\s\S]*?)(<a\b[^>]*href="#)/g,
+            `$1$2 <span>${version}</span>$3`,
+          );
+        },
+      },
     },
     socialLinks: [
       { icon: 'github', link: 'https://github.com/bintvn/minahasa' },

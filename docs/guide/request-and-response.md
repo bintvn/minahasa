@@ -4,15 +4,16 @@ Minahasa extends Node.js `IncomingMessage` and `ServerResponse` with helpers for
 
 ## Request data
 
-| Property          | Value                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `request.params`  | Decoded values from named path segments such as `/:id`.                                                                              |
-| `request.query`   | A string for a single value and a string array for repeated keys.                                                                    |
-| `request.headers` | Node.js headers keyed by lowercase name.                                                                                             |
-| `request.path`    | The pathname without the query string.                                                                                               |
-| `request.host`    | The normalized hostname used to select a virtual host.                                                                               |
-| `request.ip`      | The peer address, or the resolved client address when a [trusted proxy](./production-and-operations.md#trusted-proxies) supplies it. |
-| `request.id`      | The generated request ID, also sent as `X-Request-Id`.                                                                               |
+| Property                | Value                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `request.params`        | Decoded values from named path segments such as `/:id`.                                                                              |
+| `request.query`         | A string for a single value and a string array for repeated keys.                                                                    |
+| `request.headers`       | Node.js headers keyed by lowercase name.                                                                                             |
+| `request.path`          | The pathname without the query string.                                                                                               |
+| `request.host`          | The normalized hostname used to select a virtual host.                                                                               |
+| `request.ip`            | The peer address, or the resolved client address when a [trusted proxy](./production-and-operations.md#trusted-proxies) supplies it. |
+| `request.isDefaultHost` | Whether the selected host is the default host.                                                                                       |
+| `request.id`            | The generated request ID, also sent as `X-Request-Id`.                                                                               |
 
 ```ts
 host.get('/search', (request, response) => {
@@ -21,6 +22,8 @@ host.get('/search', (request, response) => {
   response.json({ tags });
 });
 ```
+
+Hostnames are normalized before selection; IPv6 host headers are parsed without their port. `MinahasaRequest<Shape>` and `RequestHandler<Shape>` describe TypeScript shapes, but do not validate runtime input. `request.json<T>()` is likewise a type annotation, not validation.
 
 `GET /search?tag=node&tag=http` returns `{"tags":["node","http"]}`.
 
@@ -43,6 +46,6 @@ host.post('/echo', async (request, response) => {
 });
 ```
 
-Routes with a response schema validate JSON against the selected status. See the [response schema rules](./virtual-hosts-and-routing.md#json-response-schemas-status-codes) for status selection and native response methods.
+Routes with a response schema use `ValidatedResponse` to validate JSON against the selected status. A status without a matching schema passes JSON through without validation. Normal responses do not perform schema validation. See the [response schema rules](./virtual-hosts-and-routing.md#json-response-schemas-status-codes) for status selection and native response methods.
 
 Use `request.formData()`, `request.file()`, and `request.files()` to read forms and uploads. Use `response.sendFile()` or `response.download()` to send files. See the [File Uploads & Responses guide](./file-uploads-and-responses.md) for runnable examples.
