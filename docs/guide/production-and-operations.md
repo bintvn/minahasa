@@ -6,9 +6,9 @@ For constructor options and their defaults, see [Server & Host Options](./config
 
 ## Trusted Proxies
 
-The underlying server defaults to `trustProxy: false`, using the direct socket peer and HTTP `Host` header. The development CLI currently sets `trustProxy: true`; it does not expose a proxy predicate option. Restrict access to the development listener and do not use it as a production server.
+The server and CLI default to `trustProxy: false`, using the direct socket peer and HTTP `Host` header. Set `trustProxy` in the server configuration if the listener runs behind a proxy.
 
-The server API also supports a `trustProxy(address, hop)` predicate for deployments that configure the server separately. The CLI does not expose its server instance to the application entry point.
+Use a `trustProxy(address, hop)` predicate to select trusted peers. The development CLI can load the predicate from the configuration. Use the server API directly to configure a predicate in production.
 
 ### How Proxy Resolution Works
 
@@ -22,7 +22,7 @@ The server API also supports a `trustProxy(address, hop)` predicate for deployme
 
 The underlying server exposes a readiness handler that returns JSON `{ "ready": true }` with status 200 or `{ "ready": false }` with status 503. A configured dependency check can use an `AbortSignal`; a configured timeout aborts it and returns 503. Without a timeout, the check has no deadline.
 
-The CLI does not expose readiness configuration or automatically register `/readyz`, `/livez`, or `/health`. Applications must explicitly register their own routes. `readinessTimeout` is a server option in the range 1–2147483647 ms, not a virtual host option.
+Register `/readyz`, `/livez`, or `/health` explicitly in your application. Use the server API to mount `app.readinessHandler`. Set `readinessTimeout` at the server level using a value in the range 1–2147483647 ms.
 
 ### Connection Draining
 

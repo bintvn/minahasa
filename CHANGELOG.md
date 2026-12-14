@@ -7,27 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-14
+
 ### Added
 
-- Implement CLI Development `minahasa dev`
-- Implement CLI Development `minahasa build`
-- Implement minahasa.config.ts and minahasa.config.js and load it into dev environment when using `minahasa dev`
-- Creating server template and apply minahasa config into it
-- Implement CLI `minahasa start`
-- Support building CommonJS and ESM JavaScript projects with `minahasa build`, with minified output in `.minahasa/`.
-- Add `-p` (`--port`) and `-h` (`--host`) to `minahasa start` to override the production listener address.
+- Start a development listener and reload virtual hosts on source changes with `minahasa dev`.
+- Build TypeScript, JavaScript ESM, and JavaScript CommonJS applications with `minahasa build`. The CLI writes minified output and a server launcher to `.minahasa/`.
+- Configure the development listener and production build with `minahasa.config.ts` or `minahasa.config.js`.
+- Run the built server with `minahasa start`. Use `-p` (`--port`) and `-h` (`--host`) to override the listener address.
 
 ### Changed
 
-- Change types MinahasaOptions to MinahasaConfig.
-
-### Fixed
-
-- Fix bugs and improvement
+- **Breaking** — Rename `MinahasaOptions` to `MinahasaConfig`. Pass server options and a `VHostManager` to the `Minahasa` constructor and call `listen()` without arguments.
+- **Breaking** — Replace `app.vhost` with standalone `VirtualHost` instances. Export the host collection from `src/minahasa.ts` or `app/minahasa.js` for CLI applications.
+- **Breaking** — Run `minahasa generate openapi` from the application root. It discovers the host entry point automatically.
 
 ### Removed
 
-- Remove the bundled OpenAPI viewer and `docsEndpoint` option. Consumer apps can serve their own viewer using the existing OpenAPI JSON endpoint.
+- **Breaking** — Remove the bundled OpenAPI viewer and `docsEndpoint` option. Consumer apps can serve their own viewer using the existing OpenAPI JSON endpoint.
 
 ## [0.0.5] - 2026-12-11
 

@@ -16,8 +16,8 @@ const VersionedLayout = defineComponent({
         if ('link' in item && ['Guide', 'Validation & OpenAPI', 'Operations'].includes(item.text)) {
           return { ...item, link: `${prefix}${item.link}` };
         }
-        if ('items' in item && item.text === 'v0.0.6 (Unreleased)') {
-          return { ...item, text: version ?? 'v0.0.6 (Unreleased)' };
+        if ('items' in item && /^v\d+\.\d+\.\d+$/.test(item.text)) {
+          return { ...item, text: version ?? item.text };
         }
         return item;
       });

@@ -13,19 +13,16 @@ Public APIs may change between `0.x` releases. Check the repository `CHANGELOG.m
 
 ## Installation
 
-The guide describes v0.0.6 (Unreleased). The currently published stable package may not include this CLI workflow. To try the local build, clone the repository and run:
+Install Minahasa in your application. For the TypeScript example below, install the compiler and Node.js types too.
 
 ```sh
-npm ci
-npm run build
-npm ci --prefix example/minimal
-npm --prefix example/minimal run dev
+npm install minahasa@0.0.6
+npm install --save-dev typescript @types/node
 ```
 
 Minahasa supports ESM and CommonJS. The example below uses TypeScript and ESM.
 Minahasa installs esbuild for minification. TypeScript applications provide their
-own `typescript` and `@types/node` development dependencies. See the
-[Build Guide](./minahasa-build.md) for production setup.
+own compiler and types. See the [Build Guide](./minahasa-build.md) for production setup.
 
 ## Minimal Setup
 
@@ -72,14 +69,24 @@ export default {
 };
 ```
 
-Configure the application scripts:
+Add the server configuration at the application root.
+
+```ts [minahasa.config.ts]
+import type { MinahasaConfig } from 'minahasa';
+
+const config: MinahasaConfig = { port: 3001 };
+export default config;
+```
+
+Add these settings to the application's `package.json`.
 
 ```json [package.json]
 {
   "type": "module",
   "scripts": {
-    "dev": "minahasa dev -p 3001",
+    "dev": "minahasa dev",
     "build": "minahasa build",
+    "start": "minahasa start",
     "generate:openapi": "minahasa generate openapi"
   }
 }
@@ -92,11 +99,29 @@ curl http://localhost:3001/
 curl http://localhost:3001/openapi.json
 ```
 
-The first request returns `{"success":true,"host":"localhost","message":"Hello world!"}`. Port `3001` comes from the example script; the CLI defaults to `3000` when no port is specified.
+The first request returns `{"success":true,"host":"localhost","message":"Hello world!"}`. Port `3001` comes from the server configuration. The default port is `3000`.
+
+## Build and Start
+
+For the TypeScript application above, add a `tsconfig.json` at the application root.
+
+```json [tsconfig.json]
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "strict": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"]
+}
+```
+
+Stop the development server, then run `npm run build` and `npm start`. See [minahasa build](./minahasa-build.md) for production configuration and deployment.
 
 ## Repository Examples
 
-The repository contains TypeScript ESM, JavaScript ESM, and CommonJS applications in `example/`. Each has its own package and scripts. Start with `example/minimal` using the commands above.
+The repository contains TypeScript ESM, JavaScript ESM, and CommonJS applications in `example/`. See [Repository Examples](./examples.md) to run them from a local checkout.
 
 ## Next Steps
 

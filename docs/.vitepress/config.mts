@@ -7,6 +7,8 @@ import { sidebarV0_0_3 } from './sidebars/v0.0.3';
 import { sidebarV0_0_4 } from './sidebars/v0.0.4';
 import { sidebarV0_0_5 } from './sidebars/v0.0.5';
 
+const latestVersion = 'v0.0.6';
+
 export default defineConfig({
   title: 'MinahasaJS',
   description:
@@ -39,9 +41,9 @@ export default defineConfig({
         ],
       },
       {
-        text: 'v0.0.6 (Unreleased)',
+        text: latestVersion,
         items: [
-          { text: 'v0.0.6 (Unreleased)', link: '/guide/getting-started' },
+          { text: latestVersion, link: '/guide/getting-started' },
           { text: 'v0.0.5', link: '/v0.0.5/guide/getting-started' },
           { text: 'v0.0.4', link: '/v0.0.4/guide/getting-started' },
           { text: 'v0.0.3', link: '/v0.0.3/guide/getting-started' },
@@ -66,8 +68,7 @@ export default defineConfig({
         _render(source, env, markdown) {
           const html = markdown.render(source, env);
           if (env.frontmatter?.search === false) return '';
-          const version =
-            env.relativePath?.match(/^(v0\.0\.[0-5])\//)?.[1] ?? 'v0.0.6 (Unreleased)';
+          const version = env.relativePath?.match(/^(v0\.0\.[0-5])\//)?.[1] ?? latestVersion;
           return html.replace(
             /(<h[1-6]\b[^>]*>)([\s\S]*?)(<a\b[^>]*href="#)/g,
             `$1$2 <span>${version}</span>$3`,

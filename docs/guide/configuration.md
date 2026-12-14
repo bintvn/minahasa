@@ -1,6 +1,6 @@
 # Server & Host Options
 
-The CLI accepts listener host and port options. Configure each exported host with `new VirtualHost(options)`. Server-level options below describe the underlying server API; they cannot be passed through the CLI host export.
+Set server options in `minahasa.config.ts` or `minahasa.config.js`. The `dev` and `start` commands accept flags that override the listening host and port. Configure each exported host with `new VirtualHost(options)`.
 
 ## Server options
 
@@ -18,6 +18,8 @@ The CLI accepts listener host and port options. Configure each exported host wit
 
 Under `http`, set `headersTimeout`, `requestTimeout`, or `keepAliveTimeout` to override Node.js defaults. Minahasa sets the default `connectionsCheckingInterval` to at most 30,000 ms and shortens it to match any smaller configured header or request timeout. Set `connectionsCheckingInterval` explicitly to override this interval.
 
+The development CLI can load callbacks from the configuration. The production build embeds plain configuration data. Use the server API directly for production callbacks such as `onRequestEnd`, `readinessCheck`, or a `trustProxy` predicate.
+
 ## Virtual host options
 
 | Option       | Default   | Behavior                                                                                                         |
@@ -32,4 +34,4 @@ Minahasa selects an exact match first, then a wildcard suffix, then a `*` catch-
 
 ## Listener lifecycle
 
-The CLI owns its listener and handles shutdown. The underlying server also supports draining and bounded close operations, described in [Connection Draining](./production-and-operations.md#connection-draining); these are not options on an exported virtual host.
+The CLI owns its listener. To manage draining and bounded close operations in your application, use the [server lifecycle API](./server-lifecycle.md).

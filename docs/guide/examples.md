@@ -6,10 +6,10 @@ Each example has its own package and depends on the local framework. From the re
 npm ci
 npm run build
 npm ci --prefix example/minimal
-npm --prefix example/minimal run dev
+npm --prefix example/minimal run dev -- --port 3001
 ```
 
-Use the same install and dev commands with another example directory. Stop one example before reusing its port. Run `npm run build` followed by `npm start` from an example directory to test its production build.
+Use the same install and dev commands with another example directory. Pass the port shown below to match the requests in this guide. Each example configures port `3000` by default. Run `npm run build` followed by `npm start` from an example directory to test its production build.
 
 | Directory                  | Format              | Dev port | Entry point       |
 | -------------------------- | ------------------- | -------: | ----------------- |

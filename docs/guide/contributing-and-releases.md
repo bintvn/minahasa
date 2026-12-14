@@ -14,23 +14,23 @@ From the repository root, run the local checks:
 ```sh
 npm ci
 npm run typecheck
-npm run format:check
-npm run build
 npm run prepublishOnly
-npm pack --dry-run
 npm ci --prefix docs
 npm --prefix docs run build
+npm pack --dry-run
 ```
 
 Use `npm --prefix docs run dev` while editing the site and `npm --prefix docs run preview` to inspect the built site. Root `npm run dev` starts the framework's TypeScript watchers; an application package's `npm run dev` starts its Minahasa CLI server.
 
 ## npm Release Workflow
 
-The current checkout has no `.github/workflows/release.yml`. Verify the actual publication mechanism and permissions before preparing a release. The Latest [changelog](./changelog.md) includes the root changelog. Versioned archive changelogs are static snapshots.
+This repository uses a manual release workflow. The Latest [changelog](./changelog.md) includes the root changelog. Versioned archive changelogs are static snapshots.
 
 ### Publishing Steps
 
-After release work is explicitly authorized, update package versions and changelog, run the checks above, inspect the package, and verify the available publishing process. Preparing v0.0.6 documentation does not publish a package or create a tag.
+1. Update the root manifest and lockfile with `npm version <version> --no-git-tag-version`. Update the changelog and documentation.
+2. Run the checks above, create the tarball with `npm pack`, and install it in a separate consumer project. Verify the package exports and CLI there.
+3. Publish the tested tarball to npm and verify the registry version. Push the matching Git tag and use the version's changelog entry as the GitHub release notes.
 
 ## License
 

@@ -2,17 +2,13 @@
 
 Start a development server and reload its virtual hosts when source files change.
 
-::: info Unreleased
-Use a Minahasa build that includes this command. See the [Unreleased changelog](./changelog.md#unreleased).
-:::
-
 ## Set up the entry point
 
 Run the command from the application root. Create `src/minahasa.ts` for a TypeScript project or `app/minahasa.js` for a JavaScript project. If both files exist, the CLI uses `app/minahasa.js`.
 
 Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener.
 
-Follow the three-file [minimal setup](./getting-started.md#minimal-setup): register routes on a `Router`, mount it on a `VirtualHost`, and export an object containing the host from `src/minahasa.ts`. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
+Follow the [minimal setup](./getting-started.md#minimal-setup) to register routes on a `Router`, mount it on a `VirtualHost`, and export the host collection. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
 
 ## JavaScript entry points
 
@@ -27,6 +23,8 @@ module.exports = { localhost, devTunnelHost };
 The ESM example imports the same host modules and uses `export default { localhost, devTunnelHost }`. Each host mounts its own router. See [Repository Examples](./examples.md).
 
 ## Run the server
+
+Add `minahasa.config.ts` for a TypeScript entry point or `minahasa.config.js` for a JavaScript entry point at the application root. Export a configuration object as the default export for ESM or via `module.exports` for CommonJS. Use an empty object for framework defaults.
 
 Add the `dev` script to `package.json`. The TypeScript example uses ES modules.
 
@@ -53,8 +51,8 @@ Save a source file under the entry point's directory to reload the virtual hosts
 
 ## Options
 
-- `-h, --host <string>` sets the listening host. Default is `localhost`.
-- `-p, --port <number>` sets the listening port from 0 through 65535. Default is `3000`.
+- `-h, --host <string>` overrides the configured listening host. Default is `localhost`.
+- `-p, --port <number>` overrides the configured listening port. The range is 0 through 65535. Default is `3000`.
 - `--help` shows command help.
 
 ```sh
@@ -66,7 +64,7 @@ Use [minahasa build](./minahasa-build.md) to compile TypeScript with the project
 
 ## Reloading and troubleshooting
 
-The CLI sets `NODE_ENV=development`, `MINAHASA_DEV=true`, `MINAHASA_LISTEN_PORT`, and `MINAHASA_LISTEN_HOST`. It enables `trustProxy: true` on the development listener. Do not use this development server as a production deployment.
+The CLI sets `NODE_ENV=development`, `MINAHASA_DEV=true`, `MINAHASA_LISTEN_PORT`, and `MINAHASA_LISTEN_HOST`. The development listener reads `trustProxy` from the server configuration. The default is `false`. Use `minahasa build` and `minahasa start` for production.
 
 The watcher monitors the entry point directory recursively. It debounces changes for 150 ms and accepts `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, and `.json`. It ignores declaration files, backup files ending in `~`, and the `node_modules`, `.git`, `dist`, `build`, `.turbo`, and `coverage` directories. A successful reload replaces the host collection on the same listener; it does not restart the process. A failed reload is reported and leaves the existing collection active. Shutdown closes the watcher.
 

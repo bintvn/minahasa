@@ -2,17 +2,13 @@
 
 Prepare a Minahasa application for production from TypeScript or JavaScript.
 
-::: info Unreleased
-Use a Minahasa build that includes this command. See the [Unreleased changelog](./changelog.md#unreleased).
-:::
-
 ## Set up the build
 
 Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
 ```sh
-npm install minahasa
+npm install minahasa@0.0.6
 ```
 
 For a TypeScript project, also install the compiler and Node.js types.
@@ -52,6 +48,9 @@ in JavaScript ESM projects so Node can resolve them at runtime.
 
 Both builds generate `.minahasa/minahasa.server.js` with the settings from
 `minahasa.config.ts`, or from `minahasa.config.js` if the TypeScript file is absent.
+Export the host collection as the default export for ESM or via `module.exports` for CommonJS.
+The build embeds configuration values in the launcher. Use plain data in build configuration.
+Use the server API directly when production configuration needs callbacks.
 The build minifies JavaScript files in `.minahasa/` and preserves their module format.
 Deploy `.minahasa/` with the project's `package.json` and runtime dependencies.
 `minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before
@@ -83,7 +82,7 @@ TypeScript is not installed in this project. Run npm i -D typescript and try aga
 
 A missing or invalid compiler is reported as a build error. The CLI forwards
 compiler diagnostics and exit codes and reports termination by a signal as a failure.
-After a successful build, run `npx minahasa generate openapi` to generate documents
-from `.minahasa/minahasa.js`. See [OpenAPI CLI](./openapi-cli.md).
+After a successful build, run `npx minahasa generate openapi` to generate documents.
+See [OpenAPI CLI](./openapi-cli.md) for entry point discovery.
 
 Run `npm run build -- --help` for command help.

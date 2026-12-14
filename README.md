@@ -24,17 +24,12 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 
 The public API may change between `0.x` releases. For changes to virtual host registration and OpenAPI configuration, see the [changelog](./CHANGELOG.md).
 
-This guide describes v0.0.6 (Unreleased); the published stable package may not include the CLI workflow. To try the local build from the repository root:
-
 ```sh
-npm ci
-npm run build
-npm ci --prefix example/minimal
-npm --prefix example/minimal run dev
+npm install minahasa@0.0.6
+npm install --save-dev typescript @types/node
 ```
 
-Installing a Minahasa version with the build CLI also installs esbuild for minification.
-TypeScript applications supply `typescript` and `@types/node` as development dependencies.
+Minahasa installs esbuild for minification. The TypeScript compiler and Node.js types are needed for TypeScript applications.
 
 See [Getting Started](./docs/guide/getting-started.md) for application setup and
 the [Build Guide](./docs/guide/minahasa-build.md) for production builds.
@@ -69,19 +64,28 @@ import localhost from './localhost.host.js';
 export default { localhost };
 ```
 
-Run `npm run dev` in the application, then request `http://localhost:3001/` for the minimal example. The CLI defaults to port 3000; the example script selects 3001. Exactly one exported host must be the default host.
+Add the server configuration at the application root.
+
+```ts [minahasa.config.ts]
+import type { MinahasaConfig } from 'minahasa';
+
+const config: MinahasaConfig = { port: 3000 };
+export default config;
+```
+
+Add `"type": "module"` and the script `"dev": "minahasa dev"` to the application's `package.json`. Run `npm run dev`, then request `http://localhost:3000/`. Exactly one exported host must be the default host.
 
 ## Trusted proxies
 
-The development CLI sets `trustProxy: true`. The underlying server defaults to `false` and supports a predicate for trusted peers. See [Trusted Proxies](./docs/guide/production-and-operations.md#trusted-proxies). Do not expose the development server as a production deployment.
+`trustProxy` defaults to `false`. Set it in the server configuration to select which peers Minahasa trusts for forwarded headers. See [Trusted Proxies](./docs/guide/production-and-operations.md#trusted-proxies).
 
 ## Readiness and graceful shutdown
 
-The underlying server has readiness and draining primitives, but the development CLI does not expose their configuration or register health routes. See [Readiness & Graceful Shutdown](./docs/guide/production-and-operations.md#readiness-graceful-shutdown).
+The server provides readiness and draining APIs. Register health routes explicitly in your application. See [Readiness & Graceful Shutdown](./docs/guide/production-and-operations.md#readiness-graceful-shutdown).
 
 ## HTTP limits and request logging
 
-The default body limit is 1 MiB, and individual routes can override it with `maxBodyBytes`. The underlying server also supports timeout and request completion hooks; these are not CLI host options. See [HTTP Limits & Request Logging](./docs/guide/production-and-operations.md#http-limits-request-logging).
+The default body limit is 1 MiB, and individual routes can override it with `maxBodyBytes`. See [HTTP Limits & Request Logging](./docs/guide/production-and-operations.md#http-limits-request-logging) for listener timeouts and request completion hooks.
 
 ## Route validation and OpenAPI
 

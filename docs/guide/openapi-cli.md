@@ -11,11 +11,11 @@ npx minahasa build
 npx minahasa generate openapi
 ```
 
-The CLI detects `dist/minahasa.js` or `app/minahasa.js`; the latter takes precedence when both exist. It loads the exported hosts without starting a listener.
+The CLI detects `.minahasa/minahasa.js` or `app/minahasa.js`. If both exist, it uses `app/minahasa.js`. It loads the exported hosts without starting a listener.
 
 ## Output
 
-With the minimal example, the command writes `openapi/default-localhost.json` next to `dist/`. For an entry outside a `dist/` directory, the output goes in `openapi/` under the current working directory.
+With the minimal example, the command writes `openapi/default-localhost.json` under the application root.
 
 | Virtual host                              | Output file                     |
 | ----------------------------------------- | ------------------------------- |
