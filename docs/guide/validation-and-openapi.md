@@ -57,7 +57,29 @@ curl -H "Host: api.example.test" http://127.0.0.1:3000/docs/openapi.json
 - **`includeUndocumented: false`:** Only routes with `openapi: true` or explicit `openapi` metadata are included.
 - `use()` middleware is ignored. `all()` routes and routes containing a `*` segment are skipped by automatic discovery (explicitly opting them in throws a configuration error).
 - The endpoint handles a literal GET path. Application routes run before the OpenAPI endpoint, so avoid registering a conflicting path. The generated document is cached and refreshed when routes or mounts change.
-- Minahasa validates ambiguous path templates, duplicate operations, and duplicate explicit `operationId` values before the server binds. Route or router mount changes refresh that host's OpenAPI document on its next access.
+- Before the server binds, Minahasa checks for equivalent path templates, duplicate operations, and duplicate explicit `operationId` values. It also reports a conflict when an earlier templated route matches the method and path of a documented concrete route. See [Route order and OpenAPI](./virtual-hosts-and-routing.md#route-order-and-openapi) for the registration order that resolves the conflict.
+
+### Repeated Query Parameters
+
+Declare an array in `schema.query` to validate a query parameter sent as repeated keys. This example uses the `host` and `z` from the setup above.
+
+```ts
+host.get('/items', {
+  schema: { query: z.object({ tag: z.array(z.string()) }) },
+  openapi: true,
+  handler(request, response) {
+    response.json({ tags: request.validated.query.tag });
+  },
+});
+```
+
+| Request              | `request.query.tag` | Validation result                          |
+| -------------------- | ------------------- | ------------------------------------------ |
+| `/items?tag=a`       | `'a'`               | `request.validated.query.tag = ['a']`      |
+| `/items?tag=a&tag=b` | `['a', 'b']`        | `request.validated.query.tag = ['a', 'b']` |
+| `/items`             | `undefined`         | `400 Bad Request`                          |
+
+Use `z.array(z.string()).optional()` to accept an omitted `tag`. Minahasa applies the same validation when OpenAPI is disabled. Validation-only providers and ambiguous input schemas, such as a union of a string and a string array, receive the parsed query value as-is.
 
 ## OpenAPI 3.2 Metadata and HTTP Methods
 
@@ -81,11 +103,22 @@ See [HTTP routing](./virtual-hosts-and-routing.md#query-trace-and-additional-met
 
 Host and standalone options support `$self`, named servers, tag `summary`/`parent`/`kind`, and reusable `components.mediaTypes`. Parent tags must exist and cannot form cycles. A response may provide `summary` without `description`, including through a component reference. Examples support `dataValue` and `serializedValue`; `dataValue` is literal payload data, including any property named `$ref`.
 
+### Metadata Validation
+
+The standalone generator, CLI export, and virtual-host startup validate these rules when generating a document.
+
+- Give each top-level tag a unique name.
+- Use `info.license.identifier` for an SPDX expression or `info.license.url` for a license link. Set at most one of these fields.
+- Use ASCII letters, digits, periods, underscores, or hyphens in component names.
+- If you set `info.termsOfService`, use a valid URI reference. Relative references such as `./terms` resolve against the OpenAPI document's base URI.
+- Choose a [parameter style allowed for its location](https://spec.openapis.org/oas/v3.2.1.html#style-values). For example, use `simple` for headers and `form` for query parameters. Minahasa checks directly declared parameters and locally resolved `$ref` parameters, including those in webhooks and reusable path items.
+
 ```ts
 const host = new VirtualHost({
   default: true,
   openapi: {
     $self: '/openapi.json',
+    info: { termsOfService: './terms' },
     servers: [{ url: '/', name: 'primary' }],
     tags: [
       { name: 'api', summary: 'API', kind: 'nav' },

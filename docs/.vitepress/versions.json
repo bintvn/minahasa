@@ -1,26 +1,4 @@
 {
-  "latest": "v0.0.6",
-  "next": "v0.0.7",
-  "nextBase": {
-    "guide/changelog.md": "ccbbc093e1550d80e9eac9b7f148c88547809753f773135f4f534d674de8d47f",
-    "guide/configuration.md": "c79db7c13ca339149f38baf465acfae76da01ab510f9c234a2b614fc44b24458",
-    "guide/contributing-and-releases.md": "4583bf2ba80260a15214a6904dee02f319b9863bfcd29b2f0f4a9552b8094d21",
-    "guide/error-handling.md": "e5fd04b948ff21a930392a12d1f9e61ca7ade7cc04104d703b3b6597e0bfc186",
-    "guide/examples.md": "fa4e27a8ad4b228aee1582f5812a28d562b8819e79e3b397ffeb856285f80f73",
-    "guide/file-uploads-and-responses.md": "2244424146f7074a449bc3b582cd66d5786a3128e47fa1ccf495f3438de73adf",
-    "guide/getting-started.md": "3c8d4f731a489fc500a647a06fc72261051883eff771dc9c364ead1ea9a1a03b",
-    "guide/middleware.md": "7ba1dfec902856388f8095d50fe4ee5804256c942a5e07d8189245b08b82b66f",
-    "guide/migration-from-v0-0-5.md": "3d143a851ed5dd498f8d4937cd67dffd802b6d7d0b9d700d8e5f70798f7e8843",
-    "guide/minahasa-build.md": "3535de6afccc98f04c86c16453c1b3bac8ef561f3c46cb8b85c0718dad8682dd",
-    "guide/minahasa-dev.md": "80dea07991415db5fc8deda5862ba0368888d4b7961890fb63fcb7a01000707c",
-    "guide/openapi-cli.md": "7dea637911d8909275cc50e17bb2a0513ec3d3f85994f0add7af86b6a3a0e63d",
-    "guide/production-and-operations.md": "336cf68327ae29b87c18a91b5a1b81c6cdd9c74eca18ccc95b3617a5c26c8533",
-    "guide/request-and-response.md": "361ade86412432ca9fa487bd112b091eb23454d4dfe8d5612bb67268110fdee6",
-    "guide/schema-and-types.md": "1982ae1f5dc6315c9a01e4a6571dead52653a82f6ba1258053ca6ea939783148",
-    "guide/server-lifecycle.md": "95c17310369315ad079de54efbfb1c4d38ee365c11b36e0c7243d3a3b0fe00af",
-    "guide/validation-and-openapi.md": "80c9efe3901043c920238c7c7d35d8be5d5dfbea1d2eabcbeef6c0a31c11a120",
-    "guide/virtual-host-management.md": "bb8f9311498a5992e287faaa769b100f8ab7eb2c01684366966dd988408bcca0",
-    "guide/virtual-hosts-and-routing.md": "183d6a88794864a52da52cb65508f50e3ea927a24c607311b3d3f48582a22980",
-    "sidebar.ts": "9a2239b3e43d69dfa3e591a88c35ad19218621d62acc0f5a79a1654ab6ee8989"
-  }
+  "latest": "v0.0.7",
+  "next": null
 }

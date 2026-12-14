@@ -27,11 +27,15 @@ The advanced example uses an unnamed default host and writes `default.json`. Ali
 
 ## Troubleshooting
 
-| Problem                                     | Check                                                      |
-| ------------------------------------------- | ---------------------------------------------------------- |
-| Entry point not found                       | Build the TypeScript project or provide `app/minahasa.js`. |
-| Entry point exports no hosts                | Export an object containing configured virtual hosts.      |
-| No running virtual host has OpenAPI enabled | Enable OpenAPI on an active host.                          |
+| Problem                                                   | Check                                                                                                                                         |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry point not found                                     | Build the TypeScript project or provide `app/minahasa.js`.                                                                                    |
+| Entry point exports no hosts                              | Export an object containing configured virtual hosts.                                                                                         |
+| No running virtual host has OpenAPI enabled               | Enable OpenAPI on an active host.                                                                                                             |
+| Invalid metadata or parameter style                       | Correct the field named in the error. See [Metadata Validation](./validation-and-openapi.md#metadata-validation).                             |
+| An earlier templated route can intercept a concrete route | Register the concrete route or mount its router first. See [Route order and OpenAPI](./virtual-hosts-and-routing.md#route-order-and-openapi). |
+
+If generation fails validation, the CLI exits before writing any OpenAPI documents.
 
 Filename collisions receive `~2`, `~3`, and subsequent suffixes.
 
