@@ -78,6 +78,8 @@ app.on('ready', (port) => {
   printBanner(app.hosts, port);
 });
 
+app.on('shutdown', () => {});
+
 ${start}
 `;
 }
