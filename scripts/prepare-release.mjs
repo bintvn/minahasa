@@ -1,20 +1,18 @@
 import { parseArgs } from 'node:util';
 import {
   applyChanges,
-  guideFor,
+  docsHashes,
   guidePath,
   isDryRun,
   json,
+  latestDocsTree,
   latestSidebarPath,
   nextPath,
   planTree,
-  previewSidebar,
   readReleaseDocs,
   readRequired,
   readTree,
   requireNewerVersion,
-  sameContent,
-  treeDifferences,
   versionTag,
   versionsPath,
 } from './release-files.mjs';
@@ -59,12 +57,25 @@ function prepareChangelog(text, version, date) {
   );
 }
 
-function mergeDoc(file, released, stable, next) {
-  if (sameContent(released, stable) || sameContent(stable, next)) return next;
-  if (sameContent(released, next)) return stable;
-  throw new Error(
-    'Stable and Next both changed ' + file + '. Reconcile that file before promoting Next.',
-  );
+function mergeDocs(base, latest, next) {
+  const latestHashes = docsHashes(latest);
+  const nextHashes = docsHashes(next);
+  const files = new Set([...Object.keys(base), ...latest.keys(), ...next.keys()]);
+  const merged = new Map();
+  for (const file of [...files].sort()) {
+    const latestHash = latestHashes[file];
+    const nextHash = nextHashes[file];
+    if (latestHash !== nextHash && latestHash !== base[file] && nextHash !== base[file]) {
+      throw new Error(
+        'Latest and Next both changed ' + file + '. Reconcile that file before promoting Next.',
+      );
+    }
+    const content = (latestHash === base[file] && nextHash !== latestHash ? next : latest).get(
+      file,
+    );
+    if (content !== undefined) merged.set(file, content);
+  }
+  return merged;
 }
 
 function run() {
@@ -92,7 +103,7 @@ function run() {
   const versionFile = readRequired(versionsPath);
   const manifest = JSON.parse(manifestFile);
   const lock = JSON.parse(lockFile);
-  const versions = JSON.parse(versionFile);
+  const { nextBase, ...versions } = JSON.parse(versionFile);
   const current = versionTag(manifest.version);
   if (
     lock.name !== manifest.name ||
@@ -129,7 +140,6 @@ function run() {
   }
   const changelog = prepareChangelog(originalChangelog.toString(), version, date);
 
-  const baseline = readReleaseDocs(current);
   const currentGuide = readTree(guidePath);
   const currentSidebar = readRequired(latestSidebarPath);
 
@@ -144,6 +154,20 @@ function run() {
     throw new Error('Next docs need a sidebar, Getting Started guide and changelog.');
   }
 
+  let base = nextBase;
+  if (base === undefined) {
+    const released = readReleaseDocs(current);
+    base = docsHashes(latestDocsTree(released.guide, released.sidebar));
+  }
+  const merged = mergeDocs(
+    base,
+    latestDocsTree(currentGuide, currentSidebar),
+    latestDocsTree(nextGuide, nextSidebar, '/next'),
+  );
+  if (!merged.has('guide/getting-started.md') || !merged.has('guide/changelog.md')) {
+    throw new Error('Latest docs need a Getting Started guide and changelog after promotion.');
+  }
+
   const install = new RegExp(
     '\\bnpm install minahasa@' + manifest.version.replaceAll('.', '\\.') + '(?=[\\s\x60]|$)',
     'g',
@@ -151,29 +175,15 @@ function run() {
   function updateInstall(content) {
     return content.toString().replace(install, 'npm install minahasa@' + version);
   }
-  function updateGuideFile(file, content) {
-    return file.endsWith('.md') && content ? Buffer.from(updateInstall(content)) : content;
+  const promoted = new Map();
+  for (const [file, content] of merged) {
+    if (file.startsWith('guide/')) {
+      promoted.set(
+        file.slice('guide/'.length),
+        file.endsWith('.md') ? Buffer.from(updateInstall(content)) : content,
+      );
+    }
   }
-  const promoted = guideFor(nextGuide, '/next', '', '<!--@include: ../../CHANGELOG.md-->');
-  for (const [file, content] of promoted) {
-    promoted.set(file, updateGuideFile(file, content));
-  }
-  for (const file of treeDifferences(baseline.guide, currentGuide)) {
-    const content = mergeDoc(
-      file,
-      updateGuideFile(file, baseline.guide.get(file)),
-      updateGuideFile(file, currentGuide.get(file)),
-      promoted.get(file),
-    );
-    if (content === undefined) promoted.delete(file);
-    else promoted.set(file, content);
-  }
-  const sidebar = mergeDoc(
-    'sidebar.ts',
-    previewSidebar(baseline.sidebar),
-    previewSidebar(currentSidebar),
-    previewSidebar(nextSidebar),
-  );
   const readme = readRequired('README.md');
   manifest.version = version;
   lock.version = version;
@@ -184,7 +194,7 @@ function run() {
     { file: 'package-lock.json', before: lockFile, after: json(lock) },
     { file: 'CHANGELOG.md', before: originalChangelog, after: changelog },
     { file: 'README.md', before: readme, after: updateInstall(readme) },
-    { file: latestSidebarPath, before: currentSidebar, after: sidebar },
+    { file: latestSidebarPath, before: currentSidebar, after: merged.get('sidebar.ts') },
   ];
   planTree(changes, guidePath, currentGuide, promoted);
   planTree(changes, nextPath, preview, new Map());

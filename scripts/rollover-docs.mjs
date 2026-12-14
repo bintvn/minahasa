@@ -1,10 +1,15 @@
 import { parseArgs } from 'node:util';
 import {
   applyChanges,
+  docsHashes,
+  docsTree,
   git,
   guideFor,
+  guidePath,
   isDryRun,
   json,
+  latestDocsTree,
+  latestSidebarPath,
   nextPath,
   planTree,
   previewSidebar,
@@ -88,12 +93,15 @@ function run() {
     '/' + released,
     source.changelog.toString().trimEnd(),
   );
-  const nextGuide = guideFor(source.guide, '', '/next', '<!--@include: ../../../CHANGELOG.md-->');
-  const sidebar = previewSidebar(source.sidebar);
-  const archive = new Map([['sidebar.ts', sidebar]]);
-  const preview = new Map([['sidebar.ts', sidebar]]);
-  for (const [file, content] of archiveGuide) archive.set('guide/' + file, content);
-  for (const [file, content] of nextGuide) preview.set('guide/' + file, content);
+  const archive = docsTree(archiveGuide, previewSidebar(source.sidebar));
+
+  const latestGuide = readTree(guidePath);
+  const latestSidebar = readRequired(latestSidebarPath);
+  if (!latestGuide.has('getting-started.md') || !latestGuide.has('changelog.md')) {
+    throw new Error('Latest docs need a Getting Started guide and changelog.');
+  }
+  const nextGuide = guideFor(latestGuide, '', '/next', '<!--@include: ../../../CHANGELOG.md-->');
+  const preview = docsTree(nextGuide, previewSidebar(latestSidebar));
 
   const currentArchive = readTree(archivePath);
   if (currentArchive.size && treeDifferences(currentArchive, archive).length) {
@@ -102,14 +110,19 @@ function run() {
     );
   }
   const currentNext = readTree(nextPath);
-  if (currentNext.size && treeDifferences(currentNext, preview).length) {
+  if ((currentNext.size || versions.nextBase) && treeDifferences(currentNext, preview).length) {
     throw new Error('The existing Next docs contain changes. They were left intact.');
   }
 
   const changes = [];
   planTree(changes, archivePath, currentArchive, archive);
   planTree(changes, nextPath, currentNext, preview);
-  changes.push({ file: versionsPath, before: versionFile, after: json({ ...versions, next }) });
+  const nextBase = versions.nextBase ?? docsHashes(latestDocsTree(latestGuide, latestSidebar));
+  changes.push({
+    file: versionsPath,
+    before: versionFile,
+    after: json({ ...versions, next, nextBase }),
+  });
   const paths = [versionsPath, archivePath, nextPath];
   if (!dryRun) requireSafeIndex(paths);
   applyChanges(changes, dryRun);

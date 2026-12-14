@@ -34,7 +34,7 @@ From the repository root, replace `RELEASED_TAG` with the published Git tag and 
 npm run docs:rollover '--' --released RELEASED_TAG --next NEXT_VERSION --dry-run
 ```
 
-Omit `--dry-run` to apply the rollover. The script creates the archive and Next guide, then commits them locally as `docs: prepare NEXT_VERSION development`. Edit the development guide under `docs/next/guide/` and add release notes under `[Unreleased]` in the root changelog.
+Omit `--dry-run` to apply the rollover. The script archives the guide from `RELEASED_TAG`, starts Next from the current Latest guide and sidebar, and commits the result locally as `docs: prepare NEXT_VERSION development`. Edit the development guide under `docs/next/guide/` and add release notes under `[Unreleased]` in the root changelog.
 
 ### Publishing Steps
 

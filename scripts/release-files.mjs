@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   lstatSync,
   mkdirSync,
@@ -140,6 +141,34 @@ export function previewSidebar(content) {
         /^import \{ DefaultTheme \} from 'vitepress';/m,
         "import type { DefaultTheme } from 'vitepress';",
       ),
+  );
+}
+
+export function docsTree(guide, sidebar) {
+  return new Map([
+    ['sidebar.ts', sidebar],
+    ...[...guide].map(([file, content]) => ['guide/' + file, content]),
+  ]);
+}
+
+export function latestDocsTree(guide, sidebar, sourcePrefix = '') {
+  return docsTree(
+    guideFor(guide, sourcePrefix, '', '<!--@include: ../../CHANGELOG.md-->'),
+    sidebar,
+  );
+}
+
+export function docsHashes(tree) {
+  return Object.fromEntries(
+    [...tree.keys()].sort().map((file) => {
+      const original = tree.get(file);
+      const content = file === 'sidebar.ts' ? previewSidebar(original) : original;
+      const bytes =
+        file === 'sidebar.ts' || file.endsWith('.md')
+          ? content.toString().replaceAll('\r\n', '\n')
+          : content;
+      return [file, createHash('sha256').update(bytes).digest('hex')];
+    }),
   );
 }
 
