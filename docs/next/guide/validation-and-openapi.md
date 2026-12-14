@@ -2,6 +2,10 @@
 
 Minahasa integrates with [Standard Schema v1](https://standardschema.dev/schema) providers (such as Zod) to validate requests and responses at runtime and generate [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html) specifications.
 
+OpenAPI generation validates metadata for the generator API, CLI export, and virtual-host startup. Give each top-level tag a unique name and choose either `info.license.identifier` or `info.license.url`. Component names can use ASCII letters, digits, periods, underscores, and hyphens. Supply an absolute URI for `info.termsOfService` or omit the field.
+
+Choose a [parameter style allowed for its location](https://spec.openapis.org/oas/v3.2.1.html#style-values). For example, use `simple` for a header parameter and `form` for a query parameter. This check also applies to parameters referenced within the document, including those used by webhooks and reusable path items.
+
 ## Route Validation & Host OpenAPI Setup
 
 Supply a Standard Schema v1 provider for any combination of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`:

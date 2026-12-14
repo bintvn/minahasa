@@ -13,7 +13,6 @@ const openapi: OpenapiHttpOptions = {
     version: '0.0.0',
     description: 'test <b>set</b>',
     summary: 'Summaryyy',
-    termsOfService: 'Hole hole',
     contact: {
       name: 'Bintan',
       email: 'hell@bintvn.com',

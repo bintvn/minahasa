@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## Fixed
+### Fixed
 
 - Openapi webhook object.
+- Reject invalid OpenAPI tag names that repeat, conflicting license fields, invalid component names and terms-of-service URIs, and parameter styles that do not match their locations.
 
 ## [0.0.6] - 2026-12-14
 

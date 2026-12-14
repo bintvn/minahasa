@@ -1,5 +1,5 @@
 import { isRouteMethod } from './http-methods.js';
-import { validateOpenapiMetadata } from './openapi-validation.js';
+import { validateOpenapiMetadata, validateParameterStyle } from './openapi-validation.js';
 import { mkdir, mkdtempDisposable, rename, writeFile } from 'node:fs/promises';
 import { STATUS_CODES } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
@@ -360,6 +360,7 @@ class OperationBuilder {
         throw new Error('Query and querystring parameters cannot be combined.');
 
       if (ignoredParameter(location, name)) continue;
+      validateParameterStyle(resolved, 'Invalid serialization');
 
       const key = parameterKey(location, name);
 
