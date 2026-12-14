@@ -14,7 +14,7 @@ import type {
   SchemaRouteOptions,
 } from './route-types.js';
 import { copyJSON } from './utils/json.js';
-import { joinPaths, normalizePath } from './utils/path.js';
+import { compilePattern, joinPaths, normalizePath } from './utils/path.js';
 import type {
   DisabledHandler,
   HttpMethod,
@@ -41,37 +41,6 @@ type CompiledRoute = RouteDescriptor & {
 };
 
 type EndpointMatch = Pick<CompiledRoute, 'method' | 'pattern' | 'maxBodyBytes'>;
-
-function compilePattern(
-  pattern: string,
-  isPrefixMatch: boolean,
-): { regex: RegExp; paramNames: string[] } {
-  const normalized = normalizePath(pattern);
-  if (normalized === '/' && isPrefixMatch) {
-    return { regex: /^\/.*$/, paramNames: [] };
-  }
-
-  const paramNames: string[] = [];
-  const escaped = normalized
-    .split('/')
-    .map((segment) => {
-      if (segment.startsWith(':')) {
-        paramNames.push(segment.slice(1));
-        return '([^/]+)';
-      }
-      if (segment === '*') {
-        return '.*';
-      }
-      return segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    })
-    .join('/');
-
-  const suffix = isPrefixMatch ? '(?:/.*)?$' : '/?$';
-  return {
-    regex: new RegExp(`^${escaped}${suffix}`),
-    paramNames,
-  };
-}
 
 async function runHandlers(
   handlers: readonly RequestHandler[],

@@ -423,12 +423,27 @@ class VirtualHost {
   }
 
   public getRouteDescriptors(): RouteDescriptor[] {
+    return this.collectRouteDescriptors(false);
+  }
+
+  /** @internal */
+  public getOpenapiRouteDescriptors(): RouteDescriptor[] {
+    return this.collectRouteDescriptors(true);
+  }
+
+  private collectRouteDescriptors(includeDisabled: boolean): RouteDescriptor[] {
     return this.layers.flatMap((layer) => {
       if (layer.kind === 'direct') return layer.router.getRouteDescriptors();
 
       const { enabled, router, prefix } = layer.entry;
 
-      return enabled ? router.getRouteDescriptors(prefix) : [];
+      if (enabled) return router.getRouteDescriptors(prefix);
+      if (!includeDisabled) return [];
+
+      // A disabled mount still handles matching requests with its disabled response.
+      return router
+        .getRoutes()
+        .map(({ method, pattern }) => ({ method, pattern, prefix, openapi: false }));
     });
   }
 

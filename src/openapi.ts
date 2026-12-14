@@ -32,7 +32,7 @@ import {
 import type { JSONSchema, SchemaDirection, StandardSchemaV1 } from './schema.js';
 import { isJSONMediaType, responseAllowsBody, snapshotSchema } from './route-schema.js';
 import { copyJSON, isRecord } from './utils/json.js';
-import { joinPaths, normalizePath } from './utils/path.js';
+import { compilePattern, joinPaths, normalizePath } from './utils/path.js';
 
 const methods = new Set([
   'GET',
@@ -636,19 +636,25 @@ export class Openapi {
     const operations = new Map<string, string>();
     const ids = new Map<string, string>();
     const builders: (() => void)[] = [];
+    const earlierTemplates: { method: string; regex: RegExp; source: string }[] = [];
 
     for (const route of routes) {
-      if (
-        route.method === 'USE' ||
-        route.openapi === false ||
-        (route.openapi === undefined && !includeUndocumented)
-      )
-        continue;
+      if (route.method === 'USE') continue;
 
       const pattern = route.prefix
         ? joinPaths(route.prefix, route.pattern)
         : normalizePath(route.pattern);
       const source = `${route.method} ${pattern}${route.prefix ? ` (mount "${route.prefix}", route "${route.pattern}")` : ''}`;
+
+      if (pattern.split('/').some((segment) => segment.startsWith(':')))
+        earlierTemplates.push({
+          method: route.method,
+          regex: compilePattern(pattern, false).regex,
+          source,
+        });
+
+      if (route.openapi === false || (route.openapi === undefined && !includeUndocumented))
+        continue;
 
       try {
         if (!isRouteMethod(route.method) || pattern.split('/').includes('*')) {
@@ -660,6 +666,18 @@ export class Openapi {
         }
 
         const { path, shape, names } = routePath(pattern);
+        if (names.length === 0) {
+          const pathname = normalizePath(path);
+          const conflict = earlierTemplates.find(
+            ({ method, regex }) =>
+              (method === route.method || method === 'ALL') && regex.test(pathname),
+          );
+          if (conflict)
+            throw new Error(
+              `Earlier templated route ${conflict.source} can intercept this request. Register the concrete route first to give it priority.`,
+            );
+        }
+
         const existingShape = pathShapes.get(shape);
 
         if (existingShape && existingShape.path !== path)

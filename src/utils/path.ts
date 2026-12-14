@@ -13,3 +13,34 @@ export function joinPaths(prefix: string, path: string): string {
   if (cleanPath === '/') return cleanPrefix;
   return `${cleanPrefix}${cleanPath}`;
 }
+
+export function compilePattern(
+  pattern: string,
+  isPrefixMatch: boolean,
+): { regex: RegExp; paramNames: string[] } {
+  const normalized = normalizePath(pattern);
+  if (normalized === '/' && isPrefixMatch) {
+    return { regex: /^\/.*$/, paramNames: [] };
+  }
+
+  const paramNames: string[] = [];
+  const escaped = normalized
+    .split('/')
+    .map((segment) => {
+      if (segment.startsWith(':')) {
+        paramNames.push(segment.slice(1));
+        return '([^/]+)';
+      }
+      if (segment === '*') {
+        return '.*';
+      }
+      return segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    })
+    .join('/');
+
+  const suffix = isPrefixMatch ? '(?:/.*)?$' : '/?$';
+  return {
+    regex: new RegExp(`^${escaped}${suffix}`),
+    paramNames,
+  };
+}

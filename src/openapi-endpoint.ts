@@ -87,7 +87,7 @@ export class OpenapiEndpoint {
   }
 
   public generate(host: VirtualHost): OpenapiDocument {
-    return Openapi.generate(host.getRouteDescriptors(), this.options);
+    return Openapi.generate(host.getOpenapiRouteDescriptors(), this.options);
   }
 
   private documentFor(host: VirtualHost): string {

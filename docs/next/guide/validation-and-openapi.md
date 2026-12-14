@@ -8,6 +8,8 @@ Choose a [parameter style allowed for its location](https://spec.openapis.org/oa
 
 If the input schema identifies a repeated query parameter, both `?tag=a` and `?tag=a&tag=b` produce arrays in `request.validated.query`. The raw `request.query.tag` is a string for one value and an array for repeated values. The same validation applies to hosts with OpenAPI disabled.
 
+Register concrete routes such as `GET /items/latest` before overlapping templates such as `GET /items/:id`. Minahasa dispatches in registration order, and OpenAPI gives the concrete path precedence. Generation reports a conflict if an earlier template can intercept the documented operation, including templates mounted under a prefix or hidden with `openapi: false`. A disabled mount can also intercept the request and return its disabled response. For routes in separate mounted routers, place the router with the concrete route first.
+
 ## Route Validation & Host OpenAPI Setup
 
 Supply a Standard Schema v1 provider for any combination of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`:
