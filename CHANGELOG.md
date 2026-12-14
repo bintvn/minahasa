@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Openapi webhook object.
-- Reject invalid OpenAPI tag names that repeat, conflicting license fields, invalid component names and terms-of-service URIs, and parameter styles that do not match their locations.
+- Reject duplicate OpenAPI tag names, conflicting license fields, invalid component names, malformed terms-of-service URI references, and parameter styles that do not match their locations. Valid relative terms-of-service references are supported.
 - Validate a single query value as a one-item array when the route schema defines a repeated query parameter.
 - Reject OpenAPI paths when an earlier templated route can intercept the same method and concrete path.
 

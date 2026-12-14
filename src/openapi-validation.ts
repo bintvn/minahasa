@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import type { OpenapiDocument, OpenapiParameter, OpenapiReference } from './openapi-types.js';
 import { resolveObject } from './openapi-references.js';
 import { isRecord } from './utils/json.js';
@@ -23,6 +24,40 @@ export function validateParameterStyle(parameter: OpenapiParameter, location: st
     );
 }
 
+function isUriReference(value: string): boolean {
+  const match =
+    /^(?<scheme>[a-z][a-z\d+.-]*:)?(?:\/\/(?<authority>[^/?#]*))?(?<path>[^?#]*)(?:\?(?<query>[^#]*))?(?:#(?<fragment>[^#]*))?$/i.exec(
+      value,
+    );
+  const { scheme, authority, path = '', query = '', fragment = '' } = match?.groups ?? {};
+  const invalidQueryCharacter = /[^a-z\d._~!$&'()*+,;=:@%/?-]/i;
+
+  if (
+    !match ||
+    /%(?![a-f\d]{2})/i.test(value) ||
+    /[^a-z\d._~!$&'()*+,;=:@%/-]/i.test(path) ||
+    invalidQueryCharacter.test(query) ||
+    invalidQueryCharacter.test(fragment)
+  )
+    return false;
+
+  if (authority === undefined)
+    return Boolean(scheme) || path.startsWith('/') || !/^[^/]*:/.test(path);
+
+  const host =
+    /^(?:[a-z\d._~!$&'()*+,;=:%-]*@)?(?:\[([^\]]+)\]|[a-z\d._~!$&'()*+,;=%-]*)(?::\d*)?$/i.exec(
+      authority,
+    );
+  if (!host) return false;
+
+  const literal = host[1];
+  return (
+    literal === undefined ||
+    (!literal.includes('%') && isIPv6(literal)) ||
+    /^v[a-f\d]+\.[a-z\d._~!$&'()*+,;=:-]+$/i.test(literal)
+  );
+}
+
 export function validateOpenapiMetadata(document: OpenapiDocument): void {
   if (
     document.$self !== undefined &&
@@ -35,11 +70,9 @@ export function validateOpenapiMetadata(document: OpenapiDocument): void {
     throw new Error('OpenAPI info.license must only declare one of identifier and url.');
   if (
     termsOfService !== undefined &&
-    (typeof termsOfService !== 'string' ||
-      /[^a-z0-9._~:/?#\[\]@!$&'()*+,;=%-]|%(?![a-f\d]{2})/i.test(termsOfService) ||
-      !URL.canParse(termsOfService))
+    (typeof termsOfService !== 'string' || !isUriReference(termsOfService))
   )
-    throw new Error('OpenAPI info.termsOfService must be an absolute URI.');
+    throw new Error('OpenAPI info.termsOfService must be a valid URI reference.');
 
   for (const [section, entries] of Object.entries(document.components ?? {})) {
     if (section.startsWith('x-') || !isRecord(entries)) continue;
