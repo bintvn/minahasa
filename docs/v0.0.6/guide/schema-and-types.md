@@ -1,0 +1,41 @@
+# Schema & TypeScript
+
+Minahasa uses Standard Schema v1 providers to validate route input and output. Keep schemas, controllers, and router registration in separate modules as the [advanced example](https://github.com/bintvn/minahasa/tree/main/example/advanced/src/modules/user) does.
+
+```ts [user.schema.ts]
+import { z } from 'zod';
+export const createUserSchema = z.object({ name: z.string().min(1) });
+```
+
+```ts [user.controller.ts]
+import { defineRoute } from 'minahasa';
+import { createUserSchema } from './user.schema.js';
+
+export const createUser = defineRoute({
+  schema: { body: createUserSchema },
+  handler(request, response) {
+    response.status(201).json({ name: request.validated.body.name });
+  },
+});
+```
+
+```ts [user.router.ts]
+import { Router } from 'minahasa';
+import { createUser } from './user.controller.js';
+
+const users = new Router();
+users.post('/users', createUser);
+export default users;
+```
+
+Mount this router on an exported virtual host as shown in [Getting Started](./getting-started.md). `defineRoute()` preserves inference when route options are defined before registration.
+
+## Schema utilities
+
+`Schema.canValidate(value)` tests for a Standard Schema validator. `Schema.canConvert(value)` tests for both JSON Schema converters; pass `'input'` or `'output'` to test a specific direction. `await Schema.validate(schema, value)` returns a value or issues. `Schema.toJSONSchema(schema, direction)` converts using JSON Schema draft 2020-12 and throws if the converter is unavailable. Input describes wire values; output describes validated values.
+
+`StandardSchemaV1` describes validation, while `StandardJSONSchemaV1` describes conversion. `InferInput` and `InferOutput` extract provider types. Type annotations alone do not validate runtime data.
+
+## Route types
+
+`RouteSchema` describes input and status-specific response schemas. `RouteOptions`, `SchemaRouteOptions`, and `SchemalessRouteOptions` describe registration options. `RouteHandler`, `ValidatedRequest`, and `ValidatedResponse` expose inferred handler types. `RouteDescriptor` describes a registered route for documentation. See [Validation & OpenAPI](./validation-and-openapi.md) for request validation and conversion.
