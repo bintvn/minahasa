@@ -27,9 +27,11 @@
     "build:cjs": "tsc -p tsconfig.cjs.json && node -e \"require('node:fs').writeFileSync('dist/cjs/package.json', JSON.stringify({ type: 'commonjs' }, null, 2))\"",
     "clean": "node -e \"for (const d of ['dist/esm', 'dist/cjs']) require('node:fs').rmSync(d, { recursive: true, force: true })\"",
     "dev": "node scripts/dev.mjs",
+    "docs:rollover": "node scripts/rollover-docs.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepublishOnly": "npm run format:check && npm run build",
+    "release:prepare": "node scripts/prepare-release.mjs",
     "typecheck": "tsc --noEmit"
   },
   "files": [

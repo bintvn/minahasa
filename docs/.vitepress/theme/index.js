@@ -2,6 +2,7 @@ import DefaultTheme from 'vitepress/theme';
 import { useData, useRoute } from 'vitepress';
 import { dataSymbol } from 'vitepress/dist/client/app/data.js';
 import { computed, defineComponent, h, provide } from 'vue';
+import versions from '../versions.json';
 import './latest.css';
 
 const VersionedLayout = defineComponent({
@@ -9,14 +10,14 @@ const VersionedLayout = defineComponent({
     const data = useData();
     const route = useRoute();
     const theme = computed(() => {
-      const match = route.path.match(/\/(v0\.0\.[0-5])(?:\/|$)/);
-      const version = match?.[1];
-      const prefix = version ? `/${version}` : '';
+      const folder = route.path.match(/^\/(next|v\d+\.\d+\.\d+)(?:\/|$)/)?.[1];
+      const prefix = folder ? '/' + folder : '';
+      const version = folder === 'next' && versions.next ? versions.next + ' (Unreleased)' : folder;
       const nav = data.theme.value.nav?.map((item) => {
         if ('link' in item && ['Guide', 'Validation & OpenAPI', 'Operations'].includes(item.text)) {
           return { ...item, link: `${prefix}${item.link}` };
         }
-        if ('items' in item && /^v\d+\.\d+\.\d+$/.test(item.text)) {
+        if ('items' in item && item.text === versions.latest) {
           return { ...item, text: version ?? item.text };
         }
         return item;

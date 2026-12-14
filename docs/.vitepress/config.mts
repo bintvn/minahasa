@@ -1,4 +1,5 @@
-import { defineConfig } from 'vitepress';
+import { readdirSync } from 'node:fs';
+import { defineConfig, type DefaultTheme } from 'vitepress';
 import { sidebarLatest } from './sidebars/latest';
 import { sidebarV0_0_0 } from './sidebars/v0.0.0';
 import { sidebarV0_0_1 } from './sidebars/v0.0.1';
@@ -6,8 +7,52 @@ import { sidebarV0_0_2 } from './sidebars/v0.0.2';
 import { sidebarV0_0_3 } from './sidebars/v0.0.3';
 import { sidebarV0_0_4 } from './sidebars/v0.0.4';
 import { sidebarV0_0_5 } from './sidebars/v0.0.5';
+import versions from './versions.json';
 
-const latestVersion = 'v0.0.6';
+function scopeSidebar(
+  items: DefaultTheme.SidebarItem[],
+  prefix: string,
+): DefaultTheme.SidebarItem[] {
+  return items.map((item) => ({
+    ...item,
+    ...(item.link?.startsWith('/guide/') ? { link: prefix + item.link } : {}),
+    ...(item.items ? { items: scopeSidebar(item.items, prefix) } : {}),
+  }));
+}
+
+const archives: Record<string, DefaultTheme.SidebarItem[]> = {
+  'v0.0.0': sidebarV0_0_0,
+  'v0.0.1': sidebarV0_0_1,
+  'v0.0.2': sidebarV0_0_2,
+  'v0.0.3': sidebarV0_0_3,
+  'v0.0.4': sidebarV0_0_4,
+  'v0.0.5': sidebarV0_0_5,
+};
+
+async function snapshotSidebar(directory: string): Promise<DefaultTheme.SidebarItem[]> {
+  const { sidebarLatest } = await import(
+    new URL('../' + directory + '/sidebar.ts', import.meta.url).href
+  );
+  return scopeSidebar(sidebarLatest, '/' + directory);
+}
+
+for (const entry of readdirSync(new URL('../', import.meta.url), { withFileTypes: true })) {
+  if (
+    entry.isDirectory() &&
+    /^v\d+\.\d+\.\d+$/.test(entry.name) &&
+    !Object.hasOwn(archives, entry.name)
+  ) {
+    archives[entry.name] = await snapshotSidebar(entry.name);
+  }
+}
+
+const archiveVersions = Object.keys(archives).sort((a, b) =>
+  b.localeCompare(a, 'en', { numeric: true }),
+);
+const nextLabel = versions.next && versions.next + ' (Unreleased)';
+const sidebar: DefaultTheme.SidebarMulti = { '/guide/': sidebarLatest };
+for (const version of archiveVersions) sidebar['/' + version + '/'] = archives[version];
+if (versions.next) sidebar['/next/'] = await snapshotSidebar('next');
 
 export default defineConfig({
   title: 'MinahasaJS',
@@ -41,34 +86,28 @@ export default defineConfig({
         ],
       },
       {
-        text: latestVersion,
+        text: versions.latest,
         items: [
-          { text: latestVersion, link: '/guide/getting-started' },
-          { text: 'v0.0.5', link: '/v0.0.5/guide/getting-started' },
-          { text: 'v0.0.4', link: '/v0.0.4/guide/getting-started' },
-          { text: 'v0.0.3', link: '/v0.0.3/guide/getting-started' },
-          { text: 'v0.0.2', link: '/v0.0.2/guide/getting-started' },
-          { text: 'v0.0.1', link: '/v0.0.1/guide/getting-started' },
-          { text: 'v0.0.0', link: '/v0.0.0/guide/getting-started' },
+          { text: 'Latest · ' + versions.latest, link: '/guide/getting-started' },
+          ...(nextLabel
+            ? [{ text: 'Next · ' + nextLabel, link: '/next/guide/getting-started' }]
+            : []),
+          ...archiveVersions.map((version) => ({
+            text: version,
+            link: '/' + version + '/guide/getting-started',
+          })),
         ],
       },
     ],
-    sidebar: {
-      '/guide/': sidebarLatest,
-      '/v0.0.0/': sidebarV0_0_0,
-      '/v0.0.1/': sidebarV0_0_1,
-      '/v0.0.2/': sidebarV0_0_2,
-      '/v0.0.3/': sidebarV0_0_3,
-      '/v0.0.4/': sidebarV0_0_4,
-      '/v0.0.5/': sidebarV0_0_5,
-    },
+    sidebar,
     search: {
       provider: 'local',
       options: {
         _render(source, env, markdown) {
           const html = markdown.render(source, env);
           if (env.frontmatter?.search === false) return '';
-          const version = env.relativePath?.match(/^(v0\.0\.[0-5])\//)?.[1] ?? latestVersion;
+          const folder = env.relativePath?.match(/^(next|v\d+\.\d+\.\d+)\//)?.[1];
+          const version = (folder === 'next' ? nextLabel : folder) ?? versions.latest;
           return html.replace(
             /(<h[1-6]\b[^>]*>)([\s\S]*?)(<a\b[^>]*href="#)/g,
             `$1$2 <span>${version}</span>$3`,
