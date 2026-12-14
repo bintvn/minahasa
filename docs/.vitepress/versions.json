@@ -1,4 +1,26 @@
 {
   "latest": "v0.0.7",
-  "next": null
+  "next": "v0.0.8",
+  "nextBase": {
+    "guide/changelog.md": "ccbbc093e1550d80e9eac9b7f148c88547809753f773135f4f534d674de8d47f",
+    "guide/configuration.md": "c79db7c13ca339149f38baf465acfae76da01ab510f9c234a2b614fc44b24458",
+    "guide/contributing-and-releases.md": "4583bf2ba80260a15214a6904dee02f319b9863bfcd29b2f0f4a9552b8094d21",
+    "guide/error-handling.md": "e5fd04b948ff21a930392a12d1f9e61ca7ade7cc04104d703b3b6597e0bfc186",
+    "guide/examples.md": "fa4e27a8ad4b228aee1582f5812a28d562b8819e79e3b397ffeb856285f80f73",
+    "guide/file-uploads-and-responses.md": "2244424146f7074a449bc3b582cd66d5786a3128e47fa1ccf495f3438de73adf",
+    "guide/getting-started.md": "6fe50aaacd290051e5f8fc2cde8cdb2a643903346861032212fe7e5b737b9446",
+    "guide/middleware.md": "7ba1dfec902856388f8095d50fe4ee5804256c942a5e07d8189245b08b82b66f",
+    "guide/migration-from-v0-0-5.md": "3d143a851ed5dd498f8d4937cd67dffd802b6d7d0b9d700d8e5f70798f7e8843",
+    "guide/minahasa-build.md": "5c2e1dddc57f65b4a866c6dd1b60960bb9393d3828c7ddcb3fb055418e41d442",
+    "guide/minahasa-dev.md": "80dea07991415db5fc8deda5862ba0368888d4b7961890fb63fcb7a01000707c",
+    "guide/openapi-cli.md": "d6b043ee71f221626b4aa53581b5af966781d71bb77f34d506fb50acf687fc22",
+    "guide/production-and-operations.md": "336cf68327ae29b87c18a91b5a1b81c6cdd9c74eca18ccc95b3617a5c26c8533",
+    "guide/request-and-response.md": "361ade86412432ca9fa487bd112b091eb23454d4dfe8d5612bb67268110fdee6",
+    "guide/schema-and-types.md": "1982ae1f5dc6315c9a01e4a6571dead52653a82f6ba1258053ca6ea939783148",
+    "guide/server-lifecycle.md": "95c17310369315ad079de54efbfb1c4d38ee365c11b36e0c7243d3a3b0fe00af",
+    "guide/validation-and-openapi.md": "be13f0573380a1e3ccda34bd5bd7af9290b516eb1fe9e13337a7364f84ddc502",
+    "guide/virtual-host-management.md": "bb8f9311498a5992e287faaa769b100f8ab7eb2c01684366966dd988408bcca0",
+    "guide/virtual-hosts-and-routing.md": "b890a91129bc4f20f6629327b1b90278f9013b97e1eaad8b73a4728e5f1a75ad",
+    "sidebar.ts": "9a2239b3e43d69dfa3e591a88c35ad19218621d62acc0f5a79a1654ab6ee8989"
+  }
 }
