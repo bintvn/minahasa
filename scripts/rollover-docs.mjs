@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import {
   applyChanges,
+  git,
   guideFor,
   isDryRun,
   json,
@@ -17,6 +18,36 @@ import {
 } from './release-files.mjs';
 
 const usage = "npm run docs:rollover '--' --released v0.0.6 --next v0.0.7 [--dry-run]";
+
+function requireSafeIndex(paths) {
+  const args = ['--name-only', '--no-renames', '-z', '--', ...paths];
+  const staged = new Set(
+    git('diff', '--cached', ...args)
+      .toString()
+      .split('\0'),
+  );
+  const partial = git('diff', ...args)
+    .toString()
+    .split('\0')
+    .filter((file) => file && staged.has(file));
+  if (partial.length) {
+    throw new Error('Resolve partially staged rollover files first: ' + partial.join(', '));
+  }
+}
+
+function commitRollover(paths, next) {
+  if (!git('status', '--porcelain', '--untracked-files=all', '--', ...paths).length) return;
+
+  git('add', '--', ...paths);
+  git('diff', '--cached', '--check', '--', ...paths);
+  if (!git('diff', '--cached', '--name-only', '-z', '--', ...paths).length) return;
+  const message = 'docs: prepare ' + next + ' development';
+  console.log(
+    git('commit', '--only', '-m', message, '--', ...paths)
+      .toString()
+      .trimEnd(),
+  );
+}
 
 function run() {
   const { values } = parseArgs({
@@ -79,7 +110,10 @@ function run() {
   planTree(changes, archivePath, currentArchive, archive);
   planTree(changes, nextPath, currentNext, preview);
   changes.push({ file: versionsPath, before: versionFile, after: json({ ...versions, next }) });
+  const paths = [versionsPath, archivePath, nextPath];
+  if (!dryRun) requireSafeIndex(paths);
   applyChanges(changes, dryRun);
+  if (!dryRun) commitRollover(paths, next);
 }
 
 try {

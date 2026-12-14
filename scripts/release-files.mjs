@@ -82,7 +82,7 @@ export function readTree(directory) {
   return files;
 }
 
-function git(...args) {
+export function git(...args) {
   return execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
