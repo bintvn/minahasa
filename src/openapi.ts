@@ -7,7 +7,6 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   rebaseProviderSchema,
   resolveObject,
-  resolvePointer,
   verifyLocalReferences,
 } from './openapi-references.js';
 import type {
@@ -24,6 +23,12 @@ import type { RouteDescriptor, RouteSchema } from './route-types.js';
 import type { Router } from './router.js';
 import type { JSONResponseStatus } from './types.js';
 import { Schema } from './schema.js';
+import {
+  isSchema,
+  parameterArray,
+  parameterProperties,
+  parameterShape,
+} from './parameter-schema.js';
 import type { JSONSchema, SchemaDirection, StandardSchemaV1 } from './schema.js';
 import { isJSONMediaType, responseAllowsBody, snapshotSchema } from './route-schema.js';
 import { copyJSON, isRecord } from './utils/json.js';
@@ -61,10 +66,6 @@ function parameterKey(location: string, name: string): string {
 
 function ignoredParameter(location: string, name: string): boolean {
   return location === 'header' && ignoredHeaders.has(name.toLowerCase());
-}
-
-function isSchema(value: unknown): value is JSONSchema {
-  return typeof value === 'boolean' || isRecord(value);
 }
 
 function isReference<T extends object>(value: T | OpenapiReference): value is OpenapiReference {
@@ -392,66 +393,28 @@ class OperationBuilder {
     provider: StandardSchemaV1,
   ) {
     let converted: ReturnType<OperationBuilder['convert']> | undefined;
-    let properties: Record<string, unknown> | undefined;
     let required: string[] = [];
     let knownNames: string[] = [];
     let automatic: { name: string; schema: JSONSchema; array: boolean }[];
 
     try {
       converted = this.convert(section, 'input', provider);
-      const schema = this.parameterShape(converted.root, converted);
+      const prefix = `#/components/schemas/${converted.name}`;
+      const schema = parameterShape(converted.root, converted.root, prefix);
       knownNames = collectParameterNames(schema);
 
-      if (isRecord(schema)) {
-        if (isRecord(schema['properties'])) properties = schema['properties'];
-        if (
-          Array.isArray(schema['required']) &&
-          schema['required'].every((name) => typeof name === 'string')
-        ) {
-          required = schema['required'];
-        } else if (schema['required'] !== undefined) {
-          throw new Error('Parameter schema required must be an array of property names.');
-        }
-      }
+      const { properties, required: requiredNames } = parameterProperties(schema);
+      required = requiredNames;
 
-      const structural = [
-        'type',
-        'properties',
-        'required',
-        'additionalProperties',
-        '$schema',
-        '$defs',
-        'definitions',
-        'title',
-        'description',
-        'default',
-        'examples',
-        'deprecated',
-        '$comment',
-        'readOnly',
-        'writeOnly',
-      ];
-
-      if (
-        !isRecord(schema) ||
-        schema['type'] !== 'object' ||
-        Object.keys(schema).some((key) => !structural.includes(key)) ||
-        (schema['additionalProperties'] !== undefined &&
-          typeof schema['additionalProperties'] !== 'boolean') ||
-        required.some((name) => !Object.hasOwn(properties ?? {}, name))
-      )
-        throw new Error(
-          'Parameter schemas must be objects with individually serializable properties.',
-        );
-
-      automatic = Object.entries(properties ?? {})
+      const root = converted.root;
+      automatic = Object.entries(properties)
         .filter(([name]) => !ignoredParameter(location, name))
         .map(([name, schema]) => {
           if (!isSchema(schema)) throw new Error(`Invalid parameter schema for "${name}".`);
           return {
             name,
             schema,
-            array: this.parameterArray(schema, converted!, location === 'query'),
+            array: parameterArray(schema, root, prefix, location === 'query'),
           };
         });
     } catch (cause) {
@@ -484,85 +447,6 @@ class OperationBuilder {
         array,
       );
     }
-  }
-
-  private parameterShape(
-    value: JSONSchema,
-    converted: ReturnType<OperationBuilder['convert']>,
-  ): JSONSchema {
-    const seen = new Set<string>();
-    const prefix = `#/components/schemas/${converted.name}`;
-
-    while (isRecord(value) && typeof value['$ref'] === 'string') {
-      const ref = value['$ref'];
-
-      if (!ref.startsWith(prefix) || seen.has(ref)) {
-        throw new Error('Parameter reference cannot be mapped to one wire value.');
-      }
-
-      if (
-        Object.keys(value).some(
-          (key) =>
-            ![
-              '$ref',
-              '$schema',
-              '$defs',
-              'definitions',
-              'description',
-              'title',
-              '$comment',
-            ].includes(key),
-        )
-      )
-        throw new Error(
-          'Parameter reference has sibling constraints that require manual metadata.',
-        );
-
-      const target = resolvePointer(converted.root, `#${ref.slice(prefix.length)}`);
-
-      if (!isSchema(target)) throw new Error('Parameter reference does not resolve to a schema.');
-
-      seen.add(ref);
-
-      value = target;
-    }
-
-    return value;
-  }
-
-  private parameterArray(
-    schema: JSONSchema,
-    converted: ReturnType<OperationBuilder['convert']>,
-    allowArray: boolean,
-  ): boolean {
-    const shape = this.parameterShape(schema, converted);
-
-    if (typeof shape === 'boolean') return false;
-
-    const types = Array.isArray(shape['type']) ? shape['type'] : [shape['type']];
-
-    if (
-      types.includes('object') ||
-      'properties' in shape ||
-      'patternProperties' in shape ||
-      ['allOf', 'anyOf', 'oneOf', 'if', 'not', 'prefixItems'].some((keyword) => keyword in shape)
-    )
-      throw new Error(
-        'Nested or combined parameter schemas require manual serialization metadata.',
-      );
-
-    if (!types.includes('array')) return false;
-
-    const items = shape['items'];
-
-    if (
-      !allowArray ||
-      types.length !== 1 ||
-      (isSchema(items) && this.parameterArray(items, converted, false))
-    )
-      throw new Error('Parameter array cannot be mapped to repeated query values.');
-
-    return true;
   }
 
   private hasManualSchema(parameter?: OpenapiParameter): boolean {

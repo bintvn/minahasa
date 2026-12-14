@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Openapi webhook object.
 - Reject invalid OpenAPI tag names that repeat, conflicting license fields, invalid component names and terms-of-service URIs, and parameter styles that do not match their locations.
+- Validate a single query value as a one-item array when the route schema defines a repeated query parameter.
 
 ## [0.0.6] - 2026-12-14
 

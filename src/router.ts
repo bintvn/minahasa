@@ -2,6 +2,7 @@ import { setBodyLimit, validateBodyLimit } from './http.js';
 import { validateRouteMethod } from './http-methods.js';
 import { setRequestMatch } from './request-observation.js';
 import { contractHandler } from './route-contract.js';
+import { repeatedQueryNames } from './parameter-schema.js';
 import { snapshotSchema } from './route-schema.js';
 import type {
   MethodSchemaRouteOptions,
@@ -32,7 +33,11 @@ type CompiledRoute = RouteDescriptor & {
   paramNames: string[];
   handlers: RequestHandler[];
   maxBodyBytes?: number;
-  contract?: { schema: RouteSchema; handler: RegisteredRouteOptions['handler'] };
+  contract?: {
+    schema: RouteSchema;
+    handler: RegisteredRouteOptions['handler'];
+    queryArrays: readonly string[];
+  };
 };
 
 type EndpointMatch = Pick<CompiledRoute, 'method' | 'pattern' | 'maxBodyBytes'>;
@@ -420,7 +425,7 @@ class Router {
       ...(openapi === undefined ? {} : { openapi: copyJSON(openapi) }),
       ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
       ...(schema && { schema }),
-      contract: { schema: schema ?? {}, handler },
+      contract: { schema: schema ?? {}, handler, queryArrays: repeatedQueryNames(schema?.query) },
     });
   }
 
@@ -452,6 +457,7 @@ class Router {
             contractHandler(
               route.contract.schema,
               route.contract.handler,
+              route.contract.queryArrays,
               params.values,
               params.malformed,
             ),

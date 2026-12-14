@@ -1,29 +1,6 @@
 import type { OpenapiDocument, OpenapiReference } from './openapi-types.js';
 import type { JSONSchema } from './schema.js';
-import { isRecord } from './utils/json.js';
-
-export function resolvePointer(root: unknown, ref: string): unknown {
-  const pointer = decodeURIComponent(ref.slice(1));
-
-  if (!pointer) return root;
-  if (!pointer.startsWith('/') || /~(?:[^01]|$)/.test(pointer)) return undefined;
-
-  let target = root;
-
-  for (const part of pointer.slice(1).split('/')) {
-    const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
-
-    if (Array.isArray(target) && /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < target.length) {
-      target = target[Number(key)];
-    } else if (isRecord(target) && Object.hasOwn(target, key)) {
-      target = target[key];
-    } else {
-      return undefined;
-    }
-  }
-
-  return target;
-}
+import { isRecord, resolvePointer } from './utils/json.js';
 
 function isPointer(ref: string): boolean {
   return ref === '#' || /^#(?:\/|%2f)/i.test(ref);

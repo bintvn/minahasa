@@ -35,6 +35,20 @@ function parseCookies(header: string | undefined): Record<string, string> {
   return cookies;
 }
 
+function queryInput(
+  query: Record<string, string | string[]>,
+  arrayNames: readonly string[],
+): Record<string, string | string[]> {
+  const input: typeof query = Object.assign(Object.create(null), query);
+
+  for (const name of arrayNames) {
+    const value = input[name];
+    if (typeof value === 'string') input[name] = [value];
+  }
+
+  return input;
+}
+
 async function readJSON(
   request: Parameters<RequestHandler>[0],
   required: boolean,
@@ -158,6 +172,7 @@ function responseContract(
 export function contractHandler(
   schema: RouteSchema,
   handler: RegisteredRouteOptions['handler'],
+  queryArrays: readonly string[],
   params: Record<string, string>,
   malformedPath: boolean,
 ): RequestHandler {
@@ -190,7 +205,7 @@ export function contractHandler(
             input = Object.assign(Object.create(null), request.headers);
             break;
           default:
-            input = Object.assign(Object.create(null), request.query);
+            input = queryInput(request.query, queryArrays);
         }
 
         let result: StandardSchemaV1.Result<unknown>;

@@ -6,6 +6,8 @@ OpenAPI generation validates metadata for the generator API, CLI export, and vir
 
 Choose a [parameter style allowed for its location](https://spec.openapis.org/oas/v3.2.1.html#style-values). For example, use `simple` for a header parameter and `form` for a query parameter. This check also applies to parameters referenced within the document, including those used by webhooks and reusable path items.
 
+If the input schema identifies a repeated query parameter, both `?tag=a` and `?tag=a&tag=b` produce arrays in `request.validated.query`. The raw `request.query.tag` is a string for one value and an array for repeated values. The same validation applies to hosts with OpenAPI disabled.
+
 ## Route Validation & Host OpenAPI Setup
 
 Supply a Standard Schema v1 provider for any combination of `params`, `query`, `headers`, `cookies`, `body`, and status-specific `responses`:
