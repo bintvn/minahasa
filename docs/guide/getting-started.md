@@ -16,7 +16,7 @@ Public APIs may change between `0.x` releases. Check the repository `CHANGELOG.m
 Install Minahasa in your application. For the TypeScript example below, install the compiler and Node.js types too.
 
 ```sh
-npm install minahasa@0.0.7
+npm install minahasa@0.0.8
 npm install --save-dev typescript @types/node
 ```
 

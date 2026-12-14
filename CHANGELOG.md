@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-15
+
 ### Fixed
 
 - Enable graceful shutdown on `SIGINT` and `SIGTERM` for ESM and CommonJS launchers used by `minahasa start`, allowing active HTTP responses to finish before the server exits.

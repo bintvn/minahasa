@@ -8,7 +8,7 @@ Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
 ```sh
-npm install minahasa@0.0.7
+npm install minahasa@0.0.8
 ```
 
 For a TypeScript project, also install the compiler and Node.js types.

@@ -25,7 +25,7 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 The public API may change between `0.x` releases. For changes to virtual host registration and OpenAPI configuration, see the [changelog](./CHANGELOG.md).
 
 ```sh
-npm install minahasa@0.0.7
+npm install minahasa@0.0.8
 npm install --save-dev typescript @types/node
 ```
 
