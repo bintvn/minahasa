@@ -153,6 +153,7 @@ type OpenapiMetadata = Extensions & {
   $self?: string;
   servers?: readonly OpenapiServer[];
   tags?: readonly OpenapiTag[];
+  webhooks?: Record<string, OpenapiPathItem>;
   components?: OpenapiComponents;
   security?: readonly OpenapiSecurity[];
   externalDocs?: OpenapiExternalDocs;
