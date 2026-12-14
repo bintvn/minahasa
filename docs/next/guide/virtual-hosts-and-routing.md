@@ -68,7 +68,32 @@ Both `Router` and `VirtualHost` provide these registration methods:
 | `route`                                 | Register a supported method by name.                      |
 | `use`                                   | Register middleware, optionally under a path prefix.      |
 
-Patterns support named segments such as `:id` and a `*` segment. Middleware prefixes match the prefix itself and paths below it. Layers run in registration order; trailing slashes are normalized. Register the more specific layer first when order matters.
+Patterns support named segments such as `:id` and a `*` segment. Middleware prefixes match the prefix itself and paths below it. Minahasa normalizes trailing slashes and runs layers in registration order.
+
+### Route order and OpenAPI
+
+OpenAPI gives a concrete path precedence over a matching template. To make Minahasa dispatch in that order, register `GET /items/latest` before `GET /items/:id`.
+
+```ts
+import { Router, VirtualHost } from 'minahasa';
+
+const host = new VirtualHost({ default: true, openapi: true });
+const items = new Router();
+
+items.get('/latest', (_request, response) => {
+  response.json({ id: 'item-42' });
+});
+
+items.get('/:id', (request, response) => {
+  response.json({ id: request.params.id });
+});
+
+host.router.add(items, '/items');
+```
+
+If the routes belong to separate routers, mount the router containing the concrete route first. Include each mount prefix when checking whether two paths overlap.
+
+When generating a host document, Minahasa reports a conflict if an earlier template can intercept a documented concrete route for the same HTTP method. A route hidden with `openapi: false` can still match, and a disabled mount can still return its disabled response. The standalone `Openapi.generate()` checks the supplied descriptors in order. Public `host.getRouteDescriptors()` omits disabled mounts.
 
 ### QUERY, TRACE, and Additional Methods
 
