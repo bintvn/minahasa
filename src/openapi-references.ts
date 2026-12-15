@@ -2,7 +2,7 @@ import type { OpenapiDocument, OpenapiReference } from './openapi-types.js';
 import type { JSONSchema } from './schema.js';
 import { isRecord, resolvePointer } from './utils/json.js';
 
-function isPointer(ref: string): boolean {
+export function isPointer(ref: string): boolean {
   return ref === '#' || /^#(?:\/|%2f)/i.test(ref);
 }
 
@@ -32,12 +32,19 @@ export function resolveObject<T extends object>(
 
 export function visitSchema(
   schema: unknown,
-  visit: (node: Record<string, unknown>, parentHasId: boolean) => void,
+  visit: (
+    node: Record<string, unknown>,
+    parentHasId: boolean,
+    pointer: string,
+    replace?: (schema: JSONSchema) => void,
+  ) => void,
   parentHasId = false,
+  pointer = '',
+  replace?: (schema: JSONSchema) => void,
 ): void {
   if (!isRecord(schema)) return;
 
-  visit(schema, parentHasId);
+  visit(schema, parentHasId, pointer, replace);
 
   const hasId = parentHasId || typeof schema['$id'] === 'string';
 
@@ -50,13 +57,26 @@ export function visitSchema(
   ]) {
     const map = schema[keyword];
 
-    if (isRecord(map)) for (const child of Object.values(map)) visitSchema(child, visit, hasId);
+    if (isRecord(map)) {
+      for (const [key, child] of Object.entries(map)) {
+        const token = key.replaceAll('~', '~0').replaceAll('/', '~1');
+        visitSchema(child, visit, hasId, `${pointer}/${keyword}/${token}`, (value) => {
+          map[key] = value;
+        });
+      }
+    }
   }
 
   for (const keyword of ['allOf', 'anyOf', 'oneOf', 'prefixItems']) {
     const list = schema[keyword];
 
-    if (Array.isArray(list)) for (const child of list) visitSchema(child, visit, hasId);
+    if (Array.isArray(list)) {
+      for (const [index, child] of list.entries()) {
+        visitSchema(child, visit, hasId, `${pointer}/${keyword}/${index}`, (value) => {
+          list[index] = value;
+        });
+      }
+    }
   }
 
   for (const keyword of [
@@ -72,11 +92,21 @@ export function visitSchema(
     'not',
     'contentSchema',
   ]) {
-    visitSchema(schema[keyword], visit, hasId);
+    visitSchema(schema[keyword], visit, hasId, `${pointer}/${keyword}`, (value) => {
+      schema[keyword] = value;
+    });
   }
 }
 
-export function rebaseProviderSchema(root: JSONSchema, component: string): boolean {
+export function componentReference(name: string): string {
+  return `#/components/schemas/${encodeURIComponent(name.replaceAll('~', '~0').replaceAll('/', '~1'))}`;
+}
+
+export function rebaseProviderSchema(
+  root: JSONSchema,
+  component: string,
+  relocated: ReadonlyMap<string, string> = new Map(),
+): boolean {
   if (typeof root === 'boolean') return false;
 
   const references: { node: Record<string, unknown>; ref: string }[] = [];
@@ -107,15 +137,28 @@ export function rebaseProviderSchema(root: JSONSchema, component: string): boole
     }
   });
 
-  if (references.length === 0) return false;
-  if (resourceBoundary)
+  if (resourceBoundary && (references.length || [...relocated.keys()].some(Boolean)))
     throw new Error('Provider references cannot be rebased across $id or anchors.');
 
-  const pointer = `#/components/schemas/${encodeURIComponent(component.replaceAll('~', '~0').replaceAll('/', '~1'))}`;
+  let needsComponent = false;
+  const pointer = componentReference(component);
 
-  for (const { node, ref } of references) node['$ref'] = `${pointer}${ref.slice(1)}`;
+  for (const { node, ref } of references) {
+    const target = decodeURIComponent(ref.slice(1));
+    let parent = target;
+    while (parent && !relocated.has(parent)) parent = parent.slice(0, parent.lastIndexOf('/'));
 
-  return true;
+    const destination = relocated.get(parent);
+    if (destination) {
+      const suffix = encodeURI(target.slice(parent.length)).replaceAll('#', '%23');
+      node['$ref'] = `${destination}${suffix}`;
+    } else {
+      node['$ref'] = `${pointer}${ref.slice(1)}`;
+      needsComponent = true;
+    }
+  }
+
+  return needsComponent;
 }
 
 export function verifyLocalReferences(document: OpenapiDocument): void {

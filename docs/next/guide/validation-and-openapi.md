@@ -178,6 +178,40 @@ Consumer tools must support OpenAPI 3.2. No output target for OpenAPI 3.1 is pro
 
 Host OpenAPI options also accept `components.schemas`, responses, parameters, security schemes, security requirements, callbacks, links, `externalDocs`, and `jsonSchemaDialect`. Local and external references describe the contract; where a schema provider must be merged with a reference, the local schema must resolve and agree with the generated schema. Manual metadata documents behavior and does not itself validate requests.
 
+## Named schema models
+
+Use Zod's `.meta({ 'x-minahasa-model': 'User' })` to publish a JSON request or response schema as `components.schemas.User`. Viewers such as Scalar list named components in **Models**. The same model can appear on its own or inside an array.
+
+```ts
+import { Router } from 'minahasa';
+import { z } from 'zod';
+
+const User = z.object({ id: z.uuid(), name: z.string() }).meta({
+  'x-minahasa-model': 'User',
+});
+
+const user = { id: 'ca3d8e85-f8ba-4e79-9f67-9f560d060237', name: 'Ana' };
+const router = new Router();
+
+router.get('/users/:id', {
+  schema: { responses: { 200: User } },
+  handler(_request, response) {
+    response.json(user);
+  },
+});
+
+router.get('/users', {
+  schema: { responses: { 200: z.array(User) } },
+  handler(_request, response) {
+    response.json([user]);
+  },
+});
+```
+
+Both responses reference the same `User` component. For the list response, the reference is in the array's `items`. If a request and response convert to different JSON Schemas, use distinct model names such as `CreateUserInput` and `User`. Component names are case-sensitive and can contain letters, digits, dots, underscores, and hyphens.
+
+Other Standard JSON Schema providers can opt in by emitting an `x-minahasa-model` string on the schema they want to publish.
+
 ## Manual Schemas & Standalone Generation
 
 Request schemas document wire input (for example, `page` is a string on the wire in OpenAPI and coerced to a number in the handler), while response schemas document validated output.

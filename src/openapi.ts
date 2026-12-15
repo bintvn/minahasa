@@ -1,10 +1,12 @@
 import { isRouteMethod } from './http-methods.js';
+import { findSchemaModels, promoteSchemaModels, schemaMatches } from './openapi-models.js';
 import { validateOpenapiMetadata, validateParameterStyle } from './openapi-validation.js';
 import { mkdir, mkdtempDisposable, rename, writeFile } from 'node:fs/promises';
 import { STATUS_CODES } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  componentReference,
   rebaseProviderSchema,
   resolveObject,
   verifyLocalReferences,
@@ -31,7 +33,7 @@ import {
 } from './parameter-schema.js';
 import type { JSONSchema, SchemaDirection, StandardSchemaV1 } from './schema.js';
 import { isJSONMediaType, responseAllowsBody, snapshotSchema } from './route-schema.js';
-import { copyJSON, isRecord } from './utils/json.js';
+import { copyJSON, isRecord, resolvePointer } from './utils/json.js';
 import { compilePattern, joinPaths, normalizePath } from './utils/path.js';
 
 const methods = new Set([
@@ -244,7 +246,12 @@ class OperationBuilder {
     return resolveObject<T>(this.document, value);
   }
 
-  private convert(section: string, io: SchemaDirection, provider: StandardSchemaV1) {
+  private convert(
+    section: string,
+    io: SchemaDirection,
+    provider: StandardSchemaV1,
+    promoteModels = false,
+  ) {
     const root = copyJSON(Schema.toJSONSchema(provider, io));
 
     if (!isSchema(root)) throw new Error('Converter did not return a JSON Schema.');
@@ -252,13 +259,17 @@ class OperationBuilder {
     const nameBase = `Minahasa_${this.label}_${section}_${io}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
     let name = nameBase;
     let suffix = 1;
+    const models = promoteModels ? findSchemaModels(root) : [];
 
-    while (Object.hasOwn(this.document.components?.schemas ?? {}, name))
+    while (
+      Object.hasOwn(this.document.components?.schemas ?? {}, name) ||
+      models.some((model) => model.name === name)
+    )
       name = `${nameBase}_${++suffix}`;
 
-    const rebased = rebaseProviderSchema(root, name);
+    const rebased = models.length === 0 && rebaseProviderSchema(root, name);
 
-    return { root, name, rebased };
+    return { root, name, rebased, models };
   }
 
   private saveComponent(converted: ReturnType<OperationBuilder['convert']>): JSONSchema {
@@ -269,7 +280,35 @@ class OperationBuilder {
 
     schemas[converted.name] = converted.root;
 
-    return { $ref: `#/components/schemas/${converted.name}` };
+    return { $ref: componentReference(converted.name) };
+  }
+
+  private saveModels(converted: ReturnType<OperationBuilder['convert']>, section: string) {
+    const dialect = this.document.jsonSchemaDialect;
+    const { schema, components } = promoteSchemaModels(
+      converted.root,
+      converted.name,
+      converted.models,
+      dialect,
+    );
+    const schemas = ((this.document.components ??= {}).schemas ??= {});
+
+    for (const [name, model] of components) {
+      if (Object.hasOwn(schemas, name) && !schemaMatches(schemas[name]!, model, dialect))
+        throw new Error(
+          `${section}: Conflicting OpenAPI model "${name}". Use distinct names for different schemas.`,
+        );
+    }
+    for (const [name, model] of components) {
+      if (!Object.hasOwn(schemas, name))
+        Object.defineProperty(schemas, name, {
+          value: model,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+    }
+    return schema;
   }
 
   private conversionError(section: string, io: SchemaDirection, cause: unknown): Error {
@@ -293,16 +332,31 @@ class OperationBuilder {
     if (entry && (!manual || (isReference(entry) && !isSchema(manual.schema))))
       throw new Error(`${section} requires a local media type reference with a JSON schema.`);
 
-    let schema: JSONSchema;
+    let converted: ReturnType<OperationBuilder['convert']> | undefined;
 
     try {
-      schema = this.saveComponent(this.convert(section, io, provider));
+      converted = this.convert(section, io, provider, true);
     } catch (cause) {
       if (!isSchema(manual?.schema)) throw this.conversionError(section, io, cause);
-      schema = manual.schema;
     }
 
-    this.matchSchema(manual?.schema, schema, `${section}.content.${json}`);
+    const schema = converted?.models.length
+      ? this.saveModels(converted, section)
+      : converted
+        ? this.saveComponent(converted)
+        : manual!.schema!;
+
+    const manualSchema = manual?.schema;
+    const target =
+      converted?.models.length && isRecord(schema) && typeof schema['$ref'] === 'string'
+        ? resolvePointer(this.document, schema['$ref'])
+        : undefined;
+    const matchesModel =
+      converted?.models.length &&
+      isSchema(manualSchema) &&
+      isSchema(target) &&
+      schemaMatches(manualSchema, target, this.document.jsonSchemaDialect);
+    if (!matchesModel) this.matchSchema(manualSchema, schema, `${section}.content.${json}`);
 
     return { ...content, [json]: entry && isReference(entry) ? entry : { ...manual, schema } };
   }
