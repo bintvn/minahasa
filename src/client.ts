@@ -77,6 +77,7 @@ class Minahasa {
   private readonly sockets = new Set<Socket>();
   private readonly activeHandlers = new Map<VirtualHost, Set<Promise<void>>>();
   private draining = false;
+  private reloading = false;
   public readonly listeningPort: number = minahasaDefaultOptions.port;
   public readonly listeningHost: string = minahasaDefaultOptions.host;
   private _signalHandler: ((signal: NodeJS.Signals) => void) | undefined;
@@ -297,7 +298,7 @@ class Minahasa {
 
   private async isReady(): Promise<boolean> {
     const server = this.server;
-    if (this.draining || !server?.listening) return false;
+    if (this.draining || this.reloading || !server?.listening) return false;
 
     const { readinessCheck, readinessTimeout } = this.config;
     if (!readinessCheck) return true;
@@ -320,7 +321,13 @@ class Minahasa {
               }),
             ]);
 
-      return ready === true && !this.draining && this.server === server && server.listening;
+      return (
+        ready === true &&
+        !this.draining &&
+        !this.reloading &&
+        this.server === server &&
+        server.listening
+      );
     } catch {
       return false;
     } finally {
@@ -355,9 +362,16 @@ class Minahasa {
   }
 
   /** @internal */
-  public replaceVirtualHosts(manager: VHostManager): void {
+  public replaceVirtualHosts(manager: VHostManager): VHostManager {
     this.prepareVirtualHosts(manager);
+    const previous = this.vhostManager;
     this.vhostManager = manager;
+    return previous;
+  }
+
+  /** @internal */
+  public setReloading(reloading: boolean): void {
+    this.reloading = reloading;
   }
 
   public async listen(): Promise<Server> {
@@ -509,6 +523,12 @@ class Minahasa {
     }
 
     try {
+      if (this.reloading) {
+        response.setHeader('Cache-Control', 'no-store');
+        response.status(503).json({ error: 'Application is reloading' });
+        return;
+      }
+
       const request = enhanceRequest(rawReq, id, this.config.trustProxy, this.config.maxBodyBytes);
 
       if (

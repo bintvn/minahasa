@@ -1,6 +1,6 @@
 # Server Lifecycle & Events
 
-`minahasa dev` loads the exported virtual hosts, starts a listener, and prints a banner when the listener is ready. It requires exactly one default host. A load or startup failure is reported to the terminal. When a watched file changes, the CLI reloads the hosts on the same listener; a failed reload leaves the previous collection active.
+`minahasa dev` loads the exported virtual hosts, starts a listener, and prints a banner when the listener is ready. It requires exactly one default host. A load or startup failure is reported to the terminal. When a watched file changes, the CLI reloads the hosts on the same listener. A replacement that fails to load or validate before the transition leaves the active hosts in place.
 
 On `SIGINT` or `SIGTERM`, `minahasa dev` stops the watcher first. Both `dev` and `start` then stop accepting new connections, wait for active HTTP responses and handlers, and await shutdown listeners. Run `minahasa build` again to regenerate a launcher built with an older version of Minahasa.
 
@@ -26,7 +26,7 @@ export default defineApp({
 });
 ```
 
-During dev reload, Minahasa awaits the replacement's `onStartup()` before routing requests to it. It then waits for the previous hosts' handlers to finish and calls their `onShutdown()`. If startup fails, the current hosts stay active and Minahasa calls `onShutdown()` on the rejected replacement.
+During dev reload, Minahasa waits for the previous hosts' handlers to finish before calling their `onShutdown()`. It then prints `Reloaded` and awaits the replacement's `onStartup()`. New requests receive HTTP 503 during the transition. If startup fails, Minahasa calls `onShutdown()` on the rejected replacement and tries to restore the previous hosts if they can be restarted. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds.
 
 `minahasa generate openapi` runs `onStartup()` before constructing Minahasa and calls `onShutdown()` when generation ends. Write `onShutdown()` so it can release resources after a partial startup. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and OpenAPI generation.
 

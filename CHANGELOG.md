@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking** — The `shutdown` event now runs after the HTTP listener closes and active request handlers finish. Move any work that must run before draining out of the shutdown listener.
-- During dev reload, run the old application's cleanup after its active handlers finish and clean up loaded replacements that are discarded. The OpenAPI CLI also runs cleanup when document generation finishes.
+- During `minahasa dev` reloads, wait for active requests to finish and run the old application's `onShutdown()` before logging `Reloaded` and running the new application's `onStartup()`. New requests receive HTTP 503 while the application restarts. The CLI cleans up discarded replacements and attempts to restore the previous application if the new startup fails.
+- The OpenAPI CLI runs application cleanup when document generation finishes.
 
 ### Fixed
 
