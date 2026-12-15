@@ -37,7 +37,7 @@ Use port `3003` for the equivalent ESM request.
 
 The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost` through `defineApp()`. It uses a container and module registry to wire user schemas, controller, service, and a router shared between hosts. Middleware adds logging, Helmet, and CORS. Host error handlers format custom errors. The catch-all host returns 502 for unknown names. The localhost route `/` is registered directly before the shared router. `includeUndocumented: false` omits routes without OpenAPI metadata from the specification.
 
-Create the MySQL database configured in `example/advanced/src/core/db.ts` before starting the example. The app collects entities from the module registry with `registerModuleEntities()`, initializes TypeORM, and synchronizes tables. Its `onShutdown()` callback closes the pool once active request handlers finish. During a dev reload, the previous version keeps its pool until its handlers finish. See [Server Lifecycle & Events](./server-lifecycle.md#cli-applications).
+Create the MySQL database configured in `example/advanced/src/core/db.ts` before starting the example. The app collects entities from the module registry with `registerModuleEntities()`. Its `onStartup()` callback initializes TypeORM and synchronizes tables before the CLI constructs Minahasa. Its `onShutdown()` callback closes the pool once active request handlers finish. During a dev reload, the previous version keeps its pool until its handlers finish. See [Server Lifecycle & Events](./server-lifecycle.md#cli-applications).
 
 | Method | Route           | Behavior                                                |
 | ------ | --------------- | ------------------------------------------------------- |

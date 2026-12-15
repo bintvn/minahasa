@@ -56,6 +56,7 @@ async function generateOpenapi(): Promise<void> {
   }
 
   try {
+    await definition.onStartup?.();
     const manager = new VHostManager();
     for (const vhost of Object.values(definition.vhosts)) manager.add(vhost);
 
@@ -76,9 +77,15 @@ async function generateOpenapi(): Promise<void> {
       await Openapi.writeDocument(document, destination);
       console.log(`Generated ${destination}`);
     }
-  } finally {
-    await definition.onShutdown?.();
+  } catch (error) {
+    try {
+      await definition.onShutdown?.();
+    } catch (cleanupError) {
+      console.error('Error cleaning up after OpenAPI generation failed:', cleanupError);
+    }
+    throw error;
   }
+  await definition.onShutdown?.();
 }
 
 export function registerOpenapiCommand(generate: Command): void {

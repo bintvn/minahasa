@@ -1,5 +1,6 @@
 import path, { resolve } from 'node:path';
 import type { Command } from 'commander';
+import type { AppDefinition } from '../../app-definition.js';
 import { MinahasaError } from '../../errors.js';
 import { createAppLoader } from '../utils/import-virtual-host.js';
 import { VHostManager } from '../../vhost-manager.js';
@@ -10,6 +11,14 @@ import { existsSync } from 'node:fs';
 import { importFunction } from '../utils/import-user-config.js';
 import { styleText } from 'node:util';
 import { parsePort } from '../utils/cli.utils.js';
+
+async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
+  try {
+    await definition.onShutdown?.();
+  } catch (error) {
+    console.error('Error cleaning up rejected application:', error);
+  }
+}
 
 export function registerDevCommand(program: Command): void {
   program
@@ -47,16 +56,6 @@ export function registerDevCommand(program: Command): void {
       process.env['MINAHASA_LISTEN_PORT'] = String(port);
       process.env['MINAHASA_LISTEN_HOST'] = String(host);
 
-      const vHostManager = new VHostManager();
-      const app = new Minahasa(
-        {
-          ...userConfig,
-          host,
-          port,
-        },
-        vHostManager,
-      );
-
       const loadApp = createAppLoader(entryPoint);
       const initial = await loadApp();
       if (!initial) {
@@ -64,6 +63,17 @@ export function registerDevCommand(program: Command): void {
         throw new MinahasaError(
           `Entry file not exporting virtual hosts. File: ${resolvedEntryPoint}`,
         );
+      }
+
+      let app: Minahasa;
+      try {
+        await initial.onStartup?.();
+        const manager = new VHostManager();
+        for (const vhost of Object.values(initial.vhosts)) manager.add(vhost);
+        app = new Minahasa({ ...userConfig, host, port }, manager);
+      } catch (error) {
+        await cleanUpRejectedApp(initial);
+        throw error;
       }
 
       let current = initial;
@@ -79,8 +89,6 @@ export function registerDevCommand(program: Command): void {
       });
 
       try {
-        for (const vhost of Object.values(current.vhosts)) vHostManager.add(vhost);
-
         watcher = watchVirtualHosts(entryPoint, {
           signal: stopWatching.signal,
           onReload: async (changedFiles) => {
@@ -88,22 +96,21 @@ export function registerDevCommand(program: Command): void {
             if (!next)
               throw new MinahasaError('Reloaded entry file does not export virtual hosts.');
 
+            try {
+              if (!stopWatching.signal.aborted) await next.onStartup?.();
+              if (!stopWatching.signal.aborted) {
+                const manager = new VHostManager();
+                for (const vhost of Object.values(next.vhosts)) manager.add(vhost);
+                app.replaceVirtualHosts(manager);
+              }
+            } catch (error) {
+              await cleanUpRejectedApp(next);
+              throw error;
+            }
+
             if (stopWatching.signal.aborted) {
               await next.onShutdown?.();
               return;
-            }
-
-            try {
-              const manager = new VHostManager();
-              for (const vhost of Object.values(next.vhosts)) manager.add(vhost);
-              app.replaceVirtualHosts(manager);
-            } catch (error) {
-              try {
-                await next.onShutdown?.();
-              } catch (cleanupError) {
-                console.error('Error cleaning up rejected application:', cleanupError);
-              }
-              throw error;
             }
 
             const previous = current;

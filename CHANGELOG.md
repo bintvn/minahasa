@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Register typed resource cleanup for CLI applications with `defineApp({ vhosts, onShutdown })`. Standalone applications can call `app.shutdown()` to drain HTTP and await their shutdown listeners.
+- Register typed lifecycle callbacks for CLI applications with `defineApp({ vhosts, onStartup, onShutdown })`. The CLI awaits startup before constructing Minahasa or activating reloaded hosts. Standalone applications can call `app.shutdown()` to drain HTTP and await their shutdown listeners.
 - Use TypeORM in the advanced example. Register entities from all modules before initializing the MySQL data source, then close the pool during graceful shutdown.
 
 ### Changed

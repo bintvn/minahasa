@@ -8,7 +8,7 @@ The `shutdown` event moved from before HTTP close to after HTTP close and handle
 
 ## CLI applications
 
-Use `defineApp()` in the entry point to register a typed cleanup callback for resources such as a database pool.
+Use `defineApp()` in the entry point to register typed startup and shutdown callbacks for resources such as a database pool. The CLI awaits `onStartup()` before constructing `Minahasa`.
 
 ```ts
 import { defineApp } from 'minahasa';
@@ -17,13 +17,18 @@ import { localhost } from './vhost-manager.js';
 
 export default defineApp({
   vhosts: { localhost },
+  async onStartup() {
+    await db.initialize();
+  },
   async onShutdown() {
     if (db.isInitialized) await db.destroy();
   },
 });
 ```
 
-During a successful dev reload, new requests use the new virtual hosts immediately. Minahasa waits for the previous hosts' handlers to finish, then calls their `onShutdown`. The CLI also calls the callback when it discards a loaded replacement or finishes an OpenAPI generation attempt. The optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and OpenAPI generation.
+During dev reload, Minahasa awaits the replacement's `onStartup()` before routing requests to it. It then waits for the previous hosts' handlers to finish and calls their `onShutdown()`. If startup fails, the current hosts stay active and Minahasa calls `onShutdown()` on the rejected replacement.
+
+`minahasa generate openapi` runs `onStartup()` before constructing Minahasa and calls `onShutdown()` when generation ends. Write `onShutdown()` so it can release resources after a partial startup. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and OpenAPI generation.
 
 ## Standalone applications
 

@@ -49,46 +49,55 @@ function configLiteral(value: unknown, property: string, ancestors: Set<object>)
 export function serverTemplate(config: MinahasaConfig, format: 'esm' | 'cjs'): string {
   const imports =
     format === 'esm'
-      ? `import Minahasa, { printBanner, VHostManager } from 'minahasa';
+      ? `import Minahasa, { defineApp, printBanner, VHostManager } from 'minahasa';
 import entry from './minahasa.js';`
-      : `const { Minahasa, printBanner, VHostManager } = require('minahasa');
+      : `const { Minahasa, defineApp, printBanner, VHostManager } = require('minahasa');
 const entry = require('./minahasa.js');`;
   const start = format === 'esm' ? 'await startup;' : 'module.exports = startup;';
 
   return `${imports}
 
-const vHostManager = new VHostManager();
 const exported = entry.__esModule === true && entry.default ? entry.default : entry;
 const hostsPrototype = exported.vhosts && Object.getPrototypeOf(exported.vhosts);
-const definition = hostsPrototype === Object.prototype || hostsPrototype === null
+const definition = defineApp(hostsPrototype === Object.prototype || hostsPrototype === null
   ? exported
-  : { vhosts: exported };
+  : { vhosts: exported });
 
-for (const vhost of Object.values(definition.vhosts)) {
-  vHostManager.add(vhost);
-}
+const startup = (async () => {
+  let app;
+  try {
+    await definition.onStartup?.();
 
-const config = ${configLiteral(config, 'config', new Set())};
-const listenPort = process.env.MINAHASA_LISTEN_PORT;
-const app = new Minahasa(
-  {
-    ...config,
-    host: process.env.MINAHASA_LISTEN_HOST ?? config.host,
-    port: listenPort === undefined ? config.port : Number(listenPort),
-  },
-  vHostManager,
-);
+    const vHostManager = new VHostManager();
+    for (const vhost of Object.values(definition.vhosts)) {
+      vHostManager.add(vhost);
+    }
 
-app.on('ready', (port) => {
-  printBanner(app.hosts, port);
-});
+    const config = ${configLiteral(config, 'config', new Set())};
+    const listenPort = process.env.MINAHASA_LISTEN_PORT;
+    app = new Minahasa(
+      {
+        ...config,
+        host: process.env.MINAHASA_LISTEN_HOST ?? config.host,
+        port: listenPort === undefined ? config.port : Number(listenPort),
+      },
+      vHostManager,
+    );
 
-app.on('shutdown', (signal) => definition.onShutdown?.(signal));
+    app.on('ready', (port) => printBanner(app.hosts, port));
+    app.on('shutdown', (signal) => definition.onShutdown?.(signal));
 
-const startup = app.listen().catch(async (error) => {
-  await app.shutdown();
-  throw error;
-});
+    return await app.listen();
+  } catch (error) {
+    try {
+      if (app) await app.shutdown();
+      else await definition.onShutdown?.();
+    } catch (cleanupError) {
+      console.error('Error cleaning up rejected application:', cleanupError);
+    }
+    throw error;
+  }
+})();
 ${start}
 `;
 }

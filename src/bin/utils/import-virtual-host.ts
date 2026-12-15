@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { AppDefinition } from '../../app-definition.js';
+import { defineApp, type AppDefinition } from '../../app-definition.js';
 import { VirtualHost } from '../../vhost.js';
 import { MinahasaError } from '../../errors.js';
 import { compileDevTypeScript } from './compile-dev-typescript.js';
@@ -453,12 +453,8 @@ function extractVirtualHostMap(
 function extractAppDefinition(candidate: unknown): AppDefinition | undefined {
   if (!isPlainObject(candidate)) return undefined;
 
-  const vhosts = extractVirtualHostMap(candidate['vhosts'], true);
-  if (!vhosts) return undefined;
-  const onShutdown = candidate['onShutdown'];
-  if (onShutdown === undefined) return { vhosts };
-  if (typeof onShutdown !== 'function') throw new MinahasaError('onShutdown must be a function.');
-  return { vhosts, onShutdown: onShutdown as NonNullable<AppDefinition['onShutdown']> };
+  if (!extractVirtualHostMap(candidate['vhosts'], true)) return undefined;
+  return defineApp(candidate as AppDefinition);
 }
 
 function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefined {
