@@ -1,8 +1,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { VirtualHost } from '../../vhost.js';
+import { MinahasaError } from '../../errors.js';
+import { compileDevTypeScript } from './compile-dev-typescript.js';
 
 const CANDIDATE_EXTENSIONS = ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs'];
 const TS_EXTENSIONS = new Set(['.ts', '.mts', '.cts', '.tsx']);
@@ -57,6 +60,20 @@ const JS_TO_TS_EXT_MAP: Record<string, string> = {
 
 const TS_HOOKS_SYMBOL = Symbol.for('minahasa.ts-hooks.registered');
 const CACHE_BUST_PARAM = '__minahasa_v';
+const activeCompilations = new Map<string, ReadonlyMap<string, string> | undefined>();
+const latestCompilations = new Map<string, ReadonlyMap<string, string>>();
+
+function getCompiledSource(url: string): string | undefined {
+  const parsed = new URL(url);
+  const version = parsed.searchParams.get(CACHE_BUST_PARAM);
+  if (!version) return undefined;
+  parsed.search = '';
+  const entry = version.slice(version.indexOf(':') + 1);
+  const sources = activeCompilations.has(version)
+    ? activeCompilations.get(version)
+    : latestCompilations.get(entry);
+  return sources?.get(parsed.href);
+}
 
 interface ResolveContext {
   parentURL?: string | undefined;
@@ -295,10 +312,16 @@ function ensureTsHooks(): void {
         return loaded;
       }
 
-      if (
-        (loaded.format === 'module-typescript' || loaded.format === 'commonjs-typescript') &&
-        typeof mod.stripTypeScriptTypes === 'function'
-      ) {
+      if (loaded.format === 'module-typescript' || loaded.format === 'commonjs-typescript') {
+        const compiled = getCompiledSource(url);
+        if (compiled !== undefined) {
+          return {
+            format: loaded.format === 'module-typescript' ? 'module' : 'commonjs',
+            source: compiled,
+            shortCircuit: true,
+          };
+        }
+        if (typeof mod.stripTypeScriptTypes !== 'function') return loaded;
         const filePath = fileURLToPath(url);
         const source = decodeLoadedSource(loaded.source, url);
         const transformed = mod.stripTypeScriptTypes(source, {
@@ -463,18 +486,24 @@ function findVirtualHostsExport(
  */
 async function importFreshUniversalModule(filePath: string): Promise<Record<string, unknown>> {
   const ext = extname(filePath).toLowerCase();
+  const isTypeScript = TS_EXTENSIONS.has(ext);
+  const compiled = isTypeScript ? await compileDevTypeScript(process.cwd()) : undefined;
 
   ensureTsHooks();
   clearConsumerRequireCache(filePath);
 
   const entryUrl = pathToFileURL(filePath);
-  entryUrl.searchParams.set(
-    CACHE_BUST_PARAM,
-    `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  );
+  const entry = entryUrl.href;
+  const version = `${randomUUID()}:${entry}`;
+  entryUrl.searchParams.set(CACHE_BUST_PARAM, version);
+  activeCompilations.set(version, compiled);
 
   try {
-    return await nativeImport(entryUrl.href);
+    const imported = await nativeImport(entryUrl.href);
+    // Dynamic imports can run after startup. Keep the newest output for each entry.
+    if (compiled) latestCompilations.set(entry, compiled);
+    else latestCompilations.delete(entry);
+    return imported;
   } catch (error: unknown) {
     const err = error as { code?: string };
 
@@ -484,7 +513,15 @@ async function importFreshUniversalModule(filePath: string): Promise<Record<stri
       );
     }
 
+    if (isTypeScript && !compiled && error instanceof SyntaxError) {
+      throw new MinahasaError(
+        `Cannot load TypeScript entry ${filePath}: ${error.message}. For decorators or other compiler options, install TypeScript in the project and provide tsconfig.json.`,
+        { cause: error },
+      );
+    }
     throw error;
+  } finally {
+    activeCompilations.delete(version);
   }
 }
 
