@@ -28,6 +28,8 @@ Register `/readyz`, `/livez`, or `/health` explicitly in your application. Use t
 
 The underlying server can enter drain mode, making its readiness handler return 503 while existing requests continue. Its `close({ timeout })` waits for active connections and reports whether connections were forced closed. Valid close timeouts range from 0 to 2147483647 ms; `close()` without a timeout waits without that deadline. These operations are not exposed through the CLI host entry point.
 
+To stop HTTP and release application resources, call `app.shutdown()` in standalone mode or register `onShutdown` with `defineApp()` in the CLI entry point. Minahasa waits for active handlers before running the cleanup. See [Server Lifecycle & Events](./server-lifecycle.md).
+
 ## HTTP Limits & Request Logging
 
 ### Body Size & Socket Timeouts

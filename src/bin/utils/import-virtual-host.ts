@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { AppDefinition } from '../../app-definition.js';
 import { VirtualHost } from '../../vhost.js';
 import { MinahasaError } from '../../errors.js';
 import { compileDevTypeScript } from './compile-dev-typescript.js';
@@ -422,16 +423,18 @@ function isVirtualHostInstance(value: unknown): value is VirtualHost {
 }
 
 /**
- * Memvalidasi bahwa kandidat adalah non-empty plain object yang seluruh
- * nilai propertinya merupakan instance `VirtualHost`.
+ * Validates a plain object whose values are all virtual hosts.
  */
-function extractVirtualHostMap(candidate: unknown): Record<string, VirtualHost> | undefined {
+function extractVirtualHostMap(
+  candidate: unknown,
+  allowEmpty = false,
+): Record<string, VirtualHost> | undefined {
   if (!isPlainObject(candidate) || isVirtualHostInstance(candidate)) {
     return undefined;
   }
 
   const entries = Object.entries(candidate);
-  if (entries.length === 0) {
+  if (!allowEmpty && entries.length === 0) {
     return undefined;
   }
 
@@ -447,30 +450,26 @@ function extractVirtualHostMap(candidate: unknown): Record<string, VirtualHost> 
   return virtualHosts;
 }
 
-/**
- * Memeriksa `export default` berupa object berisi instance `VirtualHost`
- * (`export default { localhost, devTunnelHost }` / `module.exports = { ... }`)
- * maupun named exports (`export { localhost, devTunnelHost }`).
- */
-function findVirtualHostsExport(
-  mod: Record<string, unknown>,
-): Record<string, VirtualHost> | undefined {
-  const result: Record<string, VirtualHost> = {};
+function extractAppDefinition(candidate: unknown): AppDefinition | undefined {
+  if (!isPlainObject(candidate)) return undefined;
+
+  const vhosts = extractVirtualHostMap(candidate['vhosts'], true);
+  if (!vhosts) return undefined;
+  const onShutdown = candidate['onShutdown'];
+  if (onShutdown === undefined) return { vhosts };
+  if (typeof onShutdown !== 'function') throw new MinahasaError('onShutdown must be a function.');
+  return { vhosts, onShutdown: onShutdown as NonNullable<AppDefinition['onShutdown']> };
+}
+
+function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefined {
   const modDefault = mod['default'];
+  const interopDefault = isPlainObject(modDefault) ? modDefault['default'] : undefined;
+  const definition = extractAppDefinition(modDefault) ?? extractAppDefinition(interopDefault);
+  if (definition) return definition;
 
-  // 1. Cek export default langsung (`export default { ... }` atau `module.exports = { ... }`)
-  const directMap = extractVirtualHostMap(modDefault);
-  if (directMap) {
-    Object.assign(result, directMap);
-  } else if (isPlainObject(modDefault) && 'default' in modDefault) {
-    // 2. Cek interop CJS hasil kompilasi TypeScript/Babel (`exports.default = { ... }`)
-    const interopMap = extractVirtualHostMap(modDefault['default']);
-    if (interopMap) {
-      Object.assign(result, interopMap);
-    }
-  }
+  const directMap = extractVirtualHostMap(modDefault) ?? extractVirtualHostMap(interopDefault);
+  const result: Record<string, VirtualHost> = { ...directMap };
 
-  // 3. Cek named exports (`export { localhost, devTunnelHost }` / `export const localhost = ...`)
   for (const [key, exportedValue] of Object.entries(mod)) {
     if (key === 'default' || key === '__esModule') continue;
     if (isVirtualHostInstance(exportedValue)) {
@@ -478,7 +477,8 @@ function findVirtualHostsExport(
     }
   }
 
-  return Object.keys(result).length > 0 ? result : undefined;
+  if (Object.keys(result).length === 0) return undefined;
+  return { vhosts: result };
 }
 
 /**
@@ -526,14 +526,10 @@ async function importFreshUniversalModule(filePath: string): Promise<Record<stri
 }
 
 /**
- * Mengembalikan fungsi loader `() => Promise<Record<string, VirtualHost> | undefined>`
- * untuk mendeteksi instance `VirtualHost` dari `export default` maupun named exports.
- * Setiap pemanggilan akan melewati cache sehingga aman dipanggil berulang kali oleh watcher.
+ * Loads the entry point with a fresh module graph on each call.
  */
-export function createVirtualHostDetector(
-  entryPointPath: string,
-): () => Promise<Record<string, VirtualHost> | undefined> {
-  return async (): Promise<Record<string, VirtualHost> | undefined> => {
+export function createAppLoader(entryPointPath: string): () => Promise<AppDefinition | undefined> {
+  return async () => {
     const resolvedFile = resolveEntryFile(entryPointPath);
 
     if (!resolvedFile) {
@@ -542,6 +538,6 @@ export function createVirtualHostDetector(
 
     const loadedModule = await importFreshUniversalModule(resolvedFile);
 
-    return findVirtualHostsExport(loadedModule);
+    return findAppDefinition(loadedModule);
   };
 }

@@ -6,7 +6,7 @@ import type { VirtualHost } from '../../vhost.js';
 import { MinahasaError } from '../../errors.js';
 import { existsSync } from 'node:fs';
 import { VHostManager } from '../../vhost-manager.js';
-import { createVirtualHostDetector } from '../utils/import-virtual-host.js';
+import { createAppLoader } from '../utils/import-virtual-host.js';
 
 function getOutputDirectory(entryPath: string): string {
   let directory = dirname(entryPath);
@@ -46,43 +46,38 @@ async function generateOpenapi(): Promise<void> {
     throw new Error('Build the project first and pass the path to a compiled .js entry point.');
   }
 
-  const detectVirtualHosts = createVirtualHostDetector(entryPoint);
-  const vhosts = await detectVirtualHosts();
+  const loadApp = createAppLoader(entryPoint);
+  const definition = await loadApp();
 
-  if (!vhosts) {
+  if (!definition) {
     const resolvedEntryPoint = path.resolve(entryPoint);
 
     throw new MinahasaError(`Entry file not exporting virtual hosts. File: ${resolvedEntryPoint}`);
   }
 
-  const vHostManager = new VHostManager();
+  try {
+    const manager = new VHostManager();
+    for (const vhost of Object.values(definition.vhosts)) manager.add(vhost);
 
-  for (const vhost of Object.values(vhosts)) {
-    vHostManager.add(vhost);
-  }
+    const app = new Minahasa({ trustProxy: true }, manager);
+    const documents = app.generateOpenapiDocuments();
+    if (documents.length === 0) throw new Error('No running virtual host has OpenAPI enabled.');
 
-  const app = new Minahasa(
-    {
-      trustProxy: true,
-    },
-    vHostManager,
-  );
-  const documents = app.generateOpenapiDocuments();
+    const directory = getOutputDirectory(entryPath);
+    const fileCounts = new Map<string, number>();
 
-  if (documents.length === 0) throw new Error('No running virtual host has OpenAPI enabled.');
+    for (const { host, document } of documents) {
+      const stem = getFileStem(host);
+      const count = (fileCounts.get(stem) ?? 0) + 1;
+      fileCounts.set(stem, count);
+      const filename = count === 1 ? `${stem}.json` : `${stem}~${count}.json`;
+      const destination = join(directory, filename);
 
-  const directory = getOutputDirectory(entryPath);
-  const fileCounts = new Map<string, number>();
-
-  for (const { host, document } of documents) {
-    const stem = getFileStem(host);
-    const count = (fileCounts.get(stem) ?? 0) + 1;
-    fileCounts.set(stem, count);
-    const filename = count === 1 ? `${stem}.json` : `${stem}~${count}.json`;
-    const destination = join(directory, filename);
-
-    await Openapi.writeDocument(document, destination);
-    console.log(`Generated ${destination}`);
+      await Openapi.writeDocument(document, destination);
+      console.log(`Generated ${destination}`);
+    }
+  } finally {
+    await definition.onShutdown?.();
   }
 }
 

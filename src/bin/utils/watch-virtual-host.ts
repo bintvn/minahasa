@@ -1,7 +1,5 @@
 import { existsSync, statSync, watch, type FSWatcher } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
-import type { VirtualHost } from '../../vhost.js';
-import { createVirtualHostDetector } from './import-virtual-host.js';
 
 const DEFAULT_DEBOUNCE_MS = 150;
 const DEFAULT_WATCH_EXTENSIONS = ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json'] as const;
@@ -24,11 +22,7 @@ export interface VirtualHostWatcherOptions {
   extensions?: readonly string[] | undefined;
   /** Exclude files and dirs. Default: ['node_modules', '.git', 'dist', 'build', '.turbo', 'coverage'] */
   ignoredDirs?: readonly string[] | undefined;
-  /** Called after reload success */
-  onReload: (
-    virtualHosts: Record<string, VirtualHost>,
-    changedFiles: readonly string[],
-  ) => void | Promise<void>;
+  onReload: (changedFiles: readonly string[]) => void | Promise<void>;
   onError?: ((error: Error, changedFiles: readonly string[]) => void) | undefined;
   /** AbortSignal opsional untuk menghentikan watcher secara otomatis */
   signal?: AbortSignal | undefined;
@@ -39,8 +33,8 @@ export interface VirtualHostWatcher {
   readonly watchDir: string;
   /** Manually reload virtual hosts */
   reload: (changedFiles?: readonly string[]) => Promise<void>;
-  /** Stop watcher */
-  close: () => void;
+  /** Stop watching and wait for a reload already in progress. */
+  close: () => Promise<void>;
 }
 
 function resolveWatchDirectory(entryPointPath: string, customWatchDir?: string): string {
@@ -94,8 +88,7 @@ function toError(err: unknown): Error {
 }
 
 /**
- * Memantau perubahan file pada direktori consumer dan memuat ulang
- * seluruh `VirtualHost` secara fresh tanpa cache.
+ * Watches the consumer directory and serializes reloads.
  */
 export function watchVirtualHosts(
   entryPointPath: string,
@@ -107,17 +100,15 @@ export function watchVirtualHosts(
     (options.extensions ?? DEFAULT_WATCH_EXTENSIONS).map(normalizeExtension),
   );
   const ignoredDirs = new Set(options.ignoredDirs ?? DEFAULT_IGNORED_DIRS);
-  const detectVirtualHosts = createVirtualHostDetector(entryPointPath);
-
   const pendingFiles = new Set<string>();
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-  let isReloading = false;
+  let activeReload: Promise<void> | undefined;
   let hasQueuedReload = false;
   let isClosed = false;
 
-  const executeReload = async (manualFiles?: readonly string[]): Promise<void> => {
+  const executeReload = (manualFiles?: readonly string[]): Promise<void> => {
     if (isClosed) {
-      return;
+      return Promise.resolve();
     }
 
     if (manualFiles) {
@@ -126,39 +117,27 @@ export function watchVirtualHosts(
       }
     }
 
-    if (isReloading) {
+    if (activeReload) {
       hasQueuedReload = true;
-      return;
+      return activeReload;
     }
 
-    isReloading = true;
     const changedFiles = Array.from(pendingFiles);
     pendingFiles.clear();
 
-    try {
-      const virtualHosts = await detectVirtualHosts();
-
-      if (!virtualHosts) {
-        throw new Error(
-          `Tidak ditemukan export default berisi instance VirtualHost pada "${entryPointPath}".`,
-        );
-      }
-
-      if (!isClosed) {
-        await options.onReload(virtualHosts, changedFiles);
-      }
-    } catch (error: unknown) {
-      if (!isClosed && options.onError) {
-        options.onError(toError(error), changedFiles);
-      }
-    } finally {
-      isReloading = false;
-
-      if (!isClosed && (hasQueuedReload || pendingFiles.size > 0)) {
-        hasQueuedReload = false;
-        void executeReload();
-      }
-    }
+    activeReload = Promise.resolve()
+      .then(() => {
+        if (!isClosed) return options.onReload(changedFiles);
+      })
+      .catch((error: unknown) => options.onError?.(toError(error), changedFiles))
+      .finally(() => {
+        activeReload = undefined;
+        if (!isClosed && (hasQueuedReload || pendingFiles.size > 0)) {
+          hasQueuedReload = false;
+          void executeReload();
+        }
+      });
+    return activeReload;
   };
 
   const scheduleReload = (relativeFile: string): void => {
@@ -197,7 +176,7 @@ export function watchVirtualHosts(
     }
   });
 
-  const close = (): void => {
+  const stop = (): void => {
     if (isClosed) {
       return;
     }
@@ -212,21 +191,24 @@ export function watchVirtualHosts(
     watcher.close();
 
     if (options.signal) {
-      options.signal.removeEventListener('abort', close);
+      options.signal.removeEventListener('abort', stop);
     }
   };
 
   if (options.signal) {
     if (options.signal.aborted) {
-      close();
+      stop();
     } else {
-      options.signal.addEventListener('abort', close, { once: true });
+      options.signal.addEventListener('abort', stop, { once: true });
     }
   }
 
   return {
     watchDir,
     reload: executeReload,
-    close,
+    async close() {
+      stop();
+      await activeReload;
+    },
   };
 }

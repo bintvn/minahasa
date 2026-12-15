@@ -1,10 +1,10 @@
 import path, { resolve } from 'node:path';
 import type { Command } from 'commander';
 import { MinahasaError } from '../../errors.js';
-import { createVirtualHostDetector } from '../utils/import-virtual-host.js';
+import { createAppLoader } from '../utils/import-virtual-host.js';
 import { VHostManager } from '../../vhost-manager.js';
 import Minahasa, { type MinahasaConfig, minahasaDefaultOptions } from '../../client.js';
-import { watchVirtualHosts } from '../utils/watch-virtual-host.js';
+import { watchVirtualHosts, type VirtualHostWatcher } from '../utils/watch-virtual-host.js';
 import { printBanner } from '../utils/print-banner.util.js';
 import { existsSync } from 'node:fs';
 import { importFunction } from '../utils/import-user-config.js';
@@ -47,23 +47,7 @@ export function registerDevCommand(program: Command): void {
       process.env['MINAHASA_LISTEN_PORT'] = String(port);
       process.env['MINAHASA_LISTEN_HOST'] = String(host);
 
-      const detectVirtualHosts = createVirtualHostDetector(entryPoint);
-      const vhosts = await detectVirtualHosts();
-
-      if (!vhosts) {
-        const resolvedEntryPoint = path.resolve(entryPoint);
-
-        throw new MinahasaError(
-          `Entry file not exporting virtual hosts. File: ${resolvedEntryPoint}`,
-        );
-      }
-
       const vHostManager = new VHostManager();
-
-      for (const vhost of Object.values(vhosts)) {
-        vHostManager.add(vhost);
-      }
-
       const app = new Minahasa(
         {
           ...userConfig,
@@ -73,34 +57,77 @@ export function registerDevCommand(program: Command): void {
         vHostManager,
       );
 
-      const watcher = watchVirtualHosts(entryPoint, {
-        onReload: (updatedVHosts, changedFiles) => {
-          vHostManager.clear();
+      const loadApp = createAppLoader(entryPoint);
+      const initial = await loadApp();
+      if (!initial) {
+        const resolvedEntryPoint = path.resolve(entryPoint);
+        throw new MinahasaError(
+          `Entry file not exporting virtual hosts. File: ${resolvedEntryPoint}`,
+        );
+      }
 
-          for (const vhost of Object.values(updatedVHosts)) {
-            vHostManager.add(vhost);
-          }
-
-          console.log(
-            `Reloaded ${Object.keys(updatedVHosts).length} VirtualHost(s):`,
-            changedFiles,
-          );
-        },
-        onError: (error) => {
-          console.error('Failed to reload VirtualHost:', error.message);
-        },
+      let current = initial;
+      const stopWatching = new AbortController();
+      let watcher: VirtualHostWatcher | undefined;
+      app.enableShutdownSignals(() => stopWatching.abort());
+      app.on('shutdown', async (signal) => {
+        try {
+          await watcher?.close();
+        } finally {
+          await current.onShutdown?.(signal);
+        }
       });
 
-      app.on('shutdown', () => {
-        console.log(`Shutting down watcher...`);
-        watcher.close();
-        console.log(`Shutting down watcher... Done`);
-      });
+      try {
+        for (const vhost of Object.values(current.vhosts)) vHostManager.add(vhost);
 
-      app.on('ready', (port) => {
-        printBanner(app.hosts, port);
-      });
+        watcher = watchVirtualHosts(entryPoint, {
+          signal: stopWatching.signal,
+          onReload: async (changedFiles) => {
+            const next = await loadApp();
+            if (!next)
+              throw new MinahasaError('Reloaded entry file does not export virtual hosts.');
 
-      await app.listen();
+            if (stopWatching.signal.aborted) {
+              await next.onShutdown?.();
+              return;
+            }
+
+            try {
+              const manager = new VHostManager();
+              for (const vhost of Object.values(next.vhosts)) manager.add(vhost);
+              app.replaceVirtualHosts(manager);
+            } catch (error) {
+              try {
+                await next.onShutdown?.();
+              } catch (cleanupError) {
+                console.error('Error cleaning up rejected application:', cleanupError);
+              }
+              throw error;
+            }
+
+            const previous = current;
+            current = next;
+            console.log(
+              `Reloaded ${Object.keys(next.vhosts).length} VirtualHost(s):`,
+              changedFiles,
+            );
+            if (previous.onShutdown) {
+              await app.waitForHandlers(Object.values(previous.vhosts));
+              await previous.onShutdown();
+            }
+          },
+          onError: (error) => {
+            console.error('Failed to reload VirtualHost:', error.message);
+          },
+        });
+
+        app.on('ready', (port) => printBanner(app.hosts, port));
+        await app.listen();
+      } catch (error) {
+        stopWatching.abort();
+        await app.shutdown();
+        throw error;
+      }
     });
 }

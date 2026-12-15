@@ -8,6 +8,8 @@ Run the command from the application root. Create `src/minahasa.ts` for a TypeSc
 
 Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener.
 
+Use [`defineApp()`](./server-lifecycle.md#cli-applications) to export virtual hosts together with a cleanup callback.
+
 Follow the [minimal setup](./getting-started.md#minimal-setup) to register routes on a `Router`, mount it on a `VirtualHost`, and export the host collection. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
 
 ## JavaScript entry points

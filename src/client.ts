@@ -72,9 +72,11 @@ class Minahasa {
   private server: Server | null = null;
   private pendingListen: Promise<Server> | null = null;
   private pendingClose: Promise<CloseResult> | null = null;
+  private shutdownPromise: Promise<void> | null = null;
+  private shuttingDown = false;
   private readonly sockets = new Set<Socket>();
+  private readonly activeHandlers = new Map<VirtualHost, Set<Promise<void>>>();
   private draining = false;
-  private _isShuttingDown = false;
   public readonly listeningPort: number = minahasaDefaultOptions.port;
   public readonly listeningHost: string = minahasaDefaultOptions.host;
   private _signalHandler: ((signal: NodeJS.Signals) => void) | undefined;
@@ -146,7 +148,7 @@ class Minahasa {
   public on<K extends MinahasaEventName>(event: K, listener: MinahasaEventListener<K>): () => void {
     this._listeners[event].add(listener);
 
-    if (event === 'shutdown') this._attachShutdownSignals();
+    if (event === 'shutdown') this.enableShutdownSignals();
 
     return () => this.off(event, listener);
   }
@@ -219,11 +221,12 @@ class Minahasa {
     }
   }
 
-  private _attachShutdownSignals(): void {
+  /** @internal */
+  public enableShutdownSignals(beforeShutdown?: () => void): void {
     if (this._signalHandler !== undefined) return;
 
     this._signalHandler = (signal: NodeJS.Signals) => {
-      void this._handleShutdown(signal);
+      void this._handleShutdown(signal, beforeShutdown);
     };
 
     process.once('SIGINT', this._signalHandler);
@@ -239,20 +242,44 @@ class Minahasa {
     this._signalHandler = undefined;
   }
 
-  private async _handleShutdown(signal: NodeJS.Signals): Promise<void> {
-    if (this._isShuttingDown) return;
-    this._isShuttingDown = true;
-    this._detachShutdownSignals();
+  private async _handleShutdown(
+    signal: NodeJS.Signals,
+    beforeShutdown?: () => void,
+  ): Promise<void> {
+    if (this.shutdownPromise) return;
 
     console.log(`\nReceived ${signal}.`);
     console.log('Starting graceful shutdown...');
 
     try {
-      await this.emit('shutdown', signal);
-    } finally {
-      await this.close();
+      try {
+        beforeShutdown?.();
+      } finally {
+        await this.shutdown(signal);
+      }
       console.log('Starting graceful shutdown... Done');
+    } catch (error) {
+      console.error('Graceful shutdown failed:', error);
+      process.exitCode = 1;
     }
+  }
+
+  public shutdown(signal?: NodeJS.Signals): Promise<void> {
+    if (this.shutdownPromise) return this.shutdownPromise;
+    this.shuttingDown = true;
+    this.shutdownPromise = (async () => {
+      await this.close();
+      await this.waitForHandlers();
+      await this.emit('shutdown', signal);
+    })().finally(() => {
+      this.shuttingDown = false;
+    });
+    return this.shutdownPromise;
+  }
+
+  /** @internal */
+  public async waitForHandlers(hosts = [...this.activeHandlers.keys()]): Promise<void> {
+    await Promise.allSettled(hosts.flatMap((host) => [...(this.activeHandlers.get(host) ?? [])]));
   }
 
   public beginDrain(): void {
@@ -312,17 +339,10 @@ class Minahasa {
     });
   }
 
-  public async listen(): Promise<Server> {
-    if (this.pendingClose) await this.pendingClose;
-    if (this.pendingListen) return this.pendingListen;
-    if (this.server) return this.server;
-
-    this.draining = false;
-    this._isShuttingDown = false;
-
+  private prepareVirtualHosts(manager: VHostManager): void {
     let defaultVhost: VirtualHost | undefined;
 
-    for (const host of this.vhostManager.list()) {
+    for (const host of manager.list()) {
       if (host.isRunning) host.prepareOpenapi();
       if (defaultVhost && host.isDefault)
         throw new MinahasaError(
@@ -332,6 +352,24 @@ class Minahasa {
     }
 
     if (!defaultVhost) throw new MinahasaError(`No default virtual host detected.`);
+  }
+
+  /** @internal */
+  public replaceVirtualHosts(manager: VHostManager): void {
+    this.prepareVirtualHosts(manager);
+    this.vhostManager = manager;
+  }
+
+  public async listen(): Promise<Server> {
+    if (this.pendingClose) await this.pendingClose;
+    if (this.shuttingDown) throw new MinahasaError('Cannot listen while shutdown is in progress.');
+    if (this.pendingListen) return this.pendingListen;
+    if (this.server) return this.server;
+
+    this.draining = false;
+    this.shutdownPromise = null;
+    if (this._listeners.shutdown.size > 0) this.enableShutdownSignals();
+    this.prepareVirtualHosts(this.vhostManager);
 
     const { connectionsCheckingInterval, headersTimeout, requestTimeout } = this.config.http;
     const defaultCheckInterval = 30_000;
@@ -504,7 +542,16 @@ class Minahasa {
         () => matchedVHost.findEndpoint(request.method ?? 'GET', request.path)?.maxBodyBytes,
       );
 
-      await matchedVHost.handle(request, response);
+      const handler = matchedVHost.handle(request, response);
+      const handlers = this.activeHandlers.get(matchedVHost) ?? new Set<Promise<void>>();
+      this.activeHandlers.set(matchedVHost, handlers);
+      handlers.add(handler);
+      try {
+        await handler;
+      } finally {
+        handlers.delete(handler);
+        if (handlers.size === 0) this.activeHandlers.delete(matchedVHost);
+      }
     } catch (error) {
       const isClientError = isRequestBodyError(error) || error instanceof FileNotFoundError;
 

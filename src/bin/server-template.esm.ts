@@ -50,16 +50,21 @@ export function serverTemplate(config: MinahasaConfig, format: 'esm' | 'cjs'): s
   const imports =
     format === 'esm'
       ? `import Minahasa, { printBanner, VHostManager } from 'minahasa';
-import vhosts from './minahasa.js';`
+import entry from './minahasa.js';`
       : `const { Minahasa, printBanner, VHostManager } = require('minahasa');
-const vhosts = require('./minahasa.js');`;
-  const start = format === 'esm' ? 'await app.listen();' : 'module.exports = app.listen();';
+const entry = require('./minahasa.js');`;
+  const start = format === 'esm' ? 'await startup;' : 'module.exports = startup;';
 
   return `${imports}
 
 const vHostManager = new VHostManager();
+const exported = entry.__esModule === true && entry.default ? entry.default : entry;
+const hostsPrototype = exported.vhosts && Object.getPrototypeOf(exported.vhosts);
+const definition = hostsPrototype === Object.prototype || hostsPrototype === null
+  ? exported
+  : { vhosts: exported };
 
-for (const vhost of Object.values(vhosts)) {
+for (const vhost of Object.values(definition.vhosts)) {
   vHostManager.add(vhost);
 }
 
@@ -78,8 +83,12 @@ app.on('ready', (port) => {
   printBanner(app.hosts, port);
 });
 
-app.on('shutdown', () => {});
+app.on('shutdown', (signal) => definition.onShutdown?.(signal));
 
+const startup = app.listen().catch(async (error) => {
+  await app.shutdown();
+  throw error;
+});
 ${start}
 `;
 }

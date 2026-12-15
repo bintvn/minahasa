@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Register typed resource cleanup for CLI applications with `defineApp({ vhosts, onShutdown })`. Standalone applications can call `app.shutdown()` to drain HTTP and await their shutdown listeners.
+- Use TypeORM in the advanced example. Register entities from all modules before initializing the MySQL data source, then close the pool during graceful shutdown.
+
+### Changed
+
+- **Breaking** — The `shutdown` event now runs after the HTTP listener closes and active request handlers finish. Move any work that must run before draining out of the shutdown listener.
+- During dev reload, run the old application's cleanup after its active handlers finish and clean up loaded replacements that are discarded. The OpenAPI CLI also runs cleanup when document generation finishes.
+
 ### Fixed
 
 - Fix Minahasa CLI not read user tsconfig.json
