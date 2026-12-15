@@ -146,9 +146,11 @@ export function rebaseProviderSchema(
   for (const { node, ref } of references) {
     const target = decodeURIComponent(ref.slice(1));
     let parent = target;
+
     while (parent && !relocated.has(parent)) parent = parent.slice(0, parent.lastIndexOf('/'));
 
     const destination = relocated.get(parent);
+
     if (destination) {
       const suffix = encodeURI(target.slice(parent.length)).replaceAll('#', '%23');
       node['$ref'] = `${destination}${suffix}`;
