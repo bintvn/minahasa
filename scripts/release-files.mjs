@@ -99,7 +99,19 @@ export function readReleaseDocs(tag) {
   const show = (file) => git('show', commit + ':' + file);
   const manifest = JSON.parse(show('package.json'));
   if (manifest.name !== 'minahasa' || versionTag(manifest.version) !== tag) {
-    throw new Error('The version in package.json at tag ' + tag + ' does not match.');
+    throw new Error(
+      'The package.json at tag ' +
+        tag +
+        ' (commit ' +
+        commit +
+        ') has name ' +
+        JSON.stringify(manifest.name) +
+        ' and version ' +
+        JSON.stringify(manifest.version) +
+        '; expected minahasa ' +
+        tag.slice(1) +
+        '. Check that the local tag matches the released commit.',
+    );
   }
   const guide = new Map();
   for (const file of git('ls-tree', '-r', '-z', '--name-only', commit, '--', guidePath)

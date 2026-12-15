@@ -40,7 +40,7 @@ Omit `--dry-run` to apply the rollover. The script archives the guide from `RELE
 
 1. Preview the release changes with `npm run release:prepare '--' NEXT_VERSION --dry-run`. Omit `--dry-run` to update the manifest and lockfile, move the release notes into a dated changelog entry, and promote the Next guide to Latest.
 2. Run the checks above, create the tarball with `npm pack`, and install it in a separate consumer project. Verify the package exports and CLI there.
-3. Publish the tested tarball to npm and verify the registry version. Push the matching Git tag and use the version's changelog entry as the GitHub release notes.
+3. Commit the release changes and verify that the release commit's `package.json` has the intended version. Create the matching Git tag on that commit and check it with `git show TAG:package.json` before pushing the commit and tag. Publish the tested tarball to npm, verify the registry version, and use the version's changelog entry as the GitHub release notes. If a local tag disagrees with the published tag, verify the remote tag and refresh the local tag before starting the next version.
 
 ## License
 
