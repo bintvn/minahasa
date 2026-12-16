@@ -76,6 +76,13 @@ class VirtualHostRouterManager {
 class VirtualHost {
   private _id: string;
   public readonly hosts: string[];
+  private readonly hostChangeListeners = new Set<() => void>();
+
+  /** @internal */
+  public onHostsChanged(listener: () => void): () => void {
+    this.hostChangeListeners.add(listener);
+    return () => this.hostChangeListeners.delete(listener);
+  }
   /** @internal */
   public readonly configuredHostname: string | undefined;
   public readonly isDefault: boolean;
@@ -103,7 +110,18 @@ class VirtualHost {
     const hostnames = [...fallbackHosts, ...rawHosts].map((host) => host.trim().toLowerCase());
 
     this.configuredHostname = hostnames.slice(fallbackHosts.length).find(Boolean);
-    this.hosts = Array.from(new Set(hostnames.filter(Boolean)));
+    this.hosts = new Proxy(Array.from(new Set(hostnames.filter(Boolean))), {
+      set: (hosts, key, value) => {
+        const result = Reflect.set(hosts, key, value);
+        for (const listener of this.hostChangeListeners) listener();
+        return result;
+      },
+      deleteProperty: (hosts, key) => {
+        const result = Reflect.deleteProperty(hosts, key);
+        for (const listener of this.hostChangeListeners) listener();
+        return result;
+      },
+    });
     this.xPoweredBy =
       options.xPoweredBy !== undefined ? options.xPoweredBy : minahasaDefaultOptions.xPoweredBy;
     this._running = options.autoStart ?? true;

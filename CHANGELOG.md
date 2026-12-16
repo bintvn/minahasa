@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Configure upstream connection limits across proxy mounts with a shared HTTP or HTTPS `agent`.
+
 - Load project `.env*` files into `process.env` with `envLoader` when `minahasa dev` starts. Existing application environment variables take precedence, and the startup banner lists the files loaded.
 - Register typed lifecycle callbacks for CLI applications with `defineApp({ vhosts, onStartup, onShutdown })`. The CLI awaits startup before constructing Minahasa or activating reloaded hosts. Standalone applications can call `app.shutdown()` to drain HTTP and await their shutdown listeners.
 - Use TypeORM in the advanced example. Register entities from all modules before initializing the MySQL data source, then close the pool during graceful shutdown.
@@ -21,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enable WebSocket upgrades per proxy mount with `ws: true`. Upgrade requests use the host's normal router and middleware, and proxied WebSockets disconnect on reload or shutdown.
 
 ### Changed
+
+- Index exact virtual host names for faster lookup while preserving wildcard and default selection.
 
 - **Breaking** — The `shutdown` event now runs after the HTTP listener closes and active request handlers finish. Move any work that must run before draining out of the shutdown listener.
 - During `minahasa dev` reloads, wait for active requests to finish and run the old application's `onShutdown()` before logging `Reloaded` and running the new application's `onStartup()`. New requests receive HTTP 503 while the application restarts. The CLI cleans up discarded replacements and attempts to restore the previous application if the new startup fails.

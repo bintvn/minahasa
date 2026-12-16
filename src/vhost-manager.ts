@@ -11,6 +11,8 @@ export type VHostManagerOptions = {
 
 export class VHostManager {
   private readonly vhosts: VirtualHost[] = [];
+  private readonly exactHosts = new Map<string, VirtualHost>();
+  private readonly hostSubscriptions = new Map<VirtualHost, () => void>();
   private readonly getFallbackNotFoundHandler: () => NotFoundHandler | null;
 
   constructor(options: VHostManagerOptions = {}) {
@@ -21,12 +23,14 @@ export class VHostManager {
     vHost.setId(this.generateId());
     this.checkDuplicateId(vHost);
     this.vhosts.push(vHost);
+    this.watchHosts(vHost);
   }
 
   public create(options: VHostOptions = {}): VirtualHost {
     const vhost = new VirtualHost(options, this.getFallbackNotFoundHandler);
     this.checkDuplicateId(vhost);
     this.vhosts.push(vhost);
+    this.watchHosts(vhost);
 
     return vhost;
   }
@@ -51,6 +55,15 @@ export class VHostManager {
       if (matches) this.vhosts.splice(i, 1);
     }
 
+    if (this.vhosts.length !== before) {
+      for (const [host, unsubscribe] of this.hostSubscriptions) {
+        if (!this.vhosts.includes(host)) {
+          unsubscribe();
+          this.hostSubscriptions.delete(host);
+        }
+      }
+      this.rebuildExactHosts();
+    }
     return this.vhosts.length !== before;
   }
 
@@ -60,9 +73,15 @@ export class VHostManager {
 
   public clear(): void {
     this.vhosts.length = 0;
+    for (const unsubscribe of this.hostSubscriptions.values()) unsubscribe();
+    this.hostSubscriptions.clear();
+    this.exactHosts.clear();
   }
 
   public resolve(hostname: string): VirtualHost | undefined {
+    const exact = this.exactHosts.get(hostname.toLowerCase());
+    if (exact) return exact;
+
     let wildcardMatch: VirtualHost | undefined;
     let catchAllMatch: VirtualHost | undefined;
     let defaultMatch: VirtualHost | undefined;
@@ -77,6 +96,25 @@ export class VHostManager {
     }
 
     return wildcardMatch ?? catchAllMatch ?? defaultMatch;
+  }
+
+  private watchHosts(host: VirtualHost): void {
+    if (!this.hostSubscriptions.has(host)) {
+      this.hostSubscriptions.set(
+        host,
+        host.onHostsChanged(() => this.rebuildExactHosts()),
+      );
+    }
+    this.rebuildExactHosts();
+  }
+
+  private rebuildExactHosts(): void {
+    this.exactHosts.clear();
+    for (const host of this.vhosts) {
+      for (const pattern of host.hosts) {
+        if (!this.exactHosts.has(pattern)) this.exactHosts.set(pattern, host);
+      }
+    }
   }
 
   private checkDuplicateId(vhost: VirtualHost) {

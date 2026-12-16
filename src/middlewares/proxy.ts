@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { request as requestHttp, type IncomingMessage, type OutgoingHttpHeaders } from 'node:http';
-import { request as requestHttps } from 'node:https';
+import {
+  request as requestHttp,
+  type Agent as HttpAgent,
+  type IncomingMessage,
+  type OutgoingHttpHeaders,
+} from 'node:http';
+import { request as requestHttps, type Agent as HttpsAgent } from 'node:https';
 import { isIP } from 'node:net';
 import { Readable, Transform, type Duplex } from 'node:stream';
 import { finished } from 'node:stream/promises';
@@ -12,6 +17,8 @@ import { getWebSocketHead, isWebSocketUpgrade, pipeWebSocket } from '../websocke
 export type ProxyOptions = {
   /** Forward WebSocket upgrades through this mount. Defaults to false. */
   ws?: boolean;
+  /** Shared HTTP or HTTPS agent controlling upstream connection limits. */
+  agent?: HttpAgent | HttpsAgent;
   /** Continue the Minahasa pipeline if this returns false. */
   filter?: (request: MinahasaRequest) => boolean | Promise<boolean>;
   /** Remove the matched path prefix, including its router mount. Defaults to false. */
@@ -135,9 +142,10 @@ async function forward(
   timeoutMs: number,
   bodyLimit: number | undefined,
   webSocketHead: Buffer | undefined,
+  agent: HttpAgent | HttpsAgent | undefined,
 ): Promise<void> {
   const send = target.protocol === 'https:' ? requestHttps : requestHttp;
-  const upstream = send(target, { method: request.method, path, headers });
+  const upstream = send(target, { method: request.method, path, headers, agent });
   let incoming: IncomingMessage | undefined;
   let upload: Transform | undefined;
   let failed = false;
@@ -390,6 +398,7 @@ export function proxy(target: string | URL, options: ProxyOptions = {}): Request
       timeoutMs,
       bodyLimit,
       webSocketHead,
+      options.agent,
     );
   };
 }

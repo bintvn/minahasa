@@ -65,6 +65,25 @@ legacy.proxy('/', 'http://127.0.0.1:4400', {
 
 Minahasa processes proxy middleware in registration order, before the built-in OpenAPI endpoint and static directories. Use `filter` to reserve those paths when mounting a proxy at `/`. Proxy mounts use prefix matching and appear as middleware in request observations.
 
+## Limit upstream connections
+
+Pass a shared Node.js agent to proxy mounts to control upstream connection pools. Use an `https.Agent` for HTTPS targets.
+
+```ts
+import { Agent } from 'node:http';
+
+const agent = new Agent({
+  keepAlive: true,
+  maxSockets: 20,
+  maxTotalSockets: 100,
+  maxFreeSockets: 5,
+});
+web.proxy('/', 'http://127.0.0.1:4100', { agent });
+api.proxy('/', 'http://127.0.0.1:4200', { agent });
+```
+
+`maxSockets` applies per upstream origin and `maxTotalSockets` applies across origins using the same agent. Requests wait for an available socket and the proxy's `timeoutMs` includes that wait. Destroy an application-owned agent after shutting down its proxy mounts. Established WebSocket connections are detached from the HTTP agent pool after upgrade.
+
 ## WebSocket upgrades
 
 ```ts
