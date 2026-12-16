@@ -49,11 +49,11 @@ function configLiteral(value: unknown, property: string, ancestors: Set<object>)
 export function serverTemplate(config: MinahasaConfig, format: 'esm' | 'cjs'): string {
   const imports =
     format === 'esm'
-      ? `import Minahasa, { defineApp, printBanner, VHostManager } from 'minahasa';
+      ? `import Minahasa, { defineApp, printBanner, VHostManager, envLoader } from 'minahasa';
 import entry from './minahasa.js';`
-      : `const { Minahasa, defineApp, printBanner, VHostManager } = require('minahasa');
+      : `const { Minahasa, defineApp, printBanner, VHostManager, envLoader } = require('minahasa');
 const entry = require('./minahasa.js');`;
-  const start = format === 'esm' ? 'await startup;' : 'module.exports = startup;';
+  const start = format === 'esm' ? 'export default startup;' : 'module.exports = startup;';
 
   return `${imports}
 
@@ -65,16 +65,27 @@ const definition = defineApp(hostsPrototype === Object.prototype || hostsPrototy
 
 const startup = (async () => {
   let app;
+
   try {
+    const { loadedFiles } = envLoader({
+      nodeEnv: 'development',
+    });
+
+    printBanner(undefined, undefined, 'loading', true, loadedFiles);
+
     await definition.onStartup?.();
 
     const vHostManager = new VHostManager();
+  
     for (const vhost of Object.values(definition.vhosts)) {
       vHostManager.add(vhost);
     }
 
     const config = ${configLiteral(config, 'config', new Set())};
     const listenPort = process.env.MINAHASA_LISTEN_PORT;
+
+    printBanner(undefined, listenPort, 'loading', true, loadedFiles);
+
     app = new Minahasa(
       {
         ...config,
@@ -84,10 +95,13 @@ const startup = (async () => {
       vHostManager,
     );
 
-    app.on('ready', (port) => printBanner(app.hosts, port));
+    app.on('ready', (port) => printBanner(app.hosts, port, 'ready', true, loadedFiles));
+
     app.on('shutdown', (signal) => definition.onShutdown?.(signal));
 
-    return await app.listen();
+    await app.listen();
+
+    return app;
   } catch (error) {
     try {
       if (app) await app.shutdown();
@@ -98,6 +112,7 @@ const startup = (async () => {
     throw error;
   }
 })();
+
 ${start}
 `;
 }

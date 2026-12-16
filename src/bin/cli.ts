@@ -10,7 +10,9 @@ import { cli } from './utils/cli.utils.js';
 import { MinahasaError } from '../errors.js';
 import { styleText } from 'node:util';
 
-if (cli.isInteractive()) cli.clearScreen();
+const args = process.argv.slice(2);
+const command = args[0] === '--' ? args[1] : args[0];
+if (command !== 'dev' && cli.isInteractive()) cli.clearScreen();
 
 const version = getSelfVersion();
 const program = new Command('minahasa')
@@ -23,8 +25,6 @@ registerGenerateCommand(program);
 registerDevCommand(program);
 registerBuildCommand(program);
 registerStartCommand(program);
-
-const args = process.argv.slice(2);
 
 try {
   await program.parseAsync(args.length === 0 ? ['--help'] : args, { from: 'user' });

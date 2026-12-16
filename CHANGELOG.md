@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fix bug banner clear screen
 - Fix Minahasa CLI not read user tsconfig.json
 
 ## [0.0.8] - 2026-12-15

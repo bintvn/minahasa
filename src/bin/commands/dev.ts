@@ -10,7 +10,7 @@ import { printBanner } from '../utils/print-banner.util.js';
 import { existsSync } from 'node:fs';
 import { importFunction } from '../utils/import-user-config.js';
 import { styleText } from 'node:util';
-import { parsePort } from '../utils/cli.utils.js';
+import { cli, parsePort } from '../utils/cli.utils.js';
 import { envLoader } from '../../utils/env-loader.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
@@ -29,12 +29,16 @@ export function registerDevCommand(program: Command): void {
     .option('-p, --port <number>', 'Set the development listener port', parsePort)
     .option('-h, --host <string>', 'Set the development listener host')
     .action(async (options) => {
+      if (cli.isInteractive()) cli.clearScreen({ scrollback: true });
+
       process.env['NODE_ENV'] = 'development';
       process.env['MINAHASA_DEV'] = 'true';
 
-      printBanner(undefined, options.port, 'loading', true, undefined);
+      printBanner(undefined, options.port, 'loading', false, undefined);
 
-      const { loadedFiles } = envLoader();
+      const { loadedFiles } = envLoader({
+        nodeEnv: 'development',
+      });
 
       printBanner(undefined, options.port, 'loading', true, loadedFiles);
 
@@ -61,7 +65,7 @@ export function registerDevCommand(program: Command): void {
       const port = options.port ?? userConfig.port ?? minahasaDefaultOptions.port;
       const host = options.host ?? userConfig.host ?? minahasaDefaultOptions.host;
 
-      printBanner(undefined, port, 'loading', true, loadedFiles);
+      printBanner(undefined, port, 'loading', true, undefined);
 
       process.env['MINAHASA_LISTEN_PORT'] = String(port);
       process.env['MINAHASA_LISTEN_HOST'] = String(host);
