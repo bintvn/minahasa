@@ -21,6 +21,8 @@
     "guide/validation-and-openapi.md": "be13f0573380a1e3ccda34bd5bd7af9290b516eb1fe9e13337a7364f84ddc502",
     "guide/virtual-host-management.md": "bb8f9311498a5992e287faaa769b100f8ab7eb2c01684366966dd988408bcca0",
     "guide/virtual-hosts-and-routing.md": "b890a91129bc4f20f6629327b1b90278f9013b97e1eaad8b73a4728e5f1a75ad",
-    "sidebar.ts": "9a2239b3e43d69dfa3e591a88c35ad19218621d62acc0f5a79a1654ab6ee8989"
+    "sidebar.ts": "9a2239b3e43d69dfa3e591a88c35ad19218621d62acc0f5a79a1654ab6ee8989",
+    "theme/Layout.vue": "c4e5fbdba22f223393bc522f271542e5ca2c0b236097366154d857139b90f5fc",
+    "theme/style.css": "d82cd53ba46922060d4933220e712ed966780b16047a61699a43b2a88ec68455"
   }
 }

@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 export const root = resolve(import.meta.dirname, '..');
 export const versionsPath = 'docs/.vitepress/versions.json';
 export const latestSidebarPath = 'docs/.vitepress/sidebars/latest.ts';
+export const latestThemePath = 'docs/.vitepress/theme/latest';
 export const guidePath = 'docs/guide';
 export const nextPath = 'docs/next';
 
@@ -87,6 +88,12 @@ export function git(...args) {
   return execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+export function requireThemeLayout(theme, directory) {
+  if (!theme.has('Layout.vue')) {
+    throw new Error('Missing ' + directory + '/Layout.vue.');
+  }
+}
+
 export function readReleaseDocs(tag) {
   let commit;
   try {
@@ -113,17 +120,26 @@ export function readReleaseDocs(tag) {
         '. Check that the local tag matches the released commit.',
     );
   }
-  const guide = new Map();
-  for (const file of git('ls-tree', '-r', '-z', '--name-only', commit, '--', guidePath)
-    .toString()
-    .split('\0')
-    .filter(Boolean)) {
-    guide.set(file.slice(guidePath.length + 1), show(file));
+  function taggedTree(directory) {
+    const files = git('ls-tree', '-r', '-z', '--name-only', commit, '--', directory)
+      .toString()
+      .split('\0')
+      .filter(Boolean);
+    return new Map(files.map((file) => [file.slice(directory.length + 1), show(file)]));
   }
+  const guide = taggedTree(guidePath);
   if (!guide.has('getting-started.md') || !guide.has('changelog.md')) {
     throw new Error('The tag ' + tag + ' does not contain a complete guide.');
   }
-  return { guide, sidebar: show(latestSidebarPath), changelog: show('CHANGELOG.md') };
+  let theme = taggedTree(latestThemePath);
+  if (!theme.size && tag === 'v0.0.8') {
+    const archiveThemePath = 'docs/v0.0.8/theme';
+    theme = readTree(archiveThemePath);
+    requireThemeLayout(theme, archiveThemePath);
+  } else {
+    requireThemeLayout(theme, tag + ':' + latestThemePath);
+  }
+  return { guide, sidebar: show(latestSidebarPath), theme, changelog: show('CHANGELOG.md') };
 }
 
 export function guideFor(guide, sourcePrefix, destinationPrefix, changelogInclude) {
@@ -156,17 +172,19 @@ export function previewSidebar(content) {
   );
 }
 
-export function docsTree(guide, sidebar) {
+export function docsTree(guide, sidebar, theme) {
   return new Map([
     ['sidebar.ts', sidebar],
     ...[...guide].map(([file, content]) => ['guide/' + file, content]),
+    ...[...theme].map(([file, content]) => ['theme/' + file, content]),
   ]);
 }
 
-export function latestDocsTree(guide, sidebar, sourcePrefix = '') {
+export function latestDocsTree(guide, sidebar, theme, sourcePrefix = '') {
   return docsTree(
     guideFor(guide, sourcePrefix, '', '<!--@include: ../../CHANGELOG.md-->'),
     sidebar,
+    theme,
   );
 }
 

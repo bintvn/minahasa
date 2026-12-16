@@ -7,12 +7,14 @@ import {
   json,
   latestDocsTree,
   latestSidebarPath,
+  latestThemePath,
   nextPath,
   planTree,
   readReleaseDocs,
   readRequired,
   readTree,
   requireNewerVersion,
+  requireThemeLayout,
   versionTag,
   versionsPath,
 } from './release-files.mjs';
@@ -142,14 +144,19 @@ function run() {
 
   const currentGuide = readTree(guidePath);
   const currentSidebar = readRequired(latestSidebarPath);
+  const currentTheme = readTree(latestThemePath);
+  requireThemeLayout(currentTheme, latestThemePath);
 
   const preview = readTree(nextPath);
   const nextSidebar = preview.get('sidebar.ts');
   const nextGuide = new Map();
+  const nextTheme = new Map();
   for (const [file, content] of preview) {
     if (file.startsWith('guide/')) nextGuide.set(file.slice('guide/'.length), content);
+    else if (file.startsWith('theme/')) nextTheme.set(file.slice('theme/'.length), content);
     else if (file !== 'sidebar.ts') throw new Error('Unexpected file in Next docs: ' + file);
   }
+  requireThemeLayout(nextTheme, nextPath + '/theme');
   if (!nextSidebar || !nextGuide.has('getting-started.md') || !nextGuide.has('changelog.md')) {
     throw new Error('Next docs need a sidebar, Getting Started guide and changelog.');
   }
@@ -157,12 +164,12 @@ function run() {
   let base = nextBase;
   if (base === undefined) {
     const released = readReleaseDocs(current);
-    base = docsHashes(latestDocsTree(released.guide, released.sidebar));
+    base = docsHashes(latestDocsTree(released.guide, released.sidebar, released.theme));
   }
   const merged = mergeDocs(
     base,
-    latestDocsTree(currentGuide, currentSidebar),
-    latestDocsTree(nextGuide, nextSidebar, '/next'),
+    latestDocsTree(currentGuide, currentSidebar, currentTheme),
+    latestDocsTree(nextGuide, nextSidebar, nextTheme, '/next'),
   );
   if (!merged.has('guide/getting-started.md') || !merged.has('guide/changelog.md')) {
     throw new Error('Latest docs need a Getting Started guide and changelog after promotion.');
@@ -176,12 +183,15 @@ function run() {
     return content.toString().replace(install, 'npm install minahasa@' + version);
   }
   const promoted = new Map();
+  const promotedTheme = new Map();
   for (const [file, content] of merged) {
     if (file.startsWith('guide/')) {
       promoted.set(
         file.slice('guide/'.length),
         file.endsWith('.md') ? Buffer.from(updateInstall(content)) : content,
       );
+    } else if (file.startsWith('theme/')) {
+      promotedTheme.set(file.slice('theme/'.length), content);
     }
   }
   const readme = readRequired('README.md');
@@ -197,6 +207,7 @@ function run() {
     { file: latestSidebarPath, before: currentSidebar, after: merged.get('sidebar.ts') },
   ];
   planTree(changes, guidePath, currentGuide, promoted);
+  planTree(changes, latestThemePath, currentTheme, promotedTheme);
   planTree(changes, nextPath, preview, new Map());
   changes.push({
     file: versionsPath,

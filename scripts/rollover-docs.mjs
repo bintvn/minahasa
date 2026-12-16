@@ -10,6 +10,7 @@ import {
   json,
   latestDocsTree,
   latestSidebarPath,
+  latestThemePath,
   nextPath,
   planTree,
   previewSidebar,
@@ -17,6 +18,7 @@ import {
   readRequired,
   readTree,
   requireNewerVersion,
+  requireThemeLayout,
   treeDifferences,
   versionTag,
   versionsPath,
@@ -93,15 +95,17 @@ function run() {
     '/' + released,
     source.changelog.toString().trimEnd(),
   );
-  const archive = docsTree(archiveGuide, previewSidebar(source.sidebar));
+  const archive = docsTree(archiveGuide, previewSidebar(source.sidebar), source.theme);
 
   const latestGuide = readTree(guidePath);
   const latestSidebar = readRequired(latestSidebarPath);
+  const latestTheme = readTree(latestThemePath);
+  requireThemeLayout(latestTheme, latestThemePath);
   if (!latestGuide.has('getting-started.md') || !latestGuide.has('changelog.md')) {
     throw new Error('Latest docs need a Getting Started guide and changelog.');
   }
   const nextGuide = guideFor(latestGuide, '', '/next', '<!--@include: ../../../CHANGELOG.md-->');
-  const preview = docsTree(nextGuide, previewSidebar(latestSidebar));
+  const preview = docsTree(nextGuide, previewSidebar(latestSidebar), latestTheme);
 
   const currentArchive = readTree(archivePath);
   if (currentArchive.size && treeDifferences(currentArchive, archive).length) {
@@ -117,7 +121,8 @@ function run() {
   const changes = [];
   planTree(changes, archivePath, currentArchive, archive);
   planTree(changes, nextPath, currentNext, preview);
-  const nextBase = versions.nextBase ?? docsHashes(latestDocsTree(latestGuide, latestSidebar));
+  const nextBase =
+    versions.nextBase ?? docsHashes(latestDocsTree(latestGuide, latestSidebar, latestTheme));
   changes.push({
     file: versionsPath,
     before: versionFile,

@@ -1,0 +1,367 @@
+.Layout {
+  --vp-c-brand-1: #a92336;
+  --vp-c-brand-2: #8d1b2c;
+  --vp-c-brand-3: #a92336;
+  --vp-c-brand-soft: #a9233614;
+  --vp-code-color: var(--vp-c-brand-1);
+  --vp-code-tab-active-bar-color: var(--vp-c-brand-1);
+  --minahasa-panel: #fbf7f7;
+  --minahasa-panel-header: #f2e8e9;
+  --minahasa-border: #e9dadd;
+  --minahasa-button: #a92336;
+  --minahasa-button-hover: #8d1b2c;
+}
+
+.dark .Layout {
+  --vp-c-brand-1: #ffa3ae;
+  --vp-c-brand-2: #ffc1c9;
+  --vp-c-brand-3: #ffa3ae;
+  --vp-c-brand-soft: #ffa3ae18;
+  --minahasa-panel: #211a1d;
+  --minahasa-panel-header: #2d2227;
+  --minahasa-border: #473138;
+  --minahasa-button: #b92d41;
+  --minahasa-button-hover: #a92336;
+}
+
+.Layout :deep(.minahasa-home) {
+  padding-top: clamp(36px, 7vw, 88px);
+}
+
+.Layout :deep(.minahasa-hero) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding-bottom: clamp(36px, 7vw, 84px);
+}
+
+.Layout :deep(.minahasa-intro h1) {
+  color: var(--vp-c-brand-1);
+  font-size: clamp(19px, 2.4vw, 25px);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.Layout :deep(.minahasa-intro .minahasa-headline) {
+  max-width: 11ch;
+  margin: 12px 0 16px;
+  color: var(--vp-c-text-1);
+  font-size: clamp(38px, 5.4vw, 66px);
+  font-weight: 760;
+  letter-spacing: -0.062em;
+  line-height: 1.03;
+}
+
+.Layout :deep(.minahasa-intro .minahasa-lead) {
+  max-width: 45ch;
+  margin: 0;
+  color: var(--vp-c-text-2);
+  font-size: clamp(16px, 1.6vw, 19px);
+  line-height: 1.65;
+}
+
+.Layout :deep(.minahasa-actions p) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 24px 0 16px;
+}
+
+.Layout :deep(.minahasa-actions a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 15px;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 8px;
+  background: var(--minahasa-panel);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.Layout :deep(.minahasa-actions a:hover) {
+  border-color: var(--vp-c-brand-1);
+}
+
+.Layout :deep(.minahasa-actions a:first-child) {
+  border-color: transparent;
+  background: var(--minahasa-button);
+  color: white;
+}
+
+.Layout :deep(.minahasa-actions a:first-child:hover) {
+  background: var(--minahasa-button-hover);
+}
+
+.Layout :deep(.minahasa-home a:focus-visible),
+.Layout :deep(.vp-doc button.copy:focus-visible) {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 3px;
+}
+
+.Layout :deep(.minahasa-install) {
+  max-width: 18rem;
+}
+
+.Layout :deep(.minahasa-home div[class*='language-']) {
+  margin: 0;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 8px;
+}
+
+.Layout :deep(.minahasa-home div[class*='language-'] pre) {
+  padding: 12px 0;
+}
+
+.Layout :deep(.minahasa-home div[class*='language-'] code) {
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.Layout :deep(.minahasa-home div[class*='language-'] span.lang) {
+  display: none;
+}
+
+.Layout :deep(.minahasa-install button.copy),
+.Layout :deep(.minahasa-demo-run button.copy) {
+  top: 5px;
+  right: 5px;
+  width: 32px;
+  height: 32px;
+  background-size: 14px;
+}
+
+.Layout :deep(.minahasa-home button.copy),
+.Layout :deep(.vp-doc button.copy:focus-visible) {
+  opacity: 1;
+}
+
+.Layout :deep(.minahasa-intro .minahasa-compatibility) {
+  margin: 12px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.Layout :deep(.minahasa-demo) {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 16px;
+  background: var(--minahasa-panel);
+  box-shadow: 0 16px 40px -32px var(--vp-c-brand-1);
+}
+
+.Layout :deep(.minahasa-demo-title) {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--minahasa-border);
+  background: var(--minahasa-panel-header);
+  color: var(--vp-c-text-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+}
+
+.Layout :deep(.minahasa-demo > div[class*='language-']) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.Layout :deep(.minahasa-demo > div[class*='language-'] pre) {
+  padding: 16px 0;
+}
+
+.Layout :deep(.minahasa-demo-run) {
+  padding: 12px 14px;
+  border-top: 1px solid var(--minahasa-border);
+  background: var(--minahasa-panel-header);
+  font-size: 13px;
+}
+
+.Layout :deep(.minahasa-demo-run p) {
+  margin: 0;
+  line-height: 1.65;
+}
+
+.Layout :deep(.minahasa-demo-run div[class*='language-']) {
+  margin: 8px 0;
+  background: var(--minahasa-panel);
+}
+
+.Layout :deep(.minahasa-section) {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--minahasa-border);
+}
+
+.Layout :deep(.minahasa-hero + .minahasa-section) {
+  margin-top: 0;
+}
+
+.Layout :deep(.minahasa-section h2) {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  font-size: clamp(23px, 3vw, 29px);
+}
+
+.Layout :deep(.minahasa-section h2 .header-anchor) {
+  top: 0;
+}
+
+.Layout :deep(.minahasa-flow),
+.Layout :deep(.minahasa-guides) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.Layout :deep(.minahasa-flow) {
+  padding-left: 1.5rem;
+}
+
+.Layout :deep(.minahasa-flow li) {
+  margin: 0;
+  padding-left: 3px;
+}
+
+.Layout :deep(.minahasa-flow li::marker) {
+  color: var(--vp-c-brand-1);
+  font-family: var(--vp-font-family-mono);
+}
+
+.Layout :deep(.minahasa-flow p),
+.Layout :deep(.minahasa-guides p) {
+  margin: 5px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.Layout :deep(.minahasa-guides article) {
+  position: relative;
+  padding: 17px 18px;
+  border: 1px solid var(--minahasa-border);
+  border-radius: 10px;
+  background: var(--minahasa-panel);
+}
+
+.Layout :deep(.minahasa-guides article:hover),
+.Layout :deep(.minahasa-guides article:focus-within) {
+  border-color: var(--vp-c-brand-1);
+}
+
+.Layout :deep(.minahasa-guides h3) {
+  margin: 0;
+  font-size: 17px;
+}
+
+.Layout :deep(.minahasa-guides h3 a) {
+  text-decoration: none;
+}
+
+.Layout :deep(.minahasa-guides h3 a:not(.header-anchor)::after) {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.Layout :deep(.minahasa-guides h3 .header-anchor) {
+  display: none;
+}
+
+.Layout :deep(.minahasa-guides h3 a:focus-visible) {
+  outline: none;
+}
+
+.Layout :deep(.minahasa-guides article:focus-within) {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.Layout :deep(.VPDoc .vp-doc h1) {
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.Layout :deep(.VPDoc .vp-doc h2) {
+  margin-top: 42px;
+  border-top-color: var(--minahasa-border);
+}
+
+.Layout :deep(.VPDoc .vp-doc div[class*='language-']),
+.Layout :deep(.VPDoc .vp-doc .vp-code-group .tabs) {
+  border: 1px solid var(--minahasa-border);
+}
+
+.Layout :deep(.VPDoc .vp-doc .vp-code-group div[class*='language-']) {
+  border-top: 0;
+}
+
+.Layout :deep(.vp-doc .custom-block) {
+  border-radius: 8px;
+}
+
+.Layout :deep(.VPDoc .vp-doc .custom-block) {
+  border-width: 1px 1px 1px 3px;
+  border-left-color: var(--vp-c-custom-block-info-text);
+}
+
+.Layout :deep(.VPDoc .vp-doc .custom-block.warning) {
+  border-left-color: var(--vp-c-warning-1);
+}
+
+.Layout :deep(.VPSidebarItem.level-1.is-active > .item) {
+  margin-left: -8px;
+  padding-left: 8px;
+  border-radius: 6px;
+  background: var(--vp-c-brand-soft);
+}
+
+@media (min-width: 640px) {
+  .Layout :deep(.minahasa-flow) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .Layout :deep(.minahasa-guides) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (768px <= width < 1120px) {
+  .Layout :deep(.VPNavBarSearch) {
+    padding-left: 16px;
+  }
+
+  .Layout :deep(.DocSearch-Button) {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+
+  .Layout :deep(.DocSearch-Button .DocSearch-Search-Icon) {
+    margin-right: 0;
+  }
+
+  .Layout :deep(.DocSearch-Button-Placeholder),
+  .Layout :deep(.DocSearch-Button-Keys) {
+    display: none;
+  }
+
+  .Layout :deep(.VPNavBarMenuLink),
+  .Layout :deep(.VPNavBarMenuGroup > .button) {
+    padding-inline: 8px;
+  }
+}
+
+@media (min-width: 960px) {
+  .Layout :deep(.minahasa-hero) {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(28px, 4vw, 56px);
+  }
+}

@@ -1,13 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { defineConfig, type DefaultTheme } from 'vitepress';
-import { sidebarLatest } from './sidebars/latest';
-import { sidebarV0_0_0 } from './sidebars/v0.0.0';
-import { sidebarV0_0_1 } from './sidebars/v0.0.1';
-import { sidebarV0_0_2 } from './sidebars/v0.0.2';
-import { sidebarV0_0_3 } from './sidebars/v0.0.3';
-import { sidebarV0_0_4 } from './sidebars/v0.0.4';
-import { sidebarV0_0_5 } from './sidebars/v0.0.5';
-import versions from './versions.json';
+import { sidebarLatest } from './sidebars/latest.js';
+import versions from './versions.json' with { type: 'json' };
 
 function scopeSidebar(
   items: DefaultTheme.SidebarItem[],
@@ -20,15 +14,6 @@ function scopeSidebar(
   }));
 }
 
-const archives: Record<string, DefaultTheme.SidebarItem[]> = {
-  'v0.0.0': sidebarV0_0_0,
-  'v0.0.1': sidebarV0_0_1,
-  'v0.0.2': sidebarV0_0_2,
-  'v0.0.3': sidebarV0_0_3,
-  'v0.0.4': sidebarV0_0_4,
-  'v0.0.5': sidebarV0_0_5,
-};
-
 async function snapshotSidebar(directory: string): Promise<DefaultTheme.SidebarItem[]> {
   const { sidebarLatest } = await import(
     new URL('../' + directory + '/sidebar.ts', import.meta.url).href
@@ -36,22 +21,14 @@ async function snapshotSidebar(directory: string): Promise<DefaultTheme.SidebarI
   return scopeSidebar(sidebarLatest, '/' + directory);
 }
 
-for (const entry of readdirSync(new URL('../', import.meta.url), { withFileTypes: true })) {
-  if (
-    entry.isDirectory() &&
-    /^v\d+\.\d+\.\d+$/.test(entry.name) &&
-    !Object.hasOwn(archives, entry.name)
-  ) {
-    archives[entry.name] = await snapshotSidebar(entry.name);
-  }
-}
-
-const archiveVersions = Object.keys(archives).sort((a, b) =>
-  b.localeCompare(a, 'en', { numeric: true }),
-);
+const archiveVersions = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && /^v\d+\.\d+\.\d+$/.test(entry.name))
+  .map((entry) => entry.name)
+  .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 const nextLabel = versions.next && versions.next + ' (Unreleased)';
 const sidebar: DefaultTheme.SidebarMulti = { '/guide/': sidebarLatest };
-for (const version of archiveVersions) sidebar['/' + version + '/'] = archives[version];
+for (const version of archiveVersions)
+  sidebar['/' + version + '/'] = await snapshotSidebar(version);
 if (versions.next) sidebar['/next/'] = await snapshotSidebar('next');
 
 export default defineConfig({
@@ -60,11 +37,6 @@ export default defineConfig({
     'A lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript.',
   cleanUrls: true,
   lastUpdated: true,
-  transformPageData({ relativePath, frontmatter }) {
-    if (relativePath === 'index.md' || relativePath.startsWith('guide/')) {
-      frontmatter.pageClass = 'minahasa-latest';
-    }
-  },
   head: [
     ['meta', { name: 'theme-color', content: '#3178C6' }],
     ['link', { rel: 'icon', href: '/favicon.svg' }],
