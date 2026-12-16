@@ -283,20 +283,6 @@
   outline-offset: 2px;
 }
 
-.Layout {
-  --vp-layout-max-width: 100%;
-}
-
-.Layout :deep(.VPNavBar .container) {
-  max-width: none;
-}
-
-.Layout :deep(.VPDoc .container),
-.Layout :deep(.VPDoc .content),
-.Layout :deep(.VPDoc .content-container) {
-  max-width: none;
-}
-
 .Layout :deep(.VPDoc .vp-doc h1) {
   letter-spacing: -0.032em;
   text-wrap: balance;
@@ -374,10 +360,6 @@
 }
 
 @media (min-width: 960px) {
-  .Layout :deep(.VPNavBar.has-sidebar .VPNavBarSearch) {
-    padding-inline-start: 4rem;
-  }
-
   .Layout :deep(.minahasa-hero) {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     gap: clamp(28px, 4vw, 56px);
