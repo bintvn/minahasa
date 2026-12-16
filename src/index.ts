@@ -26,6 +26,7 @@ export {
 };
 
 export type { CorsOptions, CustomOrigin, StaticOrigin } from './middlewares/cors.js';
+export { proxy, type ProxyOptions } from './middlewares/proxy.js';
 export { Schema } from './schema.js';
 export { defineApp, type AppDefinition } from './app-definition.js';
 export { Openapi } from './openapi.js';

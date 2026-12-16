@@ -20,7 +20,7 @@ export function compilePattern(
 ): { regex: RegExp; paramNames: string[] } {
   const normalized = normalizePath(pattern);
   if (normalized === '/' && isPrefixMatch) {
-    return { regex: /^\/.*$/, paramNames: [] };
+    return { regex: /^(?<remainingPath>\/.*)$/, paramNames: [] };
   }
 
   const paramNames: string[] = [];
@@ -38,7 +38,7 @@ export function compilePattern(
     })
     .join('/');
 
-  const suffix = isPrefixMatch ? '(?:/.*)?$' : '/?$';
+  const suffix = isPrefixMatch ? '(?<remainingPath>/.*)?$' : '/?$';
   return {
     regex: new RegExp(`^${escaped}${suffix}`),
     paramNames,

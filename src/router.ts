@@ -1,5 +1,6 @@
 import { setBodyLimit, validateBodyLimit } from './http.js';
 import { validateRouteMethod } from './http-methods.js';
+import { proxy, setProxyPrefix, type ProxyOptions } from './middlewares/proxy.js';
 import { setRequestMatch } from './request-observation.js';
 import { contractHandler } from './route-contract.js';
 import { repeatedQueryNames } from './parameter-schema.js';
@@ -152,6 +153,10 @@ class Router {
     }
 
     return this;
+  }
+
+  public proxy(path: string, target: string | URL, options?: ProxyOptions): this {
+    return this.use(path, proxy(target, options));
   }
 
   public get(path: string, ...handlers: RequestHandler[]): this;
@@ -432,9 +437,16 @@ class Router {
             ),
           ]
         : route.handlers;
-      const proceedToNextRoute = await runHandlers(handlers, request, response);
-      if (response.writableEnded || !proceedToNextRoute) {
-        return true;
+      const remainingPath = match.groups?.['remainingPath'] ?? '';
+      const previousPrefix = setProxyPrefix(
+        request,
+        match[0].slice(0, match[0].length - remainingPath.length),
+      );
+      try {
+        if (!(await runHandlers(handlers, request, response)) || response.writableEnded)
+          return true;
+      } finally {
+        setProxyPrefix(request, previousPrefix);
       }
     }
 

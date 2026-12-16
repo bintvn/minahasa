@@ -60,13 +60,14 @@ Routes can be registered in two forms on both `Router` and `VirtualHost`:
 
 Both `Router` and `VirtualHost` provide these registration methods:
 
-| Methods                                 | Purpose                                                   |
-| --------------------------------------- | --------------------------------------------------------- |
-| `get`, `post`, `put`, `patch`, `delete` | Register the corresponding HTTP method.                   |
-| `options`, `head`, `query`, `trace`     | Register the named HTTP method. Register HEAD explicitly. |
-| `all`                                   | Match any routed method.                                  |
-| `route`                                 | Register a supported method by name.                      |
-| `use`                                   | Register middleware, optionally under a path prefix.      |
+| Methods                                 | Purpose                                                                |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| `get`, `post`, `put`, `patch`, `delete` | Register the corresponding HTTP method.                                |
+| `options`, `head`, `query`, `trace`     | Register the named HTTP method. Register HEAD explicitly.              |
+| `all`                                   | Match any routed method.                                               |
+| `route`                                 | Register a supported method by name.                                   |
+| `use`                                   | Register middleware, optionally under a path prefix.                   |
+| `proxy`                                 | Forward a path prefix to an [HTTP or HTTPS upstream](./http-proxy.md). |
 
 Patterns support named segments such as `:id` and a `*` segment. Middleware prefixes match the prefix itself and paths below it. Minahasa normalizes trailing slashes and runs layers in registration order.
 

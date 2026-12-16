@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Server } from 'node:http';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Server, ServerResponse, type IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
 import { FileNotFoundError } from './file-response.js';
 import {
@@ -22,6 +21,7 @@ import type {
   TrustProxy,
 } from './types.js';
 import type { VHostManager } from './vhost-manager.js';
+import { isWebSocketUpgrade, setWebSocketHead } from './websocket-upgrade.js';
 import { MinahasaError } from './errors.js';
 
 const minahasaDefaultOptions = {
@@ -75,6 +75,7 @@ class Minahasa {
   private shutdownPromise: Promise<void> | null = null;
   private shuttingDown = false;
   private readonly sockets = new Set<Socket>();
+  private readonly webSockets = new Set<Socket>();
   private readonly activeHandlers = new Map<VirtualHost, Set<Promise<void>>>();
   private draining = false;
   private reloading = false;
@@ -372,6 +373,7 @@ class Minahasa {
   /** @internal */
   public setReloading(reloading: boolean): void {
     this.reloading = reloading;
+    if (reloading) this.disconnectWebSockets();
   }
 
   public async listen(): Promise<Server> {
@@ -393,10 +395,12 @@ class Minahasa {
       requestTimeout || defaultCheckInterval,
     );
     const HttpServer = this.config.onRequestEnd ? ObservedServer : Server;
-    const server = new HttpServer(
+    const server: Server = new HttpServer(
       {
         ...this.config.http,
         connectionsCheckingInterval: connectionsCheckingInterval ?? timeoutCheckInterval,
+        shouldUpgradeCallback: (request: IncomingMessage) =>
+          server.listenerCount('upgrade') > 1 || isWebSocketUpgrade(request),
       },
       (req, res) => {
         const closeIdleAfterDrain = () => {
@@ -409,6 +413,10 @@ class Minahasa {
         void this.dispatchRequest(req, res);
       },
     );
+    server.on('upgrade', (req, _socket, head) => {
+      // A caller that registers its own listener continues to own upgrades.
+      if (server.listenerCount('upgrade') === 1) void this.dispatchWebSocket(req, head);
+    });
     server.on('connection', (socket) => {
       this.sockets.add(socket);
       socket.once('close', () => this.sockets.delete(socket));
@@ -480,7 +488,7 @@ class Minahasa {
 
     const activeServer = this.server;
     let timer: NodeJS.Timeout | undefined;
-    let forced = false;
+    let forced = this.disconnectWebSockets();
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -511,7 +519,61 @@ class Minahasa {
     return { forced };
   }
 
-  private async dispatchRequest(rawReq: IncomingMessage, rawRes: ServerResponse): Promise<void> {
+  private disconnectWebSockets(): boolean {
+    let disconnected = false;
+    for (const socket of this.webSockets) {
+      if (socket.destroyed) continue;
+      socket.destroy();
+      disconnected = true;
+    }
+    return disconnected;
+  }
+
+  private async dispatchWebSocket(request: IncomingMessage, head: Buffer): Promise<void> {
+    const socket = request.socket;
+    const response = new ServerResponse(request);
+    socket.pause();
+    socket.setTimeout(0);
+    socket.on('error', () => socket.destroy());
+    this.webSockets.add(socket);
+    socket.once('close', () => this.webSockets.delete(socket));
+    response.shouldKeepAlive = false;
+    response.assignSocket(socket);
+    response.on('error', () => socket.destroy());
+    response.once('finish', () => {
+      response.detachSocket(socket);
+      if (response.statusCode !== 101) socket.destroySoon();
+      // This response is detached from Node's normal HTTP server finish handler.
+      queueMicrotask(() => {
+        response.destroyed = true;
+        response.emit('close');
+      });
+    });
+
+    if (
+      request.method !== 'GET' ||
+      request.httpVersion !== '1.1' ||
+      Number(request.headers['content-length'] ?? 0) > 0 ||
+      request.headers['transfer-encoding'] !== undefined
+    ) {
+      response.writeHead(400).end();
+      return;
+    }
+    request.push(null);
+    setWebSocketHead(request, head);
+    try {
+      await this.dispatchRequest(request, response, true);
+      if (!response.writableEnded && !response.destroyed) socket.destroy();
+    } catch {
+      socket.destroy();
+    }
+  }
+
+  private async dispatchRequest(
+    rawReq: IncomingMessage,
+    rawRes: ServerResponse,
+    upgrade = false,
+  ): Promise<void> {
     const id = randomUUID();
     const response = enhanceResponse(rawRes);
     response.setHeader('X-Request-Id', id);
@@ -523,9 +585,11 @@ class Minahasa {
     }
 
     try {
-      if (this.reloading) {
+      if (this.reloading || (upgrade && this.draining)) {
         response.setHeader('Cache-Control', 'no-store');
-        response.status(503).json({ error: 'Application is reloading' });
+        response.status(503).json({
+          error: this.reloading ? 'Application is reloading' : 'Application is draining',
+        });
         return;
       }
 
@@ -562,7 +626,11 @@ class Minahasa {
         () => matchedVHost.findEndpoint(request.method ?? 'GET', request.path)?.maxBodyBytes,
       );
 
-      const handler = matchedVHost.handle(request, response);
+      const handler = matchedVHost.handle(
+        request,
+        response,
+        upgrade ? rejectUnmatchedUpgrade : undefined,
+      );
       const handlers = this.activeHandlers.get(matchedVHost) ?? new Set<Promise<void>>();
       this.activeHandlers.set(matchedVHost, handlers);
       handlers.add(handler);
@@ -610,6 +678,10 @@ class Minahasa {
     }
   }
 }
+
+const rejectUnmatchedUpgrade: RequestHandler = (_request, response) => {
+  response.status(404).json({ error: 'WebSocket endpoint not found' });
+};
 
 export {
   minahasaDefaultOptions,

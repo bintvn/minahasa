@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { validateRouteMethod } from './http-methods.js';
+import type { ProxyOptions } from './middlewares/proxy.js';
 import { OpenapiEndpoint } from './openapi-endpoint.js';
 import type { OpenapiDocument } from './openapi-types.js';
 import { setRequestMatch } from './request-observation.js';
@@ -209,6 +210,11 @@ class VirtualHost {
       directRouter.use(pathOrHandler, ...rest);
     }
 
+    return this;
+  }
+
+  public proxy(path: string, target: string | URL, options?: ProxyOptions): this {
+    this.getOrCreateTailDirectRouter().proxy(path, target, options);
     return this;
   }
 

@@ -28,7 +28,7 @@ export type MinahasaConfig = {
   host?: string;
   /** Select trusted proxy addresses and hops, or trust forwarding from all peers. Defaults to false. */
   trustProxy?: boolean | TrustProxy;
-  /** Maximum bytes read by the body helpers. Defaults to 1 MiB. */
+  /** Default body size limit for body helpers and proxy middleware. Defaults to 1 MiB. */
   maxBodyBytes?: number;
   http?: Partial<HttpTimeoutOptions>;
   /** Observe each finished or aborted HTTP response. */

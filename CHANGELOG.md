@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play audio and video in a full-screen preview from directory listings. Other file rows offer **Download**. Set `mediaPlayback: false` on a `.serveDir()` mount to serve audio and video as downloads.
 - Add canonical URLs to directory listings and dedicated `?watch=1` video pages. The full-screen audio and video previews include a **Download** button for the original file.
 - Add port checker on dev and prod
+- Stream requests to HTTP and HTTPS upstreams with `proxy()`, `VirtualHost.proxy()`, and `Router.proxy()`. Mount a proxy per host or path with optional prefix stripping, path rewrites, request filters, timeouts, and upload limits.
+- Enable WebSocket upgrades per proxy mount with `ws: true`. Upgrade requests use the host's normal router and middleware, and proxied WebSockets disconnect on reload or shutdown.
 
 ### Changed
 

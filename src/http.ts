@@ -87,15 +87,23 @@ export function validateBodyLimit(maxBytes: number): void {
 
 // Keep the override on the request so both package entry points see the active route's limit.
 const bodyLimitKey = Symbol.for('minahasa.request.bodyLimit');
+const defaultBodyLimitKey = Symbol.for('minahasa.request.defaultBodyLimit');
 const requestAuthorityKey = Symbol.for('minahasa.request.authority');
 type BodyLimit = number | (() => number | undefined);
-type RequestWithBodyLimit = MinahasaRequest & { [bodyLimitKey]: BodyLimit | undefined };
+type RequestWithBodyLimit = MinahasaRequest & {
+  [bodyLimitKey]: BodyLimit | undefined;
+  [defaultBodyLimitKey]: number;
+};
 type RequestWithAuthority = IncomingMessage & {
   [requestAuthorityKey]?: { authority: string | undefined; protocol: string };
 };
 
 export function setBodyLimit(request: MinahasaRequest, limit: BodyLimit | undefined): void {
   (request as RequestWithBodyLimit)[bodyLimitKey] = limit;
+}
+
+export function getDefaultBodyLimit(request: MinahasaRequest): number {
+  return (request as RequestWithBodyLimit)[defaultBodyLimitKey];
 }
 
 export function getRequestOrigin(request: IncomingMessage): string | undefined {
@@ -210,6 +218,7 @@ export function enhanceRequest(
   let cachedForm: Promise<FormData> | undefined;
   const enhanced = Object.assign(req, { id }) as RequestWithBodyLimit;
   Object.defineProperty(enhanced, bodyLimitKey, { writable: true });
+  Object.defineProperty(enhanced, defaultBodyLimitKey, { value: maxBodyBytes });
   Object.defineProperty(enhanced, requestAuthorityKey, { value: { authority, protocol } });
   enhanced.ip = trustedProxy === false ? peer : extractForwardedIp(req, trustedProxy, peer);
   enhanced.host = host;
