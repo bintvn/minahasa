@@ -154,6 +154,8 @@ export type ServeDirOptions = {
   index?: string | readonly string[];
   /** Show a directory listing when no index exists. Defaults to `true`. */
   listing?: boolean;
+  /** Open audio and video in a full-screen preview. Set to `false` to download them. Defaults to `true`. */
+  mediaPlayback?: boolean;
   /** Serve the mount's index for missing HTML navigation paths. Defaults to `false`. */
   spa?: boolean;
   /** Absolute URL prefixes reserved for other handlers. */

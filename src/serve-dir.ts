@@ -2,7 +2,19 @@ import type { BigIntStats, Dir } from 'node:fs';
 import { opendir, realpath, stat } from 'node:fs/promises';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
-import { FileNotFoundError, isMissingFilePath, isWithinRoot } from './file-response.js';
+import {
+  directoryAssetParam,
+  directoryListingStyle,
+  directoryPlayerScript,
+  listingEnd,
+  listingStart,
+} from './directory-listing.js';
+import {
+  FileNotFoundError,
+  inferFileContentType,
+  isMissingFilePath,
+  isWithinRoot,
+} from './file-response.js';
 import { setRequestMatch } from './request-observation.js';
 import type { MinahasaRequest, MinahasaResponse, ServeDirOptions } from './types.js';
 
@@ -11,6 +23,7 @@ export type DirectoryMount = {
   root: string;
   index: readonly string[];
   listing: boolean;
+  mediaPlayback: boolean;
   spa: boolean;
   exclude: readonly string[];
 };
@@ -64,6 +77,7 @@ export function createDirectoryMount(
     root: resolve(root),
     index,
     listing: options.listing ?? true,
+    mediaPlayback: options.mediaPlayback ?? true,
     spa: options.spa ?? false,
     exclude: options.exclude?.map(normalizePrefix) ?? [],
   };
@@ -138,11 +152,21 @@ function acceptsHtml(accept: string | undefined): boolean {
 }
 
 function escapeHtml(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }
 
 function encodePath(segments: readonly string[]): string {
   return `/${segments.map(encodeURIComponent).join('/')}`;
+}
+
+function fileKind(filename: string, sourcePath?: string): 'audio' | 'video' | 'image' | undefined {
+  const kind = inferFileContentType(filename.trim(), sourcePath)?.split('/', 1)[0];
+  if (kind === 'audio' || kind === 'video' || kind === 'image') return kind;
+  return undefined;
 }
 
 async function* renderListing(
@@ -154,10 +178,10 @@ async function* renderListing(
 ) {
   const childPrefix = path.pathname === '/' ? '/' : `${path.pathname}/`;
   const title = `Index of ${escapeHtml(childPrefix)}`;
-  yield `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
-<style>body{max-width:48rem;margin:3rem auto;padding:0 1rem;font:1rem/1.5 system-ui}h1,li{overflow-wrap:anywhere}ul{padding-inline-start:1.5rem}li{margin-block:.4rem}</style>
-<main><h1>${title}</h1><ul>\n`;
-  if (path.pathname !== mount.prefix) yield '<li><a href="../">Parent directory</a></li>\n';
+  yield listingStart(title, mount.mediaPlayback);
+  if (path.pathname !== mount.prefix) {
+    yield '<li><a class="entry folder" href="../"><span class="entry-name">Parent directory</span></a></li>\n';
+  }
 
   for (let item = await directory.read(); item; item = await directory.read()) {
     const name = item.name;
@@ -165,18 +189,28 @@ async function* renderListing(
     if (mount.exclude.some((prefix) => matchesPrefix(`${childPrefix}${name}`, prefix))) continue;
 
     let isDirectory = item.isDirectory();
+    let sourcePath: string | undefined;
     if (item.isSymbolicLink()) {
       const target = await findEntry(root, join(entry.path, name));
       if (!target || target === blocked) continue;
       isDirectory = target.stats.isDirectory();
       if (!isDirectory && !target.stats.isFile()) continue;
+      sourcePath = target.path;
     } else if (!isDirectory && !item.isFile()) {
       continue;
     }
     const suffix = isDirectory ? '/' : '';
-    yield `<li><a href="./${encodeURIComponent(name)}${suffix}">${escapeHtml(name)}${suffix}</a></li>\n`;
+    const href = `./${encodeURIComponent(name)}${suffix}`;
+    const label = `${escapeHtml(name)}${suffix}`;
+    const kind = isDirectory ? undefined : fileKind(name, sourcePath);
+    const media = kind === 'audio' || kind === 'video';
+    const preview = media && mount.mediaPlayback;
+    const download = kind === 'image' || (media && !preview);
+    const attributes = preview ? ` data-media="${kind}"` : download ? ' download' : '';
+    const action = preview ? 'Play' : download ? 'Download' : '';
+    yield `<li><a class="entry${isDirectory ? ' folder' : ''}" href="${href}" title="${label}"${attributes}><span class="entry-name">${label}</span>${action ? `<span class="entry-action">${action}</span>` : ''}</a></li>\n`;
   }
-  yield '</ul></main>';
+  yield listingEnd(mount.mediaPlayback);
 }
 
 async function serveListing(
@@ -187,6 +221,15 @@ async function serveListing(
   request: MinahasaRequest,
   response: MinahasaResponse,
 ): Promise<boolean> {
+  const asset = new URLSearchParams(path.search).get(directoryAssetParam);
+  if (asset === 'style' || (asset === 'player' && mount.mediaPlayback)) {
+    const body = asset === 'style' ? directoryListingStyle : directoryPlayerScript;
+    const contentType = asset === 'style' ? 'text/css' : 'text/javascript';
+    setRequestMatch(request, 'route', mount.prefix);
+    await response.sendFile(Buffer.from(body), { contentType: `${contentType}; charset=utf-8` });
+    return true;
+  }
+
   const directory = await opendir(entry.path);
   try {
     const verified = await findEntry(root, entry.path);
@@ -220,7 +263,7 @@ export async function serveDirectory(
 
   const mount = mounts.find(({ prefix }) => matchesPrefix(path.pathname, prefix));
   if (!mount || mount.exclude.some((prefix) => matchesPrefix(path.pathname, prefix))) return false;
-  const prefix = mount.prefix;
+  const { prefix, mediaPlayback } = mount;
   const segments = path.segments.slice(prefix === '/' ? 0 : prefix.split('/').length - 1);
   if (segments.some((name) => name.startsWith('.'))) return false;
 
@@ -262,7 +305,13 @@ export async function serveDirectory(
 
   async function send(entry: DirectoryEntry, root: string, filename: string): Promise<boolean> {
     setRequestMatch(request, 'route', prefix);
-    await response.sendFile(relative(root, entry.path), { root, filename });
+    const source = relative(root, entry.path);
+    const kind = fileKind(filename, entry.path);
+    if (!mediaPlayback && (kind === 'audio' || kind === 'video')) {
+      await response.download(source, { root, filename });
+    } else {
+      await response.sendFile(source, { root, filename });
+    }
     return true;
   }
 }

@@ -59,6 +59,13 @@ const contentTypes = new Map(
   }),
 );
 
+export function inferFileContentType(filename: string | undefined, sourceName?: string) {
+  return (
+    contentTypes.get(extname(filename ?? '').toLowerCase()) ??
+    contentTypes.get(extname(sourceName ?? '').toLowerCase())
+  );
+}
+
 export class FileNotFoundError extends Error {
   readonly statusCode = 404;
 
@@ -267,9 +274,7 @@ export async function sendFile(
           ? source.name
           : undefined;
     const filename = cleanFilename(options.filename) ?? cleanFilename(sourceName);
-    const inferredType =
-      contentTypes.get(extname(filename ?? '').toLowerCase()) ??
-      contentTypes.get(extname(sourceName ?? '').toLowerCase());
+    const inferredType = inferFileContentType(filename, sourceName);
     const contentType =
       options.contentType ??
       response.getHeader('Content-Type') ??

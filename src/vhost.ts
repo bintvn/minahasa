@@ -186,11 +186,13 @@ class VirtualHost {
 
   public serveDir(prefix: string, root: string, options?: ServeDirOptions): this {
     const directory = createDirectoryMount(prefix, root, options);
-    if (this.directories.some((mount) => mount.prefix === directory.prefix)) {
+
+    if (this.directories.some((mount) => mount.prefix === directory.prefix))
       throw new TypeError(`Static directory prefix ${directory.prefix} is already mounted.`);
-    }
+
     this.directories.push(directory);
     this.directories.sort((a, b) => b.prefix.length - a.prefix.length);
+
     return this;
   }
 
