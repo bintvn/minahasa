@@ -1,3 +1,7 @@
+---
+description: Build a TypeScript or JavaScript Minahasa application and run the generated production launcher.
+---
+
 # minahasa build
 
 Prepare a Minahasa application for production from TypeScript or JavaScript.

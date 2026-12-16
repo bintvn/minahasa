@@ -1,3 +1,7 @@
+---
+description: Handle errors and unmatched routes with per-host error and not-found handlers.
+---
+
 # Error Handling
 
 Register error and not-found handlers on each exported virtual host. Throw an error or call `next(error)` to reach `onError()`; use `onNotFound()` to customize unmatched routes.

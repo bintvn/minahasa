@@ -1,3 +1,7 @@
+---
+description: Install Minahasa, define your first virtual host and router, and run the application in development or production.
+---
+
 # Getting Started
 
 **MinahasaJS** (`minahasa`) is a lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript on top of `node:http`.

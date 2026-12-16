@@ -1,3 +1,7 @@
+---
+description: Configure trusted proxies, readiness checks, graceful connection draining, HTTP limits, and request logging.
+---
+
 # Proxies, Health & HTTP Limits
 
 Minahasa provides built-in primitives for running behind reverse proxies, exposing Kubernetes/load-balancer health checks, draining connections cleanly, and bounding HTTP payloads and timeouts.

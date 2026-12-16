@@ -1,3 +1,7 @@
+---
+description: Generate OpenAPI JSON for enabled virtual hosts from the CLI and troubleshoot document generation.
+---
+
 # OpenAPI CLI
 
 Run `minahasa generate openapi` to write one JSON document for each active virtual host with [OpenAPI enabled](./validation-and-openapi.md). The CLI imports your application module and uses the routes registered on each host.

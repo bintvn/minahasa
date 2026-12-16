@@ -1,3 +1,7 @@
+---
+description: Set up the Minahasa development server, configure the listener, and reload virtual hosts when source files change.
+---
+
 # minahasa dev
 
 Start a development server and reload its virtual hosts when source files change.

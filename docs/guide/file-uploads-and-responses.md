@@ -1,3 +1,7 @@
+---
+description: Receive multipart uploads, enforce body limits, and serve inline files or downloads with byte-range support.
+---
+
 # File Uploads & Responses
 
 Register these routes on a router and mount it on an exported virtual host as shown in [Getting Started](./getting-started.md). The snippets use `host` for the router or virtual host that receives the routes. The curl commands assume port `3000` and run from your project directory.

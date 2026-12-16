@@ -1,3 +1,7 @@
+---
+description: Configure environment variables for Minahasa, including env file precedence and variable expansion.
+---
+
 # Environment Variables
 
 `minahasa dev` sets `NODE_ENV=development` and loads `.env` files into `process.env` before evaluating the server configuration and application entry point. Put the files in the application root alongside `package.json` and run the command from that directory.

@@ -1,3 +1,7 @@
+---
+description: Manage server startup, development reloads, lifecycle events, and graceful shutdown.
+---
+
 # Server Lifecycle & Events
 
 `minahasa dev` loads the exported virtual hosts, starts a listener, and prints a banner when the listener is ready. It requires exactly one default host. A load or startup failure is reported to the terminal. When a watched file changes, the CLI reloads the hosts on the same listener. A replacement that fails to load or validate before the transition leaves the active hosts in place.

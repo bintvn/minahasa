@@ -1,3 +1,7 @@
+---
+description: Run the repository examples, from minimal TypeScript and JavaScript servers to the advanced modular application.
+---
+
 # Repository Examples
 
 Each example has its own package and depends on the local framework. From the repository root, build the framework and install an example before running it:

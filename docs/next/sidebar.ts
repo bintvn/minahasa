@@ -17,6 +17,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Request & Response', link: '/guide/request-and-response' },
       { text: 'File Uploads & Responses', link: '/guide/file-uploads-and-responses' },
       { text: 'Middleware', link: '/guide/middleware' },
+      { text: 'HTTP Reverse Proxy', link: '/guide/http-proxy' },
       { text: 'Error Handling', link: '/guide/error-handling' },
     ],
   },

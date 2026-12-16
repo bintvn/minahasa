@@ -1,3 +1,7 @@
+---
+description: Register middleware on virtual hosts and routers, control handler order, and configure CORS and security headers.
+---
+
 # Middleware
 
 Register middleware on a virtual host with `host.use()` or on a mounted `Router` with `router.use()`. Add an optional path prefix to limit which requests reach the middleware. Both virtual hosts and routers also accept a list of handlers when you register an endpoint.

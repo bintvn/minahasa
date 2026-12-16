@@ -1,3 +1,7 @@
+---
+description: Validate route requests and responses with Standard Schema and generate OpenAPI 3.2.1 documents.
+---
+
 # Validation & OpenAPI
 
 Minahasa integrates with [Standard Schema v1](https://standardschema.dev/schema) providers (such as Zod) to validate requests and responses at runtime and generate [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html) specifications.

@@ -1,3 +1,7 @@
+---
+description: Configure Minahasa listeners, HTTP limits, trusted proxies, hostnames, and virtual host options.
+---
+
 # Server & Host Options
 
 Set server options in `minahasa.config.ts` or `minahasa.config.js`. The `dev` and `start` commands accept flags that override the listening host and port. Configure each exported host with `new VirtualHost(options)`.

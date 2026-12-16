@@ -1,3 +1,7 @@
+---
+description: Define Standard Schema validators and infer TypeScript types for route inputs and responses.
+---
+
 # Schema & TypeScript
 
 Minahasa uses Standard Schema v1 providers to validate route input and output. Keep schemas, controllers, and router registration in separate modules as the [advanced example](https://github.com/bintvn/minahasa/tree/main/example/advanced/src/modules/user) does.

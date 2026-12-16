@@ -1,3 +1,7 @@
+---
+description: Migrate a Minahasa v0.0.5 application to v0.0.6, including virtual hosts, CLI commands, and OpenAPI configuration.
+---
+
 # Migration from v0.0.5
 
 Review the [changelog](./changelog.md) before upgrading to v0.0.6.

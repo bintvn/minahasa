@@ -1,3 +1,7 @@
+---
+description: Define virtual hosts, mount routers, and register HTTP routes with path parameters, validation, and OpenAPI metadata.
+---
+
 # Virtual Hosts & Routing
 
 Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and composable **Routers** (`Router`).

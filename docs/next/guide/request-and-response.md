@@ -1,3 +1,7 @@
+---
+description: Read request parameters, query values, and bodies, and send JSON, text, or file responses.
+---
+
 # Request & Response
 
 Minahasa extends Node.js `IncomingMessage` and `ServerResponse` with helpers for route parameters, body parsing, and common response formats. Node.js methods such as `setHeader()`, `write()`, and `end()` are available in a route handler.

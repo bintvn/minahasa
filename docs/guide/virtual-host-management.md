@@ -1,3 +1,7 @@
+---
+description: Configure virtual hosts and manage when they start, stop, and receive requests.
+---
+
 # Virtual Host Management
 
 A `VirtualHost` groups routes and middleware for one or more hostnames. Export hosts from your CLI entry point, with exactly one default host:

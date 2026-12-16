@@ -1,3 +1,7 @@
+---
+description: Contribute to Minahasa, verify changes locally, and prepare npm releases with versioned documentation.
+---
+
 # Contributing & Releases
 
 MinahasaJS is in its early architectural phase, and major structural improvements are actively underway.
