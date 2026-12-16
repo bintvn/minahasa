@@ -1,14 +1,17 @@
 import { stripVTControlCharacters, styleText } from 'node:util';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './colors.js';
 import { getSelfVersion } from './package-info.js';
-import readline from 'node:readline';
+import { cli } from '../utils/cli.utils.js';
 import type { HostList } from '../../client.js';
 
-export function printBanner(hosts: HostList, port: number, clearScreen: boolean = true) {
-  if (clearScreen && process.stdout.isTTY) {
-    readline.cursorTo(process.stdout, 0, 0);
-    readline.clearScreenDown(process.stdout);
-  }
+export function printBanner(
+  hosts: HostList | undefined,
+  port: number | undefined,
+  status: 'loading' | 'ready',
+  clearScreen: boolean | undefined,
+  loadedFiles: readonly string[] | undefined,
+): void {
+  if (clearScreen && process.stdout.isTTY) cli.clearScreen();
 
   const isTTY = Boolean(process.stdout.isTTY);
   const red = isTTY ? RED : '';
@@ -20,18 +23,31 @@ export function printBanner(hosts: HostList, port: number, clearScreen: boolean 
   const version = getSelfVersion();
   const watchRoot = process.env['MINAHASA_DEV_WATCH_ROOT_PATH'];
   const mode = process.env['MINAHASA_DEV'] === 'true';
+  const loading = styleText('yellow', `${status.charAt(0).toUpperCase()}${status.substring(1)}...`);
+  const ready = styleText('green', `${status.charAt(0).toUpperCase()}${status.substring(1)}`);
+  status = (status === 'loading' ? loading : ready) as unknown as 'loading' | 'ready';
   const lines = [
-    `${red}    █    ${reset}   ${bold}${white}${styleText('red', 'Minahasa')}.js${reset} ${dim}v${version}${reset}`,
-    `${red}   ███   ${reset}   ${dim}Zero-dependency HTTP Server${reset}`,
-    `${red}▄▄█████▄▄${reset}`,
-    `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Mode:     ${mode ? styleText('blue', 'Development') : styleText('green', 'Production')}`,
-    `${red}   ███   ${reset}   ${cyan}➜${reset}  Port:     ${styleText('yellow', String(port))}`,
-    `${red}    █    ${reset}   ${cyan}➜${reset}  Runtime:  Node.js ${process.version}`,
-    ...(watchRoot ? [`            ${cyan}➜${reset}  Watching: ${watchRoot}`] : []),
+    `            ${bold}${white}${styleText('red', 'Minahasa')}.js${reset} ${dim}v${version}${reset}`,
+    `${red}    █    ${reset}   ${dim}Zero-dependency HTTP Server${reset}`,
+    `${red}   ███   ${reset}`,
+    `${red}▄▄█████▄▄${reset}   ${cyan}➜${reset}  Mode:      ${mode ? styleText('blue', 'Development') : styleText('green', 'Production')}`,
+    `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Port:      ${styleText('yellow', String(port ? port : '-'))}`,
+    `${red}   ███   ${reset}   ${cyan}➜${reset}  Status:    ${status}`,
+    ...(loadedFiles
+      ? [`${red}    █    ${reset}   ${cyan}➜${reset}  Env:       ${loadedFiles.join(', ')}`]
+      : [`${red}    █    ${reset}   `]),
+    ...(watchRoot ? [`            ${cyan}➜${reset}  Watching:  ${watchRoot}`] : []),
+    `            ${cyan}➜${reset}  Runtime:   ${styleText('gray', `Node.js ${process.version}`)}`,
   ];
-  const hostTable = formatHostTable(hosts, isTTY);
 
-  console.log(`\n${lines.join('\n')}\n${hostTable.join('\n')}`);
+  let print = `${lines.join('\n')}\n`;
+
+  if (hosts) {
+    const hostTable = formatHostTable(hosts, isTTY);
+    print += `${hostTable.join('\n')}\n`;
+  }
+
+  console.log(print);
 }
 
 function formatHostTable(hostList: HostList, isTTY: boolean): string[] {

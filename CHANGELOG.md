@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Load project `.env*` files into `process.env` with `envLoader` when `minahasa dev` starts. Existing application environment variables take precedence, and the startup banner lists the files loaded.
 - Register typed lifecycle callbacks for CLI applications with `defineApp({ vhosts, onStartup, onShutdown })`. The CLI awaits startup before constructing Minahasa or activating reloaded hosts. Standalone applications can call `app.shutdown()` to drain HTTP and await their shutdown listeners.
 - Use TypeORM in the advanced example. Register entities from all modules before initializing the MySQL data source, then close the pool during graceful shutdown.
 - Publish named JSON request and response schemas in OpenAPI `components.schemas` with Zod metadata such as `.meta({ 'x-minahasa-model': 'User' })`. Direct responses and array items can share the same component, which appears in Scalar's Models section.

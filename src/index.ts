@@ -76,4 +76,5 @@ export type {
   VHostOptions,
 } from './types.js';
 
+export * from './utils/env-loader.js';
 export default Minahasa;

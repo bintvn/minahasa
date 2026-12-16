@@ -31,6 +31,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
   {
     text: 'Minahasa CLI',
     items: [
+      { text: 'Environment Variables', link: '/guide/environment-variables' },
       { text: 'minahasa dev', link: '/guide/minahasa-dev' },
       { text: 'minahasa build', link: '/guide/minahasa-build' },
     ],

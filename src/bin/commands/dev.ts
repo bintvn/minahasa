@@ -1,4 +1,4 @@
-import path, { resolve } from 'node:path';
+import path, { dirname, resolve } from 'node:path';
 import type { Command } from 'commander';
 import type { AppDefinition } from '../../app-definition.js';
 import { MinahasaError } from '../../errors.js';
@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs';
 import { importFunction } from '../utils/import-user-config.js';
 import { styleText } from 'node:util';
 import { parsePort } from '../utils/cli.utils.js';
+import { envLoader } from '../../utils/env-loader.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -28,6 +29,15 @@ export function registerDevCommand(program: Command): void {
     .option('-p, --port <number>', 'Set the development listener port', parsePort)
     .option('-h, --host <string>', 'Set the development listener host')
     .action(async (options) => {
+      process.env['NODE_ENV'] = 'development';
+      process.env['MINAHASA_DEV'] = 'true';
+
+      printBanner(undefined, options.port, 'loading', true, undefined);
+
+      const { loadedFiles } = envLoader();
+
+      printBanner(undefined, options.port, 'loading', true, loadedFiles);
+
       let entryPoint: string | undefined;
       const entryPointCandidate = ['./src/minahasa.ts', './app/minahasa.js'];
 
@@ -51,13 +61,15 @@ export function registerDevCommand(program: Command): void {
       const port = options.port ?? userConfig.port ?? minahasaDefaultOptions.port;
       const host = options.host ?? userConfig.host ?? minahasaDefaultOptions.host;
 
-      process.env['NODE_ENV'] = 'development';
-      process.env['MINAHASA_DEV'] = 'true';
+      printBanner(undefined, port, 'loading', true, loadedFiles);
+
       process.env['MINAHASA_LISTEN_PORT'] = String(port);
       process.env['MINAHASA_LISTEN_HOST'] = String(host);
+      process.env['MINAHASA_DEV_WATCH_ROOT_PATH'] = dirname(entryPoint);
 
       const loadApp = createAppLoader(entryPoint);
       const initial = await loadApp();
+
       if (!initial) {
         const resolvedEntryPoint = path.resolve(entryPoint);
         throw new MinahasaError(
@@ -151,7 +163,7 @@ export function registerDevCommand(program: Command): void {
           },
         });
 
-        app.on('ready', (port) => printBanner(app.hosts, port));
+        app.on('ready', (port) => printBanner(app.hosts, port, 'ready', true, loadedFiles));
         await app.listen();
       } catch (error) {
         stopWatching.abort();

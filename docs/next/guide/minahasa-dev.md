@@ -28,6 +28,8 @@ The ESM example imports the same host modules and uses `export default { localho
 
 Add `minahasa.config.ts` for a TypeScript entry point or `minahasa.config.js` for a JavaScript entry point at the application root. Export a configuration object as the default export for ESM or via `module.exports` for CommonJS. Use an empty object for framework defaults.
 
+To configure the server from `.env` files, see [Environment Variables](./environment-variables.md).
+
 Add the `dev` script to `package.json`. The TypeScript example uses ES modules.
 
 ```json
