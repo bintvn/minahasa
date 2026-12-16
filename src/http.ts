@@ -87,11 +87,23 @@ export function validateBodyLimit(maxBytes: number): void {
 
 // Keep the override on the request so both package entry points see the active route's limit.
 const bodyLimitKey = Symbol.for('minahasa.request.bodyLimit');
+const requestAuthorityKey = Symbol.for('minahasa.request.authority');
 type BodyLimit = number | (() => number | undefined);
 type RequestWithBodyLimit = MinahasaRequest & { [bodyLimitKey]: BodyLimit | undefined };
+type RequestWithAuthority = IncomingMessage & {
+  [requestAuthorityKey]?: { authority: string | undefined; protocol: string };
+};
 
 export function setBodyLimit(request: MinahasaRequest, limit: BodyLimit | undefined): void {
   (request as RequestWithBodyLimit)[bodyLimitKey] = limit;
+}
+
+export function getRequestOrigin(request: IncomingMessage): string | undefined {
+  const target = (request as RequestWithAuthority)[requestAuthorityKey];
+  const authority = (target?.authority ?? request.headers.host)?.trim();
+  if (!authority || /[/?#@\\\s]/.test(authority)) return undefined;
+  const protocol = target?.protocol.toLowerCase() === 'https' ? 'https' : 'http';
+  return URL.parse(`${protocol}://${authority}`)?.origin;
 }
 
 function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Buffer<ArrayBuffer>> {
@@ -182,11 +194,11 @@ export function enhanceRequest(
   const hostHeader = trustedProxy && req.headers['x-forwarded-host'];
   const forwardedHost = Array.isArray(hostHeader) ? hostHeader.at(headerIndex) : hostHeader;
   const forwardedProto = trustedProxy && req.headers['x-forwarded-proto'];
-  const host = normalizeHost(
+  const authority =
     forwardedHost && forwardedHost.trim()
       ? forwardedHost.split(',').at(headerIndex)
-      : req.headers.host,
-  );
+      : req.headers.host;
+  const host = normalizeHost(authority);
   const protocol =
     (typeof forwardedProto === 'string' && forwardedProto.split(',').at(headerIndex)?.trim()) ||
     'http';
@@ -198,6 +210,7 @@ export function enhanceRequest(
   let cachedForm: Promise<FormData> | undefined;
   const enhanced = Object.assign(req, { id }) as RequestWithBodyLimit;
   Object.defineProperty(enhanced, bodyLimitKey, { writable: true });
+  Object.defineProperty(enhanced, requestAuthorityKey, { value: { authority, protocol } });
   enhanced.ip = trustedProxy === false ? peer : extractForwardedIp(req, trustedProxy, peer);
   enhanced.host = host;
   enhanced.isDefaultHost = false;

@@ -75,7 +75,7 @@ export class FileNotFoundError extends Error {
   }
 }
 
-async function openLocalFile(source: string, root: string | undefined) {
+export async function openLocalFile(source: string, root: string | undefined) {
   let handle: FileHandle | undefined;
   try {
     if (source.includes('\0')) throw new FileNotFoundError();

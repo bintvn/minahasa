@@ -6,8 +6,11 @@ import {
   directoryAssetParam,
   directoryListingStyle,
   directoryPlayerScript,
+  escapeHtml,
   listingEnd,
   listingStart,
+  videoPage,
+  videoWatchQuery,
 } from './directory-listing.js';
 import {
   FileNotFoundError,
@@ -15,8 +18,10 @@ import {
   isMissingFilePath,
   isWithinRoot,
 } from './file-response.js';
+import { getRequestOrigin } from './http.js';
 import { setRequestMatch } from './request-observation.js';
 import type { MinahasaRequest, MinahasaResponse, ServeDirOptions } from './types.js';
+import { readVideoMetadata } from './video-metadata.js';
 
 export type DirectoryMount = {
   prefix: string;
@@ -151,21 +156,13 @@ function acceptsHtml(accept: string | undefined): boolean {
   );
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
-
 function encodePath(segments: readonly string[]): string {
   return `/${segments.map(encodeURIComponent).join('/')}`;
 }
 
-function fileKind(filename: string, sourcePath?: string): 'audio' | 'video' | 'image' | undefined {
+function mediaKind(filename: string, sourcePath?: string): 'audio' | 'video' | undefined {
   const kind = inferFileContentType(filename.trim(), sourcePath)?.split('/', 1)[0];
-  if (kind === 'audio' || kind === 'video' || kind === 'image') return kind;
+  if (kind === 'audio' || kind === 'video') return kind;
   return undefined;
 }
 
@@ -175,10 +172,11 @@ async function* renderListing(
   entry: DirectoryEntry,
   mount: DirectoryMount,
   path: RequestPath,
+  origin: string,
 ) {
   const childPrefix = path.pathname === '/' ? '/' : `${path.pathname}/`;
-  const title = `Index of ${escapeHtml(childPrefix)}`;
-  yield listingStart(title, mount.mediaPlayback);
+  const canonical = `${origin}${encodePath(path.segments)}${path.segments.length ? '/' : ''}`;
+  yield listingStart(childPrefix, canonical, mount.mediaPlayback);
   if (path.pathname !== mount.prefix) {
     yield '<li><a class="entry folder" href="../"><span class="entry-name">Parent directory</span></a></li>\n';
   }
@@ -200,17 +198,30 @@ async function* renderListing(
       continue;
     }
     const suffix = isDirectory ? '/' : '';
-    const href = `./${encodeURIComponent(name)}${suffix}`;
+    const source = `./${encodeURIComponent(name)}${suffix}`;
     const label = `${escapeHtml(name)}${suffix}`;
-    const kind = isDirectory ? undefined : fileKind(name, sourcePath);
-    const media = kind === 'audio' || kind === 'video';
-    const preview = media && mount.mediaPlayback;
-    const download = kind === 'image' || (media && !preview);
-    const attributes = preview ? ` data-media="${kind}"` : download ? ' download' : '';
+    const kind = isDirectory ? undefined : mediaKind(name, sourcePath);
+    const preview = kind !== undefined && mount.mediaPlayback;
+    const download = !isDirectory && !preview;
+    const href = preview && kind === 'video' ? `${source}${videoWatchQuery}` : source;
+    const attributes = preview
+      ? ` data-media="${kind}" data-media-src="${source}"`
+      : download
+        ? ' download'
+        : '';
     const action = preview ? 'Play' : download ? 'Download' : '';
     yield `<li><a class="entry${isDirectory ? ' folder' : ''}" href="${href}" title="${label}"${attributes}><span class="entry-name">${label}</span>${action ? `<span class="entry-action">${action}</span>` : ''}</a></li>\n`;
   }
   yield listingEnd(mount.mediaPlayback);
+}
+
+async function sendListingAsset(
+  asset: 'style' | 'player',
+  response: MinahasaResponse,
+): Promise<void> {
+  const body = asset === 'style' ? directoryListingStyle : directoryPlayerScript;
+  const contentType = asset === 'style' ? 'text/css' : 'text/javascript';
+  await response.sendFile(Buffer.from(body), { contentType: `${contentType}; charset=utf-8` });
 }
 
 async function serveListing(
@@ -223,10 +234,8 @@ async function serveListing(
 ): Promise<boolean> {
   const asset = new URLSearchParams(path.search).get(directoryAssetParam);
   if (asset === 'style' || (asset === 'player' && mount.mediaPlayback)) {
-    const body = asset === 'style' ? directoryListingStyle : directoryPlayerScript;
-    const contentType = asset === 'style' ? 'text/css' : 'text/javascript';
     setRequestMatch(request, 'route', mount.prefix);
-    await response.sendFile(Buffer.from(body), { contentType: `${contentType}; charset=utf-8` });
+    await sendListingAsset(asset, response);
     return true;
   }
 
@@ -242,9 +251,11 @@ async function serveListing(
       return false;
     }
     setRequestMatch(request, 'route', mount.prefix);
-    await response.sendFile(Readable.from(renderListing(directory, root, entry, mount, path)), {
-      contentType: 'text/html; charset=utf-8',
-    });
+    const origin = getRequestOrigin(request) ?? '';
+    await response.sendFile(
+      Readable.from(renderListing(directory, root, entry, mount, path, origin)),
+      { contentType: 'text/html; charset=utf-8' },
+    );
     return true;
   } finally {
     await directory.close();
@@ -287,6 +298,33 @@ export async function serveDirectory(
     const filename = segments.at(-1);
     if (entry) {
       if (!filename || path.trailingSlash || !entry.stats.isFile()) return false;
+      if (mediaPlayback && path.search) {
+        const query = new URLSearchParams(path.search);
+        if (query.get('watch') === '1' && mediaKind(filename, entry.path) === 'video') {
+          setRequestMatch(request, 'route', prefix);
+          if (query.get(directoryAssetParam) === 'style') {
+            await sendListingAsset('style', response);
+          } else {
+            const source = encodePath(path.segments);
+            const contentUrl = `${getRequestOrigin(request) ?? ''}${source}`;
+            const metadataPath = join(...segments.slice(0, -1), `.${filename}.json`);
+            const metadata = await readVideoMetadata(root, metadataPath, contentUrl);
+            const title =
+              metadata?.title ??
+              (filename.slice(0, filename.length - extname(filename).length).trim() || filename);
+            const page = videoPage({
+              title,
+              description: metadata?.description ?? `Watch ${title}.`,
+              source,
+              contentUrl,
+              thumbnailUrl: metadata?.thumbnailUrl,
+              uploadDate: metadata?.uploadDate,
+            });
+            await response.sendFile(Buffer.from(page), { contentType: 'text/html; charset=utf-8' });
+          }
+          return true;
+        }
+      }
       return await send(entry, root, filename);
     }
 
@@ -306,8 +344,7 @@ export async function serveDirectory(
   async function send(entry: DirectoryEntry, root: string, filename: string): Promise<boolean> {
     setRequestMatch(request, 'route', prefix);
     const source = relative(root, entry.path);
-    const kind = fileKind(filename, entry.path);
-    if (!mediaPlayback && (kind === 'audio' || kind === 'video')) {
+    if (!mediaPlayback && mediaKind(filename, entry.path)) {
       await response.download(source, { root, filename });
     } else {
       await response.sendFile(source, { root, filename });

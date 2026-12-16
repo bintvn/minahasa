@@ -1,18 +1,44 @@
 export const directoryAssetParam = '__minahasa_listing';
+export const videoWatchQuery = '?watch=1';
 
-export function listingStart(title: string, mediaPlayback: boolean): string {
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function documentStart(
+  title: string,
+  description: string,
+  canonical: string,
+  stylesheet: string,
+  extra = '',
+) {
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${title}</title>
-  <link rel="stylesheet" href="?${directoryAssetParam}=style">
-  ${mediaPlayback ? `<script src="?${directoryAssetParam}=player" defer></script>` : ''}
-</head>
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <link rel="canonical" href="${escapeHtml(canonical)}">
+  <link rel="stylesheet" href="${escapeHtml(stylesheet)}">
+  ${extra}
+</head>`;
+}
+
+export function listingStart(pathname: string, canonical: string, mediaPlayback: boolean): string {
+  const title = `Index of ${pathname}`;
+  const description = `Browse and download files in ${pathname}.`;
+  const script = mediaPlayback
+    ? `<script src="?${directoryAssetParam}=player" defer></script>`
+    : '';
+  return `${documentStart(title, description, canonical, `?${directoryAssetParam}=style`, script)}
 <body>
   <main class="listing">
-    <h1>${title}</h1>
+    <h1>${escapeHtml(title)}</h1>
     <ul class="entries">\n`;
 }
 
@@ -27,13 +53,68 @@ export function listingEnd(mediaPlayback: boolean): string {
 const previewDialog = `<dialog class="preview" aria-labelledby="preview-title">
     <header class="preview-header">
       <h2 id="preview-title"></h2>
-      <form method="dialog"><button class="close" aria-label="Close preview" autofocus>Close</button></form>
+      <div class="preview-actions">
+        <a class="preview-button preview-download" download>Download</a>
+        <form method="dialog"><button class="preview-button close" aria-label="Close preview" autofocus>Close</button></form>
+      </div>
     </header>
     <div class="preview-body">
       <div class="preview-player"></div>
-      <p class="preview-error" role="status" hidden>This browser couldn’t play the file. <a download>Download file</a></p>
+      <p class="preview-error" role="status" hidden>This browser couldn’t play the file.</p>
     </div>
   </dialog>`;
+
+export function videoPage({
+  title,
+  description,
+  source,
+  contentUrl,
+  thumbnailUrl,
+  uploadDate,
+}: {
+  title: string;
+  description: string;
+  source: string;
+  contentUrl: string;
+  thumbnailUrl: string | undefined;
+  uploadDate: string | undefined;
+}): string {
+  const canonical = `${contentUrl}${videoWatchQuery}`;
+  const metadata = `<meta property="og:type" content="video.other">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:url" content="${escapeHtml(canonical)}">
+  ${thumbnailUrl ? `<meta property="og:image" content="${escapeHtml(thumbnailUrl)}">` : ''}`;
+  const structuredData =
+    thumbnailUrl && uploadDate && URL.canParse(contentUrl)
+      ? JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'VideoObject',
+          name: title,
+          description,
+          contentUrl,
+          thumbnailUrl,
+          uploadDate,
+        }).replaceAll('<', '\\u003c')
+      : '';
+  const extra = structuredData
+    ? `${metadata}\n  <script type="application/ld+json">${structuredData}</script>`
+    : metadata;
+  const stylesheet = `${source}${videoWatchQuery}&${directoryAssetParam}=style`;
+  const poster = thumbnailUrl ? ` poster="${escapeHtml(thumbnailUrl)}"` : '';
+  return `${documentStart(title, description, canonical, stylesheet, extra)}
+<body class="watch-page">
+  <main class="watch-content">
+    <header class="preview-header">
+      <h1>${escapeHtml(title)}</h1>
+      <a class="preview-button preview-download" href="${escapeHtml(source)}" download>Download</a>
+    </header>
+    <video controls playsinline preload="metadata" src="${escapeHtml(source)}"${poster}></video>
+    <p class="watch-description">${escapeHtml(description)}</p>
+  </main>
+</body>
+</html>`;
+}
 
 export const directoryListingStyle = `
 :root {
@@ -123,17 +204,20 @@ a { color: inherit; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.preview-header form { flex: none; }
-.close {
+.preview-actions { display: flex; gap: .5rem; flex: none; }
+.preview-button {
   padding: .5rem 1rem;
   border: 1px solid #617d87;
   border-radius: .4rem;
   color: #e6f0f3;
   background: #19343f;
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
-.close:hover { background: #284957; }
+.preview-button:hover { background: #284957; }
+.preview-download { flex: none; color: #10232c; background: #a8e0da; border-color: #a8e0da; }
+.preview-download:hover { background: #c6eee9; }
 .preview :focus-visible { outline-color: #8edbd6; }
 .preview-body {
   min-height: 0;
@@ -182,12 +266,16 @@ a { color: inherit; }
 }
 .preview-player audio { width: 100%; }
 .preview-error { margin: 0; color: #f6d3ba; }
-.preview-error a { font-weight: 650; }
+.watch-page { min-height: 100vh; color-scheme: dark; color: #e6f0f3; background: #10232c; }
+.watch-content { width: min(80rem, 100%); margin: auto; }
+.watch-content h1 { margin: 0; font-size: clamp(1.25rem, 3vw, 2rem); overflow-wrap: anywhere; }
+.watch-content video { display: block; width: 100%; max-height: 75vh; background: #061319; }
+.watch-description { margin: 0; padding: 1rem clamp(1rem, 4vw, 2.5rem) 2rem; overflow-wrap: anywhere; }
 @media (max-width: 28rem) {
   .listing { width: calc(100% - 1rem); }
   .entry { gap: .55rem; }
   .preview-header { gap: .6rem; }
-  .close { padding-inline: .7rem; }
+  .preview-button { padding-inline: .65rem; }
 }
 `;
 
@@ -196,6 +284,7 @@ const dialog = document.querySelector('.preview');
 const title = dialog.querySelector('#preview-title');
 const stage = dialog.querySelector('.preview-player');
 const error = dialog.querySelector('.preview-error');
+const download = dialog.querySelector('.preview-download');
 let player;
 
 document.querySelector('.entries').addEventListener('click', (event) => {
@@ -210,6 +299,8 @@ document.querySelector('.entries').addEventListener('click', (event) => {
   title.title = title.textContent;
   dialog.dataset.kind = kind;
   error.hidden = true;
+  const mediaUrl = link.dataset.mediaSrc || link.href;
+  download.href = mediaUrl;
 
   const media = document.createElement(kind);
   media.controls = true;
@@ -217,19 +308,19 @@ document.querySelector('.entries').addEventListener('click', (event) => {
   if (kind === 'video') media.playsInline = true;
   media.addEventListener('error', () => {
     if (player !== media) return;
-    error.querySelector('a').href = link.href;
     error.hidden = false;
   });
   player = media;
   stage.replaceChildren(media);
   dialog.showModal();
   document.documentElement.classList.add('preview-open');
-  media.src = link.href;
+  media.src = mediaUrl;
   media.play().catch(() => {});
 });
 
 dialog.addEventListener('close', () => {
   document.documentElement.classList.remove('preview-open');
+  download.removeAttribute('href');
   const media = player;
   player = undefined;
   if (!media) return;

@@ -167,10 +167,25 @@ host.serveDir('/files', './public-files');
 
 - `GET` streams regular files from disk and supports byte ranges. `HEAD` sends the headers only.
 - A directory URL redirects to its trailing-slash form. Minahasa serves `index.html` when present. Use `index` with a filename or an array to set the search order. Without an index, Minahasa streams an HTML listing. Set `listing: false` to disable it.
-- `mediaPlayback` defaults to `true`. Select an audio or video file in the listing to open a full-screen player. Set `mediaPlayback: false` to serve audio and video as downloads. Image links in the listing download the file in either mode.
+- `mediaPlayback` defaults to `true`. Audio and video rows offer **Play** to open a full-screen player with a **Download** button. Other file rows offer **Download**. Set `mediaPlayback: false` to download audio and video as well.
 - `spa: true` serves the mount's index for missing extensionless URLs when the client explicitly accepts `text/html`. Serve the build output of your SPA. Set the application's asset and router base paths to match the mount prefix when deploying below `/`.
 - Middleware, routes, and OpenAPI run before static serving. The most specific static prefix handles its subtree, and misses continue to `onNotFound`. Use `exclude` to reserve absolute URL prefixes such as `/api` from a mount.
 - Point the mount at a directory of public content. Static serving hides dotfiles and blocks links that resolve outside the directory.
+
+### Video pages and search indexing
+
+Minahasa renders a canonical URL and description for directory listings. When `mediaPlayback` is enabled, a video at `/files/demo.mp4` also has a watch page at `/files/demo.mp4?watch=1`. The listing links to the watch page and opens the full-screen preview on a regular click. The watch page includes a player in its initial HTML and streams from `/files/demo.mp4`.
+
+For a custom title, description, or thumbnail, place `.demo.mp4.json` beside `demo.mp4`. Relative thumbnail URLs resolve from the video's directory. Minahasa includes `VideoObject` structured data when a thumbnail URL and the original publication date are available.
+
+```json
+{
+  "title": "Minahasa demo",
+  "description": "Walkthrough of a Minahasa project.",
+  "thumbnailUrl": "./demo.webp",
+  "uploadDate": "2026-12-15T10:00:00+08:00"
+}
+```
 
 ## HTTP Request & Response Behavior
 
