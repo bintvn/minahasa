@@ -9,10 +9,10 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "rootDir": "./src",
-    "sourceMap": true,
+    "sourceMap": false,
     "declaration": true,
-    "declarationMap": true,
-    "removeComments": true,
+    "declarationMap": false,
+    "removeComments": false,
     "stripInternal": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
@@ -27,7 +27,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
-
     "types": ["node"]
   },
   "include": ["src/**/*"],
