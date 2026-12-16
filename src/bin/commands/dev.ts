@@ -170,7 +170,7 @@ export function registerDevCommand(program: Command): void {
           },
         });
 
-        app.on('ready', (port) => printBanner(app.hosts, port, 'ready', false, loadedFiles));
+        app.on('ready', (port) => printBanner(app.hosts, port, 'ready', true, loadedFiles));
         await app.listen();
       } catch (error) {
         stopWatching.abort();
