@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { sidebarLatest } from './sidebars/latest.js';
 import versions from './versions.json' with { type: 'json' };
+import llmstxt from 'vitepress-plugin-llms';
 
 function scopeSidebar(
   items: DefaultTheme.SidebarItem[],
@@ -95,5 +96,8 @@ export default defineConfig({
       message: 'Released under the MIT License.',
       copyright: 'Copyright © <a href="https://bintvn.com">Bintan</a>',
     },
+  },
+  vite: {
+    plugins: [llmstxt()],
   },
 });
