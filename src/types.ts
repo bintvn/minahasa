@@ -149,6 +149,17 @@ export type FileResponseOptions = {
   contentLength?: number;
 };
 
+export type ServeDirOptions = {
+  /** Index filenames in lookup order. Defaults to `index.html`. */
+  index?: string | readonly string[];
+  /** Show a directory listing when no index exists. Defaults to `true`. */
+  listing?: boolean;
+  /** Serve the mount's index for missing HTML navigation paths. Defaults to `false`. */
+  spa?: boolean;
+  /** Absolute URL prefixes reserved for other handlers. */
+  exclude?: readonly string[];
+};
+
 export interface MinahasaResponse extends ServerResponse {
   status: (code: number) => MinahasaResponse;
   json: (data: unknown) => void;

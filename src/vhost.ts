@@ -6,6 +6,7 @@ import { setRequestMatch } from './request-observation.js';
 import { InternalRouteError } from './route-contract.js';
 import { Router } from './router.js';
 import type { EndpointMatch, RouteRegistration } from './router.js';
+import { createDirectoryMount, serveDirectory, type DirectoryMount } from './serve-dir.js';
 import type {
   MethodSchemaRouteOptions,
   MethodSchemalessRouteOptions,
@@ -23,6 +24,7 @@ import type {
   NotFoundHandler,
   RequestHandler,
   RequestShape,
+  ServeDirOptions,
   VHostOptions,
 } from './types.js';
 import { RouteNotFoundError } from './errors.js';
@@ -82,6 +84,7 @@ class VirtualHost {
   private readonly xPoweredBy: string | false;
   private readonly openapi: OpenapiEndpoint | undefined;
   private readonly layers: PipelineLayer[] = [];
+  private readonly directories: DirectoryMount[] = [];
   private layerVersion = 0;
   private errorHandler: ErrorHandler | null = null;
   private notFoundHandler: NotFoundHandler | null = null;
@@ -178,6 +181,16 @@ class VirtualHost {
 
   public onNotFound(handler: NotFoundHandler): this {
     this.notFoundHandler = handler;
+    return this;
+  }
+
+  public serveDir(prefix: string, root: string, options?: ServeDirOptions): this {
+    const directory = createDirectoryMount(prefix, root, options);
+    if (this.directories.some((mount) => mount.prefix === directory.prefix)) {
+      throw new TypeError(`Static directory prefix ${directory.prefix} is already mounted.`);
+    }
+    this.directories.push(directory);
+    this.directories.sort((a, b) => b.prefix.length - a.prefix.length);
     return this;
   }
 
@@ -543,6 +556,9 @@ class VirtualHost {
       await this.openapi?.handle(this, request, response);
 
       if (response.writableEnded) return;
+      if (this.directories.length && (await serveDirectory(this.directories, request, response))) {
+        return;
+      }
 
       const handler = this.notFoundHandler ?? this.getFallbackNotFoundHandler();
 

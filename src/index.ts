@@ -60,6 +60,7 @@ export type {
   ErrorHandler,
   FileResponseOptions,
   FileResponseSource,
+  ServeDirOptions,
   HttpMethod,
   HttpRouteMethod,
   HttpTimeoutOptions,

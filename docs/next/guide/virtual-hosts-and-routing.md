@@ -153,6 +153,24 @@ const createItemRoute = defineRoute({
 - If your schema object already has a named type, you can also type options using `satisfies RouteOptions<typeof schema>`.
 - Use plain `RouteOptions` for metadata and handlers without a schema; those handlers receive an empty `request.validated` object.
 
+## Serving directories and SPAs
+
+Mount a public directory on a virtual host with `host.serveDir(prefix, root, options?)`. A relative filesystem root resolves from the working directory when you call `serveDir()`.
+
+```ts
+const host = new VirtualHost({ default: true });
+
+host.get('/api/health', (_request, response) => response.json({ ok: true }));
+host.serveDir('/', './web/dist', { spa: true, listing: false, exclude: ['/api'] });
+host.serveDir('/files', './public-files');
+```
+
+- `GET` streams regular files from disk and supports byte ranges. `HEAD` sends the headers only.
+- A directory URL redirects to its trailing-slash form. Minahasa serves `index.html` when present. Use `index` with a filename or an array to set the search order. Without an index, Minahasa streams an HTML listing. Set `listing: false` to disable it.
+- `spa: true` serves the mount's index for missing extensionless URLs when the client explicitly accepts `text/html`. Serve the build output of your SPA. Set the application's asset and router base paths to match the mount prefix when deploying below `/`.
+- Middleware, routes, and OpenAPI run before static serving. The most specific static prefix handles its subtree, and misses continue to `onNotFound`. Use `exclude` to reserve absolute URL prefixes such as `/api` from a mount.
+- Point the mount at a directory of public content. Static serving hides dotfiles and blocks links that resolve outside the directory.
+
 ## HTTP Request & Response Behavior
 
 See [Request & Response](./request-and-response.md) for the underlying HTTP helpers and [Middleware](./middleware.md) for handler order.

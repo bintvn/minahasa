@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Register typed lifecycle callbacks for CLI applications with `defineApp({ vhosts, onStartup, onShutdown })`. The CLI awaits startup before constructing Minahasa or activating reloaded hosts. Standalone applications can call `app.shutdown()` to drain HTTP and await their shutdown listeners.
 - Use TypeORM in the advanced example. Register entities from all modules before initializing the MySQL data source, then close the pool during graceful shutdown.
 - Publish named JSON request and response schemas in OpenAPI `components.schemas` with Zod metadata such as `.meta({ 'x-minahasa-model': 'User' })`. Direct responses and array items can share the same component, which appears in Scalar's Models section.
+- Mount public directories with `VirtualHost.serveDir(prefix, root, options?)`. Stream files from disk with `HEAD` and byte-range support, show a directory listing when no index is present, and enable SPA fallback for client-side routes with `spa: true`.
 
 ### Changed
 

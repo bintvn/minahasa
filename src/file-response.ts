@@ -41,10 +41,21 @@ const contentTypes = new Map(
     '.tar': 'application/x-tar',
     '.tgz': 'application/gzip',
     '.zip': 'application/zip',
+    '.css': 'text/css; charset=utf-8',
     '.csv': 'text/csv; charset=utf-8',
+    '.htm': 'text/html; charset=utf-8',
     '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
     '.json': 'application/json',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.map': 'application/json',
     '.txt': 'text/plain; charset=utf-8',
+    '.wasm': 'application/wasm',
+    '.webmanifest': 'application/manifest+json',
+    '.otf': 'font/otf',
+    '.ttf': 'font/ttf',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
   }),
 );
 
@@ -103,15 +114,19 @@ async function openLocalFile(source: string, root: string | undefined) {
     return { handle, size: Number(opened.size) };
   } catch (error) {
     await handle?.close();
-    const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
-    if (code && ['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP'].includes(code)) {
+    if (isMissingFilePath(error)) {
       throw new FileNotFoundError({ cause: error });
     }
     throw error;
   }
 }
 
-function isWithinRoot(root: string, path: string): boolean {
+export function isMissingFilePath(error: unknown): boolean {
+  const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+  return code !== undefined && ['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP'].includes(code);
+}
+
+export function isWithinRoot(root: string, path: string): boolean {
   // Real paths preserve the filesystem's casing, including case-sensitive directories on Windows.
   return path.startsWith(root.endsWith(sep) ? root : root + sep);
 }
