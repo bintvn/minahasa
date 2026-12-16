@@ -1,9 +1,8 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { sidebarLatest } from './sidebars/latest.js';
 import versions from './versions.json' with { type: 'json' };
 import llmstxt from 'vitepress-plugin-llms';
-import { join } from 'node:path';
 
 function scopeSidebar(
   items: DefaultTheme.SidebarItem[],
@@ -102,16 +101,12 @@ export default defineConfig({
     plugins: [
       llmstxt({
         domain: 'https://minahasajs.bintvn.com',
-        ignoreFiles: ['v0.*/**', 'next/**'],
+        sidebar: { '/guide/': sidebarLatest },
+        ignoreFiles: [
+          ...archiveVersions.map((version) => `${version}/**`),
+          ...(versions.next ? ['next/**'] : []),
+        ],
       }),
     ],
-  },
-  buildEnd(siteConfig) {
-    const llmsTxtPath = join(siteConfig.outDir, 'llms.txt');
-
-    if (existsSync(llmsTxtPath)) {
-      const content = readFileSync(llmsTxtPath, 'utf-8');
-      writeFileSync(llmsTxtPath, `${content.trimEnd()}\n`, 'utf-8');
-    }
   },
 });
