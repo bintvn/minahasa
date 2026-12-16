@@ -32,7 +32,7 @@ for (const version of archiveVersions)
 if (versions.next) sidebar['/next/'] = await snapshotSidebar('next');
 
 export default defineConfig({
-  title: 'MinahasaJS',
+  title: 'Minahasa.js',
   description:
     'A lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript.',
   cleanUrls: true,
