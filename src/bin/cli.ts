@@ -30,8 +30,8 @@ try {
   await program.parseAsync(args.length === 0 ? ['--help'] : args, { from: 'user' });
 } catch (error) {
   if (error instanceof MinahasaError) {
-    program.error(error.message);
+    program.error(styleText('red', error.message));
   } else {
-    program.error(`error: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(error);
   }
 }

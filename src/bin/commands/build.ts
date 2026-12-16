@@ -113,8 +113,8 @@ async function compileProject(): Promise<void> {
     await writeFile(launcherPath, server, { encoding: 'utf-8', flag: 'wx' });
 
     try {
-      const { minifyBuild } = await import('../utils/minify-build.util.js');
-      await minifyBuild(outDir);
+      // const { minifyBuild } = await import('../utils/minify-build.util.js');
+      // await minifyBuild(outDir);
     } catch (error) {
       await rm(launcherPath, { force: true });
       throw error;

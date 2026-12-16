@@ -76,6 +76,6 @@ export type {
   TrustProxy,
   VHostOptions,
 } from './types.js';
-
+export { portChecker } from './bin/utils/port-checker.util.js';
 export * from './utils/env-loader.js';
 export default Minahasa;

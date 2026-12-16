@@ -1,4 +1,5 @@
 import type { MinahasaConfig } from '../types.js';
+import { minahasaDefaultOptions } from '../client.js';
 
 function stringLiteral(value: string): string {
   const escaped = value.replace(/['\\\u0000-\u001f\u2028\u2029\ud800-\udfff]/g, (character) => {
@@ -49,9 +50,9 @@ function configLiteral(value: unknown, property: string, ancestors: Set<object>)
 export function serverTemplate(config: MinahasaConfig, format: 'esm' | 'cjs'): string {
   const imports =
     format === 'esm'
-      ? `import Minahasa, { defineApp, printBanner, VHostManager, envLoader } from 'minahasa';
+      ? `import Minahasa, { defineApp, printBanner, VHostManager, envLoader, portChecker } from 'minahasa';
 import entry from './minahasa.js';`
-      : `const { Minahasa, defineApp, printBanner, VHostManager, envLoader } = require('minahasa');
+      : `const { Minahasa, defineApp, printBanner, VHostManager, envLoader, portChecker } = require('minahasa');
 const entry = require('./minahasa.js');`;
   const start = format === 'esm' ? 'export default startup;' : 'module.exports = startup;';
 
@@ -62,16 +63,23 @@ const hostsPrototype = exported.vhosts && Object.getPrototypeOf(exported.vhosts)
 const definition = defineApp(hostsPrototype === Object.prototype || hostsPrototype === null
   ? exported
   : { vhosts: exported });
+const config = ${configLiteral(config, 'config', new Set())};
+let listenPort = process.env.MINAHASA_LISTEN_PORT ?? config.port ?? ${minahasaDefaultOptions.port};
+const listenHost = process.env.MINAHASA_LISTEN_HOST ?? config.host ?? '${minahasaDefaultOptions.host}';
 
 const startup = (async () => {
   let app;
 
   try {
+    listenPort = await portChecker(listenPort, listenHost);
+
+    printBanner(undefined, listenPort, 'loading', true, undefined);
+
     const { loadedFiles } = envLoader({
       nodeEnv: 'development',
     });
 
-    printBanner(undefined, undefined, 'loading', true, loadedFiles);
+    printBanner(undefined, listenPort, 'loading', true, loadedFiles);
 
     await definition.onStartup?.();
 
@@ -81,16 +89,13 @@ const startup = (async () => {
       vHostManager.add(vhost);
     }
 
-    const config = ${configLiteral(config, 'config', new Set())};
-    const listenPort = process.env.MINAHASA_LISTEN_PORT;
-
     printBanner(undefined, listenPort, 'loading', true, loadedFiles);
 
     app = new Minahasa(
       {
         ...config,
-        host: process.env.MINAHASA_LISTEN_HOST ?? config.host,
-        port: listenPort === undefined ? config.port : Number(listenPort),
+        host: listenHost,
+        port: listenPort,
       },
       vHostManager,
     );

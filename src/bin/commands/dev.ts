@@ -12,6 +12,7 @@ import { importFunction } from '../utils/import-user-config.js';
 import { styleText } from 'node:util';
 import { cli, parsePort } from '../utils/cli.utils.js';
 import { envLoader } from '../../utils/env-loader.js';
+import { portChecker } from '../utils/port-checker.util.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -62,8 +63,10 @@ export function registerDevCommand(program: Command): void {
           styleText('red', `Cannot load MinahasaConfig on ${resolve(userConfigPath)}`),
         );
 
-      const port = options.port ?? userConfig.port ?? minahasaDefaultOptions.port;
+      let port = options.port ?? userConfig.port ?? minahasaDefaultOptions.port;
       const host = options.host ?? userConfig.host ?? minahasaDefaultOptions.host;
+
+      port = await portChecker(port, host);
 
       printBanner(undefined, port, 'loading', true, undefined);
 
@@ -167,7 +170,7 @@ export function registerDevCommand(program: Command): void {
           },
         });
 
-        app.on('ready', (port) => printBanner(app.hosts, port, 'ready', true, loadedFiles));
+        app.on('ready', (port) => printBanner(app.hosts, port, 'ready', false, loadedFiles));
         await app.listen();
       } catch (error) {
         stopWatching.abort();
