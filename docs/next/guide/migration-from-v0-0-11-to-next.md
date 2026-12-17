@@ -132,3 +132,9 @@ The CLI now prints its banner once after startup succeeds. In cluster mode it wa
 Use the banner's host, port, process mode, PID, and worker count to verify startup. A failed startup has diagnostics and exit status 1 without a ready banner. Worker replacement and development reload use event logs without repeating the startup banner.
 
 Worker application output and stack traces now have worker ID and PID prefixes on stdout and stderr. Adjust parsers or collectors that expect unprefixed application lines or raw JSON. See [Startup banner and worker logs](./minahasa-dev.md#startup-banner-and-worker-logs) for label examples.
+
+## Migration verification coverage
+
+The migration sequence above was exercised using a local v0.0.11 package archive, then Next with the original plain configuration, then Next with `defineConfig()` and identical options. TypeScript, ESM, and CommonJS fixtures retained their configured port, HTTP response, trusted forwarded address, and single-process behavior through `dev` and `build/start`. See [Cluster Integration & Performance](./cluster-performance.md) for the baseline artifact, coverage, and platform limits. Verify your own callbacks, dependencies, and deployment environment before enabling cluster.
+
+On Windows, use Node.js v24.20.0 or newer to include the upstream libuv exit-assertion fix. An isolated reproducer failed on v24.15.0 and passed on v24.24.0 during verification. See the [runtime verification notes](./cluster-performance.md#integration-coverage). This is a Node.js runtime update, independent of adopting `defineConfig()` or enabling cluster.

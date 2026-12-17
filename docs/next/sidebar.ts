@@ -55,6 +55,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Server & Host Options', link: '/guide/configuration' },
       { text: 'Server Lifecycle & Events', link: '/guide/server-lifecycle' },
+      { text: 'Cluster Integration & Performance', link: '/guide/cluster-performance' },
       { text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' },
     ],
   },

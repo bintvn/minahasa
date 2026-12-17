@@ -70,3 +70,7 @@ For example, a completed route may produce this `RequestEndEvent`:
 `minahasa start` prints a single banner after startup. A cluster banner appears only after all requested workers finish bootstrap. Worker failures, replacement attempts, reloads in development, and shutdown events carry process identifiers. See [Startup banner and worker logs](./minahasa-dev.md#startup-banner-and-worker-logs) for output labels.
 
 All worker stdout and stderr lines receive a worker ID and PID prefix. Update log collectors that previously expected raw JSON lines from worker application logs to account for this prefix. The CLI keeps stdout and stderr separate.
+
+## Measuring cluster performance
+
+Measure single-process mode and several worker counts with the same workload and upstream. Record throughput, p95 latency, errors, aggregate CPU, total process memory, and serving-worker distribution. See [Cluster Integration & Performance](./cluster-performance.md) for the repeated Windows comparison, its limits, and a procedure to repeat it. More workers increase resource use and do not guarantee higher throughput.

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Document repeated local cluster performance measurements, integration coverage for virtual hosts and the HTTP/WebSocket proxy plugin, and migration verification from v0.0.11. Include throughput, p95 latency, errors, aggregate CPU/RSS, Windows connection-distribution limits, and isolated verification of the upstream Node.js/libuv exit issue with guidance to use a patched Windows runtime.
+
 - Coordinate development cluster reloads through one primary watcher and shared source snapshots. Prepare all workers before pausing traffic, drain app handlers, replace app resources, and resume after activation. Roll back rejected replacements, queue rapid changes, and preserve process hooks and singleton jobs across reloads.
 
 - Add CLI primary and worker lifecycle hooks to `defineConfig()`, with ordered startup, cleanup after partial failures, and at-most-once process cleanup. Keep existing `defineApp()` hooks and avoid importing the application in the primary. Worker replacement leaves primary jobs running. Normal cluster shutdown awaits worker cleanup before primary cleanup.
