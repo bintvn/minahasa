@@ -1,0 +1,27 @@
+{
+  "name": "minahasa-standalone-example",
+  "version": "0.0.0",
+  "description": "",
+  "main": "dist/app.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "node --watch --watch-preserve-output ./dist/app.js",
+    "dev:watch": "tsc --watch",
+    "dev:tsx": "tsx watch --include ./.env.development.local ./src/app.ts",
+    "generate:openapi": "minahasa generate openapi",
+    "start": "node dist/app.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
+  "type": "module",
+  "dependencies": {
+    "minahasa": "file:../..",
+    "porterman": "^0.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}
