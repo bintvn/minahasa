@@ -1,6 +1,6 @@
 {
   "name": "minahasa",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "HTTP server and REST API framework with a development CLI",
   "type": "module",
   "bin": {

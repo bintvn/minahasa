@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9] - 2026-12-17
+
 ### Added
 
 - Configure upstream connection limits across proxy mounts with a shared HTTP or HTTPS `agent`.

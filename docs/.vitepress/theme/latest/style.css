@@ -1,3 +1,50 @@
+:global(:root) {
+  color-scheme: light;
+  --minahasa-scrollbar-track: transparent;
+  --minahasa-scrollbar-thumb: #d4b2b8;
+  --minahasa-scrollbar-thumb-hover: #a92336;
+}
+
+:global(html.dark) {
+  color-scheme: dark;
+  --minahasa-scrollbar-track: transparent;
+  --minahasa-scrollbar-thumb: #473138;
+  --minahasa-scrollbar-thumb-hover: #ffa3ae;
+}
+
+:global(html) {
+  background-color: var(--vp-c-bg);
+}
+
+:global(*) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--minahasa-scrollbar-thumb) var(--minahasa-scrollbar-track);
+}
+
+:global(*::-webkit-scrollbar) {
+  width: 8px;
+  height: 8px;
+}
+
+:global(*::-webkit-scrollbar-track) {
+  background: var(--minahasa-scrollbar-track);
+}
+
+:global(*::-webkit-scrollbar-thumb) {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--minahasa-scrollbar-thumb);
+  background-clip: content-box;
+}
+
+:global(*::-webkit-scrollbar-thumb:hover) {
+  background-color: var(--minahasa-scrollbar-thumb-hover);
+}
+
+:global(*::-webkit-scrollbar-corner) {
+  background: transparent;
+}
+
 .Layout {
   --vp-c-brand-1: #a92336;
   --vp-c-brand-2: #8d1b2c;
@@ -283,6 +330,20 @@
   outline-offset: 2px;
 }
 
+.Layout {
+  --vp-layout-max-width: 100%;
+}
+
+.Layout :deep(.VPNavBar .container) {
+  max-width: none;
+}
+
+.Layout :deep(.VPDoc .container),
+.Layout :deep(.VPDoc .content),
+.Layout :deep(.VPDoc .content-container) {
+  max-width: none;
+}
+
 .Layout :deep(.VPDoc .vp-doc h1) {
   letter-spacing: -0.032em;
   text-wrap: balance;
@@ -360,6 +421,10 @@
 }
 
 @media (min-width: 960px) {
+  .Layout :deep(.VPNavBar.has-sidebar .VPNavBarSearch) {
+    padding-inline-start: 4rem;
+  }
+
   .Layout :deep(.minahasa-hero) {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     gap: clamp(28px, 4vw, 56px);

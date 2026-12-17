@@ -12,6 +12,8 @@ Run the command from the application root. Create `src/minahasa.ts` for a TypeSc
 
 Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener.
 
+Use [`defineApp()`](./server-lifecycle.md#cli-applications) to export virtual hosts together with a cleanup callback.
+
 Follow the [minimal setup](./getting-started.md#minimal-setup) to register routes on a `Router`, mount it on a `VirtualHost`, and export the host collection. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
 
 ## JavaScript entry points
@@ -29,6 +31,8 @@ The ESM example imports the same host modules and uses `export default { localho
 ## Run the server
 
 Add `minahasa.config.ts` for a TypeScript entry point or `minahasa.config.js` for a JavaScript entry point at the application root. Export a configuration object as the default export for ESM or via `module.exports` for CommonJS. Use an empty object for framework defaults.
+
+To configure the server from `.env` files, see [Environment Variables](./environment-variables.md).
 
 Add the `dev` script to `package.json`. The TypeScript example uses ES modules.
 

@@ -1,4 +1,4 @@
-import { DefaultTheme } from 'vitepress';
+import type { DefaultTheme } from 'vitepress';
 
 export const sidebarLatest: DefaultTheme.SidebarItem[] = [
   {
@@ -16,6 +16,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Request & Response', link: '/guide/request-and-response' },
       { text: 'File Uploads & Responses', link: '/guide/file-uploads-and-responses' },
       { text: 'Middleware', link: '/guide/middleware' },
+      { text: 'HTTP Reverse Proxy', link: '/guide/http-proxy' },
       { text: 'Error Handling', link: '/guide/error-handling' },
     ],
   },
@@ -30,8 +31,16 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
   {
     text: 'Minahasa CLI',
     items: [
+      { text: 'Environment Variables', link: '/guide/environment-variables' },
       { text: 'minahasa dev', link: '/guide/minahasa-dev' },
       { text: 'minahasa build', link: '/guide/minahasa-build' },
+    ],
+  },
+  {
+    text: 'AI (Artificial Intelligence)',
+    items: [
+      { text: 'LLMs', link: '/llms.txt' },
+      { text: 'Full LLMs', link: '/llms-full.txt' },
     ],
   },
   {

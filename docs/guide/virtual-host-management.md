@@ -33,3 +33,5 @@ Host resolution prefers exact names, then wildcard suffixes such as `*.example.t
 To add or remove a host while using `minahasa dev`, update the entry point export. The watcher reloads the host collection on the same listener after a successful change. A failed reload leaves the previous collection in place. See [minahasa dev](./minahasa-dev.md).
 
 See [Virtual Hosts & Routing](./virtual-hosts-and-routing.md) for router mounts and route matching.
+
+Minahasa indexes exact aliases and wildcard suffixes and stores the first catch-all and default host. When several wildcards match, the first registered host wins. Changes to `host.hosts` refresh the index before the next lookup.

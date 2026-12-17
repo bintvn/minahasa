@@ -39,17 +39,19 @@ Use port `3003` for the equivalent ESM request.
 
 ## Advanced application
 
-The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost`. It uses a container and module registry to wire user schemas, controller, service, and a router shared between hosts. Middleware adds logging, Helmet, and CORS. Host error handlers format custom errors. The catch-all host returns 502 for unknown names. The localhost route `/` is registered directly before the shared router. `includeUndocumented: false` omits routes without OpenAPI metadata from the specification.
+The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost` through `defineApp()`. It uses a container and module registry to wire user schemas, controller, service, and a router shared between hosts. Middleware adds logging, Helmet, and CORS. Host error handlers format custom errors. The catch-all host returns 502 for unknown names. The localhost route `/` is registered directly before the shared router. `includeUndocumented: false` omits routes without OpenAPI metadata from the specification.
 
-| Method | Route           | Behavior                                                        |
-| ------ | --------------- | --------------------------------------------------------------- |
-| GET    | `/`             | Host response.                                                  |
-| GET    | `/users`        | List in-memory users.                                           |
-| POST   | `/users`        | Create a user; 201 or 409 for a duplicate email.                |
-| GET    | `/users/:id`    | Find a UUID; 404 if absent.                                     |
-| PATCH  | `/users/:id`    | Update a user; the current schema requires both name and email. |
-| DELETE | `/users/:id`    | Delete a user; 204 on success.                                  |
-| GET    | `/openapi.json` | Specification for an enabled host.                              |
+Create the MySQL database configured in `example/advanced/src/core/db.ts` before starting the example. The app collects entities from the module registry with `registerModuleEntities()`. Its `onStartup()` callback initializes TypeORM and synchronizes tables before the CLI constructs Minahasa. Its `onShutdown()` callback closes the pool once active request handlers finish. During a dev reload, the previous version keeps its pool until its handlers finish. See [Server Lifecycle & Events](./server-lifecycle.md#cli-applications).
+
+| Method | Route           | Behavior                                                |
+| ------ | --------------- | ------------------------------------------------------- |
+| GET    | `/`             | Host response.                                          |
+| GET    | `/users`        | List users stored in MySQL.                             |
+| POST   | `/users`        | Create a user; 201 or 409 for a duplicate email.        |
+| GET    | `/users/:id`    | Find a UUID; 404 if absent.                             |
+| PATCH  | `/users/:id`    | Update a user's name and email. Returns 204 on success. |
+| DELETE | `/users/:id`    | Delete a user; 204 on success.                          |
+| GET    | `/openapi.json` | Specification for an enabled host.                      |
 
 The user routes are application routes. Health routes also require explicit application registration. Only the specification endpoint is supplied by the framework when OpenAPI is enabled.
 
