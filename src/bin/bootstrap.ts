@@ -18,6 +18,7 @@ import { createProcessLifecycles } from './utils/process-lifecycle.js';
 import { AppReloader } from './utils/app-reloader.js';
 import type { SourceSnapshot } from './utils/dev-source-snapshot.js';
 import { logProcess } from './utils/cli-logger.js';
+import { StartupOutput } from './utils/startup-output.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -32,7 +33,11 @@ export type BootstrapOptions = { host?: string; port?: number; workers?: WorkerC
 export async function bootstrap(
   mode: 'development' | 'production',
   options: BootstrapOptions = {},
-  context?: { snapshot?: SourceSnapshot | undefined; onReloader?: (reloader: AppReloader) => void },
+  context?: {
+    snapshot?: SourceSnapshot | undefined;
+    onReloader?: (reloader: AppReloader) => void;
+    startupOutput?: StartupOutput;
+  },
 ): Promise<Minahasa | ClusterManager> {
   const worker = nodeCluster.isWorker;
   if (!worker && cli.isInteractive()) cli.clearScreen({ scrollback: true });
@@ -120,6 +125,7 @@ export async function bootstrap(
     }
   }
 
+  const startupOutput = context?.startupOutput ?? new StartupOutput();
   try {
     if (!worker) await lifecycles.primary.start();
     await lifecycles.worker.start();
@@ -135,11 +141,12 @@ export async function bootstrap(
 
     let app: Minahasa;
     try {
-      await initial.onStartup?.();
+      if (initial.onStartup) await startupOutput.capture(() => initial.onStartup?.());
       const manager = new VHostManager();
       for (const vhost of Object.values(initial.vhosts)) manager.add(vhost);
       app = new Minahasa({ ...config, host, port }, manager);
     } catch (error) {
+      startupOutput.flush();
       await cleanUpRejectedApp(initial);
       throw error;
     }
@@ -176,17 +183,20 @@ export async function bootstrap(
         });
 
       if (!worker)
-        app.on('ready', (port) =>
-          printBanner(app.hosts, port, 'ready', true, loadedFiles, { host }),
-        );
+        app.on('ready', (port) => {
+          printBanner(app.hosts, port, 'ready', true, loadedFiles, { host });
+          startupOutput.flush();
+        });
       await app.listen();
     } catch (error) {
+      startupOutput.flush();
       stopWatching.abort();
       await app.shutdown();
       throw error;
     }
     return app;
   } catch (error) {
+    startupOutput.flush();
     await lifecycles.worker.shutdown();
     await lifecycles.primary.shutdown();
     throw error;

@@ -4,6 +4,7 @@ import type { ClusterLaunchOptions } from './cluster-manager.js';
 import type Minahasa from '../client.js';
 import type { SourceSnapshot } from './utils/dev-source-snapshot.js';
 import type { AppReloader } from './utils/app-reloader.js';
+import { StartupOutput } from './utils/startup-output.js';
 
 async function run(): Promise<void> {
   if (!cluster.isWorker)
@@ -15,6 +16,7 @@ async function run(): Promise<void> {
   // Losing the primary must not leave an HTTP worker running independently.
   process.once('disconnect', () => process.exit(process.exitCode ?? 0));
   let app: Minahasa | undefined;
+  const startupOutput = new StartupOutput();
   let requested = false;
   let requestedSignal: NodeJS.Signals | undefined;
   let shutdown: Promise<void> | undefined;
@@ -26,6 +28,7 @@ async function run(): Promise<void> {
   });
   const stop = (): void => {
     if (!app || shutdown) return;
+    startupOutput.flush();
     app.beginDrain();
     shutdown = queue
       .then(() => app!.shutdown(requestedSignal))
@@ -36,6 +39,10 @@ async function run(): Promise<void> {
   };
   process.on('message', (message: unknown) => {
     if (message && typeof message === 'object' && 'type' in message) {
+      if (message.type === 'minahasa:flush-startup') {
+        startupOutput.flush();
+        return;
+      }
       if (message.type === 'minahasa:bootstrap') {
         receiveSnapshot(
           'snapshot' in message ? (message.snapshot as SourceSnapshot | undefined) : undefined,
@@ -106,6 +113,7 @@ async function run(): Promise<void> {
     { host: options.host, port: options.port },
     {
       snapshot,
+      startupOutput,
       onReloader(value) {
         reloader = value;
       },
@@ -118,7 +126,12 @@ async function run(): Promise<void> {
     setImmediate(() => cluster.worker?.disconnect());
   });
   if (requested) stop();
-  else process.send?.({ type: 'minahasa:ready', hosts: app.hosts });
+  else
+    process.send?.({
+      type: 'minahasa:ready',
+      hosts: app.hosts,
+      pendingOutput: startupOutput.pending,
+    });
 }
 
 void run().catch((error: unknown) => {

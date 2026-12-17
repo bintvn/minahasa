@@ -116,6 +116,8 @@ The snapshot covers code and JSON modules within the entry directory. It exclude
 
 The CLI prints one startup banner after the server is ready. In cluster mode the primary waits for every requested worker to finish bootstrap, including application startup and listener creation. Workers do not print banners or clear the terminal. Restarting or reloading a worker produces event logs and does not repeat the banner.
 
+Both `minahasa dev` and `minahasa start` display console output from the initial application `onStartup` hook after the banner. Each worker retains its log prefix. If the hook throws, its buffered output is printed with the startup diagnostics.
+
 The summary shows Development or Production mode, the process mode and PID, listening host and port, environment files, and the resolved worker count for a cluster. Development also shows the watch directory. The cluster virtual host table is a startup snapshot from the first worker. Its host IDs belong to that worker.
 
 If a worker exits unexpectedly, logs show Recovering and the ready worker count. Successful replacement reports restored capacity. An intentional worker stop reports Reduced capacity. A startup failure produces diagnostics without a ready banner.

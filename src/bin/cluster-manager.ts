@@ -23,6 +23,7 @@ export type ClusterLaunchOptions = {
 type WorkerSlot = {
   worker?: Worker;
   ready: boolean;
+  pendingOutput?: boolean;
   restarts: number[];
   timer?: ReturnType<typeof setTimeout>;
   hosts?: HostList;
@@ -141,6 +142,7 @@ export class ClusterManager {
         return;
       clearTimeout(slot.timer);
       slot.ready = true;
+      slot.pendingOutput = 'pendingOutput' in message && message.pendingOutput === true;
       if ('hosts' in message) slot.hosts = message.hosts as HostList;
       logWorker(worker, 'log', 'Worker startup completed.');
       if (this.slots.length === this.options.workers && this.slots.every((entry) => entry.ready)) {
@@ -154,6 +156,15 @@ export class ClusterManager {
           );
         else logPrimary('log', `Cluster capacity restored to ${this.options.workers} worker(s).`);
         this.settleReady();
+      }
+      if (this.ready) {
+        for (const entry of this.slots) {
+          if (!entry.pendingOutput || !entry.worker?.isConnected()) continue;
+          entry.pendingOutput = false;
+          entry.worker.send({ type: 'minahasa:flush-startup' }, (error: Error | null) => {
+            if (error) logPrimary('error', 'Could not release worker startup output:', error);
+          });
+        }
       }
       if (this.ready && this.reloadQueued && this.servingWorkersReady()) {
         this.reloadQueued = false;
