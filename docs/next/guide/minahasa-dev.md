@@ -62,7 +62,7 @@ Save a source file under the entry point's directory to reload the virtual hosts
 `--workers <count>` requests cluster mode with a positive integer or `auto`, overriding the project worker count. Even `--workers 1` starts a primary and one worker. The primary watches source files and coordinates reload across workers while retaining their process IDs. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
 - `-h, --host <string>` overrides the configured listening host. Default is `localhost`.
-- `-p, --port <number>` overrides the configured listening port. The range is 0 through 65535. Default is `3000`.
+- `-p, --port <number>` overrides the configured listening port. The range is 1 through 65535. Default is `3000`.
 - `--help` shows command help.
 
 ```sh

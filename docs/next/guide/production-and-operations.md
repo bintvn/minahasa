@@ -38,8 +38,8 @@ To stop HTTP and release application resources, call `app.shutdown()` in standal
 
 ### Body Size & Socket Timeouts
 
-- **`maxBodyBytes`:** Defaults to `1 MiB`. Override it per route via route options. The limit applies to JSON, text, forms, and uploads. The underlying server also accepts a global nonnegative safe integer limit; the CLI does not expose it.
-- **Node.js Listener Timeouts:** The underlying server accepts `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds; the CLI does not expose these options.
+- **`maxBodyBytes`:** Defaults to `1 MiB`. Override it per route via route options or set a global nonnegative safe integer in the CLI configuration. The limit applies to JSON, text, forms, and uploads.
+- **Node.js Listener Timeouts:** Set `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds through the CLI configuration or the server constructor. Both `dev` and `start` load these options. See [Server & Host Options](./configuration.md).
 
 ### Request IDs & Completion Hooks
 

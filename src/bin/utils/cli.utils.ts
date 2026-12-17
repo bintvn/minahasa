@@ -13,8 +13,8 @@ export function parseWorkers(value: string): WorkerCount {
 export function parsePort(value: string): number {
   const port = Number(value);
 
-  if (!/^\d+$/.test(value) || port > 65535)
-    throw new InvalidArgumentError('Port must be an integer from 0 to 65535.');
+  if (!/^\d+$/.test(value) || port < 1 || port > 65535)
+    throw new InvalidArgumentError('Port must be an integer from 1 to 65535.');
 
   return port;
 }

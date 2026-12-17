@@ -41,6 +41,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Environment Variables', link: '/guide/environment-variables' },
       { text: 'minahasa dev', link: '/guide/minahasa-dev' },
       { text: 'minahasa build', link: '/guide/minahasa-build' },
+      { text: 'minahasa start', link: '/guide/minahasa-build#build-and-start-the-server' },
     ],
   },
   {

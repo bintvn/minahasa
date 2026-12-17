@@ -109,6 +109,8 @@ export default defineApp({
 
 In-memory caches and sessions are private to each worker. Use shared storage when requests served by different workers must see the same state. Do not import the application or create its pool at configuration module scope, as the primary also loads configuration.
 
+A useful connection budget is `worker count × poolSize × deployment instances`, plus connections used by primary jobs, migrations, and other clients. The pool limit is per process; it is not a shared pool in the primary. Worker replacement or reload resets that process's in-memory cache and sessions. Connection affinity alone does not preserve state across replacement, so use shared storage for sessions and coordinate cache invalidation across workers when consistency is required.
+
 ## CLI applications
 
 Use `defineApp()` in the entry point to register typed startup and shutdown callbacks for resources such as a database pool. The CLI awaits `onStartup()` before constructing `Minahasa`.

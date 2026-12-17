@@ -26,7 +26,7 @@ The helper returns the same object without adding defaults or performing runtime
 | Option             | Default           | Behavior                                                                                                                   |
 | ------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `host`             | `'localhost'`     | Listener bind address.                                                                                                     |
-| `port`             | `3000`            | Listener port. Use `0` to let the OS allocate one.                                                                         |
+| `port`             | `3000`            | CLI listener port, from 1 through 65535. Direct `new Minahasa()` callers can also use `0` for OS allocation.               |
 | `xPoweredBy`       | `'Minahasa.js'`   | Default `X-Powered-By` value. Use `false` to suppress it.                                                                  |
 | `trustProxy`       | `false`           | Controls which peers can supply forwarding headers. See [Trusted Proxies](./production-and-operations.md#trusted-proxies). |
 | `maxBodyBytes`     | `1048576` (1 MiB) | Byte limit for body helpers and JSON body validation. An individual route can override it.                                 |
@@ -46,6 +46,8 @@ Both development and production CLI applications can load callbacks from the con
 ## CLI cluster configuration
 
 Cluster configuration is optional. Omit `cluster` or use `cluster: false` to run a single process. Both `minahasa dev` and `minahasa start` accept `--workers <count>`, which overrides the worker count from project configuration and requests cluster mode even when configuration says `cluster: false`.
+
+To return to single-process mode, stop the CLI, remove `--workers`, and omit `cluster` or set it to `false`. `--workers 0` is invalid.
 
 ```ts
 import { defineConfig } from 'minahasa';

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reject CLI port zero during argument parsing and report the supported 1–65535 range consistently with listener validation. Direct server construction still supports OS-assigned ports.
+
 - Preserve imported and local `require` bindings in development source snapshots. Resolve free CommonJS references using parser-aware transformation without adding a conflicting declaration.
 
 ### Changed
@@ -22,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compile production configuration into a separate `.minahasa/minahasa.config.js` module, preserving callbacks and evaluating environment reads at startup. Reject conflicting configuration output filenames. Rebuild and deploy the complete output directory when upgrading.
 
 ### Added
+
+- Complete the Next cluster documentation review with a required/optional migration checklist, production environment-file loading, resource-budget guidance, example cluster prerequisites, and discoverable production-start help. Keep benchmark platform and runtime limits explicit.
 
 - Document repeated local cluster performance measurements, integration coverage for virtual hosts and the HTTP/WebSocket proxy plugin, and migration verification from v0.0.11. Include throughput, p95 latency, errors, aggregate CPU/RSS, Windows connection-distribution limits, and isolated verification of the upstream Node.js/libuv exit issue with guidance to use a patched Windows runtime.
 

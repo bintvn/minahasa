@@ -11,6 +11,8 @@ Prepare a Minahasa application for production from TypeScript or JavaScript.
 Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
+The install command below selects the released v0.0.11 package. The separate configuration output and cluster behavior described on this Next page require the upcoming release or a built local checkout. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-next.md) before upgrading.
+
 ```sh
 npm install minahasa@0.0.11
 ```
@@ -76,6 +78,8 @@ Deploy the entire `.minahasa/` directory with the project's `package.json` and r
 See [Migration from v0.0.11 to Next](./migration-from-v0-0-11-to-next.md) before upgrading existing deployment artifacts.
 
 Use `-p, --port` and `-h, --host` to override the listener address.
+
+CLI listener ports must be integers from 1 through 65535. `minahasa start --help` lists production options. Production does not watch source files.
 
 ```sh
 npm start -- -p 8080 -h 127.0.0.1

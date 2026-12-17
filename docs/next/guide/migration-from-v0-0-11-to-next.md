@@ -6,6 +6,18 @@ description: Adopt defineConfig when upgrading Minahasa from v0.0.11 to the next
 
 This guide covers changes available in Next. The target release number will be updated when the release is assigned.
 
+## Upgrade checklist
+
+| Step                                                                                                            | Required or optional                                                 | Verification                                                                                         |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Rebuild production output and deploy the complete `.minahasa/` directory with matching CLI/runtime dependencies | Required for the new CLI bootstrap                                   | Run `minahasa build`, then `minahasa start`, and request an existing route on the same port          |
+| Replace direct `node .minahasa/minahasa.server.js` deployment commands with `minahasa start`                    | Required if your deployment used the old launcher                    | Check the deployment command and confirm startup without a launcher file                             |
+| Wrap the existing configuration in `defineConfig()`                                                             | Optional; plain objects remain supported                             | Preserve option values and callbacks, then check `dev` and `build/start` before enabling cluster     |
+| Enable `cluster` or `--workers`                                                                                 | Optional; omission keeps single-process mode                         | Audit singleton jobs, pool limits, sessions, and schema setup first; verify serving PIDs and cleanup |
+| Adapt application log parsers                                                                                   | Required if they parse worker output as unprefixed lines or raw JSON | Check worker ID/PID prefixes on stdout and stderr                                                    |
+
+The walkthrough below separates these changes. Keep cluster disabled while verifying the configuration migration. To return from cluster to a single process, remove `--workers` and omit `cluster` or set it to `false`, then restart the CLI.
+
 ## Adopt `defineConfig()` optionally
 
 Applications exporting a plain configuration object can keep their existing configuration. You can adopt `defineConfig()` to get typed options and callback parameters. Keep your current option values when migrating.
