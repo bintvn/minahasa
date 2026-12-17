@@ -1,4 +1,5 @@
 import { Agent } from 'node:http';
+import { proxy } from '@minahasa/http-proxy';
 import { VirtualHost, helmet, cors, type MinahasaRequest, type OpenapiHttpOptions } from 'minahasa';
 import { createContainer } from './core/container.js';
 import { HTTPResponseError, NotFoundError } from './errors.js';
@@ -82,11 +83,14 @@ const frontendAgent = new Agent({
   maxFreeSockets: 5,
 });
 
-localhost.proxy('/', 'http://localhost:5173/', {
-  agent: frontendAgent,
-  filter: proxyFrontend,
-  ws: true,
-});
+localhost.use(
+  '/',
+  proxy('http://localhost:5173/', {
+    agent: frontendAgent,
+    filter: proxyFrontend,
+    ws: true,
+  }),
+);
 
 localhost.serveDir('/files', './files', { listing: true, mediaPlayback: true });
 

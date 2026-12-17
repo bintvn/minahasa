@@ -2,23 +2,30 @@
 description: Configure HTTP, HTTPS, and WebSocket reverse proxies by host or path with request filters and URL rewrites.
 ---
 
-# HTTP Reverse Proxy
+# Minahasa.js HTTP Proxy Plugin
 
-Use `host.proxy(path, target, options?)` to stream matching requests to an HTTP or HTTPS service. Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://api.example.com`. Configure the origin in your application and use `rewritePath` to change the upstream pathname.
+Install `@minahasa/http-proxy` and register its `proxy()` middleware with `host.use(path, proxy(target, options))` to stream matching requests to an HTTP or HTTPS service. For existing proxy mounts, see [Migration from v0.0.9 to v0.0.10](../migration-from-v0-0-9-to-v0-0-10.md).
+
+```sh
+npm install @minahasa/http-proxy
+```
+
+Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://api.example.com`. Configure the origin in your application and use `rewritePath` to change the upstream pathname.
 
 ## Proxy a virtual host or path
 
 Use `/` to proxy the whole virtual host. Register local endpoints before it so they have a chance to respond first.
 
 ```ts
+import { proxy } from '@minahasa/http-proxy';
 import { VirtualHost } from 'minahasa';
 
 const web = new VirtualHost({ host: 'web.example.test' });
 web.get('/health', (_request, response) => response.send('OK'));
-web.proxy('/', 'http://127.0.0.1:4100');
+web.use('/', proxy('http://127.0.0.1:4100'));
 
 const api = new VirtualHost({ host: 'api.example.test' });
-api.proxy('/billing', 'https://billing.example.com', { stripPrefix: true });
+api.use('/billing', proxy('https://billing.example.com', { stripPrefix: true }));
 ```
 
 The `/billing` mount matches `/billing` and `/billing/invoices`. A request for `/billing/invoices?paid=true` goes to `/invoices?paid=true` with `stripPrefix: true`. Omit that option to send `/billing/invoices?paid=true`.
@@ -26,32 +33,37 @@ The `/billing` mount matches `/billing` and `/billing/invoices`. A request for `
 ## Compose with a router or middleware
 
 ```ts
-import { Router, proxy } from 'minahasa';
+import { proxy } from '@minahasa/http-proxy';
+import { Router } from 'minahasa';
 
 const services = new Router();
-services.proxy('/reports', 'http://127.0.0.1:4200', { stripPrefix: true });
+services.use('/reports', proxy('http://127.0.0.1:4200', { stripPrefix: true }));
 api.router.add(services, '/services');
 
 api.use('/admin', requireAdmin, proxy('http://127.0.0.1:4300'));
 ```
 
-The reports proxy strips both `/services` and `/reports`, so `/services/reports/daily` reaches `/daily`. Prefix stripping works the same with `proxy()` inside `use()`. A request for exactly the matched prefix becomes `/`. The original query string is preserved, including duplicate values and percent encoding.
+The reports proxy strips both `/services` and `/reports`, so `/services/reports/daily` reaches `/daily`. A request for exactly the matched prefix becomes `/`. The original query string is preserved, including duplicate values and percent encoding.
 
 Place authentication, rate limits, and header middleware before the proxy. Keep middleware that consumes the body, such as calls to `request.json()` or `request.formData()`, off the proxied request path so the upstream can receive the original bytes.
 
 ## Filter and rewrite requests
 
 ```ts
+import { proxy } from '@minahasa/http-proxy';
 import { VirtualHost } from 'minahasa';
 
 const legacy = new VirtualHost({ host: 'legacy.example.test', openapi: true });
 
-legacy.proxy('/', 'http://127.0.0.1:4400', {
-  filter: (request) => request.path !== '/openapi.json',
-  rewritePath: (pathname) => '/v2' + pathname,
-  timeoutMs: 15_000,
-  maxBodyBytes: 8 * 1024 * 1024,
-});
+legacy.use(
+  '/',
+  proxy('http://127.0.0.1:4400', {
+    filter: (request) => request.path !== '/openapi.json',
+    rewritePath: (pathname) => '/v2' + pathname,
+    timeoutMs: 15_000,
+    maxBodyBytes: 8 * 1024 * 1024,
+  }),
+);
 ```
 
 | Option                           | Behavior                                                                                                                                      |
@@ -78,8 +90,8 @@ const agent = new Agent({
   maxTotalSockets: 100,
   maxFreeSockets: 5,
 });
-web.proxy('/', 'http://127.0.0.1:4100', { agent });
-api.proxy('/', 'http://127.0.0.1:4200', { agent });
+web.use('/', proxy('http://127.0.0.1:4100', { agent }));
+api.use('/', proxy('http://127.0.0.1:4200', { agent }));
 ```
 
 `maxSockets` applies per upstream origin and `maxTotalSockets` applies across origins using the same agent. Requests wait for an available socket and the proxy's `timeoutMs` includes that wait. Destroy an application-owned agent after shutting down its proxy mounts. Established WebSocket connections are detached from the HTTP agent pool after upgrade.
@@ -89,7 +101,7 @@ An upload starts streaming into the proxy after the agent assigns an upstream so
 ## WebSocket upgrades
 
 ```ts
-web.proxy('/', 'http://localhost:5173', { ws: true });
+web.use('/', proxy('http://localhost:5173', { ws: true }));
 ```
 
 The public hostname and path handle both HTTP requests and WebSocket upgrades. A Vite development server behind this mount can use the usual same-origin HMR connection. Upgrades go through the same vhost and route selection, earlier middleware, filters, and path rewrites as HTTP requests. The proxy forwards the WebSocket subprotocol and upstream handshake response.
@@ -101,6 +113,6 @@ For proxied HTML, choose the Content Security Policy for that frontend. To let t
 ## Upstream responses and failures
 
 - The proxy forwards final upstream status codes and response headers such as `Location` and multiple `Set-Cookie` values. Configure the upstream service's public URL and cookie paths if mounting it under a different prefix.
-- The proxy sets `Host` to the configured upstream and rebuilds `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto` from Minahasa's resolved request metadata. See [Trusted Proxies](./production-and-operations.md#trusted-proxies) if Minahasa itself runs behind a proxy.
+- The proxy sets `Host` to the configured upstream and rebuilds `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto` from Minahasa's resolved request metadata. See [Trusted Proxies](../production-and-operations.md#trusted-proxies) if Minahasa itself runs behind a proxy.
 - Minahasa sends `413` for a body over the configured limit, `502` for an upstream connection failure, and `504` for an upstream timeout when it can still send a status. If a stream fails after the response starts, Minahasa closes the connection. Closing the client connection also cancels the upstream request.
 - HTTPS upstreams use Node.js certificate verification for both HTTP requests and WebSocket handshakes.

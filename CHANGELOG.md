@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking.** Move the built-in reverse proxy to `@minahasa/http-proxy`. Replace `Router.proxy()` and `VirtualHost.proxy()` with `.use(path, proxy(target, options))` and import `proxy` and `ProxyOptions` from the plugin.
+
 ## [0.0.9] - 2026-12-17
 
 ### Added

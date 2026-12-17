@@ -26,7 +26,10 @@ export {
 };
 
 export type { CorsOptions, CustomOrigin, StaticOrigin } from './middlewares/cors.js';
-export { proxy, type ProxyOptions } from './middlewares/proxy.js';
+export { getDefaultBodyLimit, getRequestOrigin, validateBodyLimit } from './http.js';
+export { getMatchedPrefix } from './request-mount.js';
+export { responseAllowsBody } from './route-schema.js';
+export { getWebSocketHead, isWebSocketUpgrade } from './websocket-upgrade.js';
 export { Schema } from './schema.js';
 export { defineApp, type AppDefinition } from './app-definition.js';
 export { Openapi } from './openapi.js';

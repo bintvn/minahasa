@@ -6,7 +6,7 @@ description: Register middleware on virtual hosts and routers, control handler o
 
 Register middleware on a virtual host with `host.use()` or on a mounted `Router` with `router.use()`. Add an optional path prefix to limit which requests reach the middleware. Both virtual hosts and routers also accept a list of handlers when you register an endpoint.
 
-Use the built-in [HTTP reverse proxy](./http-proxy.md) to send matching requests to an upstream service.
+Use the [`@minahasa/http-proxy` middleware](./plugins/http-proxy.md) to send matching requests to an upstream service.
 
 ## Handler order
 
@@ -20,6 +20,12 @@ host.use('/api', (request, response, next) => {
 ```
 
 Throw an error or call `next(error)` to reach the virtual host's [error handler](./virtual-hosts-and-routing.md#custom-error-not-found-handlers). For asynchronous work, await it in the handler before calling `next()`.
+
+## Request metadata for middleware
+
+`getMatchedPrefix(request)` returns the encoded prefix of the current middleware match, including parent router mounts. `getRequestOrigin(request)` returns the origin resolved by Minahasa, and `getDefaultBodyLimit(request)` returns the application's default request body limit. Import these helpers from `minahasa`.
+
+For middleware that handles WebSockets, `getWebSocketHead(request)` returns the bytes already read after a dispatched upgrade. The buffer may be empty. It returns `undefined` for ordinary HTTP requests.
 
 ## CORS and security headers
 
