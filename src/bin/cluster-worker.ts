@@ -79,7 +79,7 @@ async function run(): Promise<void> {
           .catch((error: unknown) => {
             process.send?.({
               id: message.id,
-              error: error instanceof Error ? error.message : String(error),
+              error: error instanceof Error ? (error.stack ?? error.message) : String(error),
             });
           });
         return;
@@ -118,7 +118,7 @@ async function run(): Promise<void> {
     setImmediate(() => cluster.worker?.disconnect());
   });
   if (requested) stop();
-  else process.send?.({ type: 'minahasa:ready' });
+  else process.send?.({ type: 'minahasa:ready', hosts: app.hosts });
 }
 
 void run().catch((error: unknown) => {

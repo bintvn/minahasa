@@ -17,6 +17,7 @@ import type { ClusterManager } from './cluster-manager.js';
 import { createProcessLifecycles } from './utils/process-lifecycle.js';
 import { AppReloader } from './utils/app-reloader.js';
 import type { SourceSnapshot } from './utils/dev-source-snapshot.js';
+import { logProcess } from './utils/cli-logger.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -33,7 +34,8 @@ export async function bootstrap(
   options: BootstrapOptions = {},
   context?: { snapshot?: SourceSnapshot | undefined; onReloader?: (reloader: AppReloader) => void },
 ): Promise<Minahasa | ClusterManager> {
-  if (cli.isInteractive()) cli.clearScreen({ scrollback: true });
+  const worker = nodeCluster.isWorker;
+  if (!worker && cli.isInteractive()) cli.clearScreen({ scrollback: true });
 
   const development = mode === 'development';
   process.env['NODE_ENV'] = mode;
@@ -48,9 +50,7 @@ export async function bootstrap(
   delete process.env['MINAHASA_LISTEN_PORT'];
   delete process.env['MINAHASA_LISTEN_HOST'];
 
-  printBanner(undefined, options.port, 'loading', false, undefined);
   const { loadedFiles } = envLoader({ nodeEnv: mode });
-  printBanner(undefined, options.port, 'loading', true, loadedFiles);
 
   const candidates = development
     ? ['./src/minahasa.ts', './app/minahasa.js']
@@ -85,7 +85,6 @@ export async function bootstrap(
   const config = userConfig as MinahasaConfig;
   const lifecycles = createProcessLifecycles(config);
 
-  const worker = nodeCluster.isWorker;
   const cluster = worker
     ? { enabled: false as const }
     : resolveClusterMode(config.cluster, options.workers);
@@ -97,6 +96,12 @@ export async function bootstrap(
 
   process.env['MINAHASA_LISTEN_PORT'] = String(port);
   process.env['MINAHASA_LISTEN_HOST'] = String(host);
+  if (development) process.env['MINAHASA_DEV_WATCH_ROOT_PATH'] = dirname(entryPoint);
+  if (!worker)
+    logProcess(
+      'log',
+      `Starting ${mode} server at ${host}:${port} (${cluster.enabled ? `cluster, ${cluster.workers} worker(s)` : 'single process'}).`,
+    );
 
   if (cluster.enabled) {
     const { ClusterManager } = await import('./cluster-manager.js');
@@ -106,16 +111,14 @@ export async function bootstrap(
         { mode, host, port, workers: cluster.workers },
         (signal) => lifecycles.primary.shutdown(signal),
         development ? entryPoint : undefined,
+        (hosts) =>
+          printBanner(hosts, port, 'ready', false, loadedFiles, { host, workers: cluster.workers }),
       ).start();
     } catch (error) {
       await lifecycles.primary.shutdown();
       throw error;
     }
   }
-
-  printBanner(undefined, port, 'loading', true, undefined);
-
-  if (development) process.env['MINAHASA_DEV_WATCH_ROOT_PATH'] = dirname(entryPoint);
 
   try {
     if (!worker) await lifecycles.primary.start();
@@ -172,7 +175,10 @@ export async function bootstrap(
           },
         });
 
-      app.on('ready', (port) => printBanner(app.hosts, port, 'ready', true, loadedFiles));
+      if (!worker)
+        app.on('ready', (port) =>
+          printBanner(app.hosts, port, 'ready', false, loadedFiles, { host }),
+        );
       await app.listen();
     } catch (error) {
       stopWatching.abort();

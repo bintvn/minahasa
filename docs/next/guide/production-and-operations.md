@@ -64,3 +64,9 @@ For example, a completed route may produce this `RequestEndEvent`:
 ```
 
 `match` can be `route`, `middleware`, `unmatched`, `router-disabled`, or `virtual-host-stopped`. `reason` is `finished` or `aborted`. Hook failures are isolated from request handling.
+
+## CLI process logs
+
+`minahasa start` prints a single banner after startup. A cluster banner appears only after all requested workers finish bootstrap. Worker failures, replacement attempts, reloads in development, and shutdown events carry process identifiers. See [Startup banner and worker logs](./minahasa-dev.md#startup-banner-and-worker-logs) for output labels.
+
+All worker stdout and stderr lines receive a worker ID and PID prefix. Update log collectors that previously expected raw JSON lines from worker application logs to account for this prefix. The CLI keeps stdout and stderr separate.

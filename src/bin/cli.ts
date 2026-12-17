@@ -9,10 +9,11 @@ import { registerStartCommand } from './commands/start.js';
 import { cli } from './utils/cli.utils.js';
 import { MinahasaError } from '../errors.js';
 import { styleText } from 'node:util';
+import { logProcess } from './utils/cli-logger.js';
 
 const args = process.argv.slice(2);
 const command = args[0] === '--' ? args[1] : args[0];
-if (command !== 'dev' && cli.isInteractive()) cli.clearScreen();
+if (command !== 'dev' && command !== 'start' && cli.isInteractive()) cli.clearScreen();
 
 const version = getSelfVersion();
 const program = new Command('minahasa')
@@ -30,9 +31,11 @@ try {
   await program.parseAsync(args.length === 0 ? ['--help'] : args, { from: 'user' });
 } catch (error) {
   if (error instanceof MinahasaError) {
-    program.error(styleText('red', error.message));
+    program.error(
+      `[process PID ${process.pid}] ${cli.isInteractive() ? styleText('red', error.message) : error.message}`,
+    );
   } else {
     if (command === 'start' || command === 'dev') process.exitCode = 1;
-    console.error(error);
+    logProcess('error', error);
   }
 }

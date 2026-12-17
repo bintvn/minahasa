@@ -10,10 +10,13 @@ export function printBanner(
   status: 'loading' | 'ready',
   clearScreen: boolean | undefined,
   loadedFiles: readonly string[] | undefined,
+  details?: { host?: string; workers?: number },
 ): void {
-  if (clearScreen && process.stdout.isTTY) cli.clearScreen();
+  const isTTY = cli.isInteractive();
+  if (clearScreen && isTTY) cli.clearScreen();
 
-  const isTTY = Boolean(process.stdout.isTTY);
+  const paint = (format: Parameters<typeof styleText>[0], text: string): string =>
+    isTTY ? styleText(format, text) : text;
   const red = isTTY ? RED : '';
   const bold = isTTY ? BOLD : '';
   const dim = isTTY ? DIM : '';
@@ -23,21 +26,26 @@ export function printBanner(
   const version = getSelfVersion();
   const watchRoot = process.env['MINAHASA_DEV_WATCH_ROOT_PATH'];
   const mode = process.env['MINAHASA_DEV'] === 'true';
-  const loading = styleText('yellow', `${status.charAt(0).toUpperCase()}${status.substring(1)}...`);
-  const ready = styleText('green', `${status.charAt(0).toUpperCase()}${status.substring(1)}`);
-  status = (status === 'loading' ? loading : ready) as unknown as 'loading' | 'ready';
+  const loading = paint('yellow', 'Loading...');
+  const ready = paint(
+    'green',
+    details?.workers === undefined ? 'Ready' : `Cluster ready with ${details.workers} worker(s)`,
+  );
+  const renderedStatus = status === 'loading' ? loading : ready;
   const lines = [
-    `            ${bold}${white}${styleText('red', 'Minahasa')}.js${reset} ${dim}v${version}${reset}`,
+    `            ${bold}${white}${paint('red', 'Minahasa')}.js${reset} ${dim}v${version}${reset}`,
     `${red}    █    ${reset}   ${dim}Zero-dependency HTTP Server${reset}`,
-    `${red}   ███   ${reset}`,
-    `${red}▄▄█████▄▄${reset}   ${cyan}➜${reset}  Mode:      ${mode ? styleText('blue', 'Development') : styleText('green', 'Production')}`,
-    `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Port:      ${styleText('yellow', String(port ? port : '-'))}`,
-    `${red}   ███   ${reset}   ${cyan}➜${reset}  Status:    ${status}`,
-    ...(loadedFiles
-      ? [`${red}    █    ${reset}   ${cyan}➜${reset}  Env:       ${loadedFiles.join(', ')}`]
-      : [`${red}    █    ${reset}   `]),
+    `${red}   ███   ${reset}   ${cyan}➜${reset}  Process:   ${details?.workers === undefined ? 'Single process' : 'Cluster primary'} (PID ${process.pid})`,
+    `${red}▄▄█████▄▄${reset}   ${cyan}➜${reset}  Mode:      ${mode ? paint('blue', 'Development') : paint('green', 'Production')}`,
+    `${red}▀▀█████▀▀${reset}   ${cyan}➜${reset}  Host:      ${details?.host ?? process.env['MINAHASA_LISTEN_HOST'] ?? '-'}`,
+    `${red}   ███   ${reset}   ${cyan}➜${reset}  Port:      ${paint('yellow', String(port ?? '-'))}`,
+    `${red}    █    ${reset}   ${cyan}➜${reset}  Status:    ${renderedStatus}`,
+    ...(details?.workers === undefined
+      ? []
+      : [`            ${cyan}➜${reset}  Workers:   ${details.workers}`]),
+    ...(loadedFiles ? [`            ${cyan}➜${reset}  Env:       ${loadedFiles.join(', ')}`] : []),
     ...(watchRoot ? [`            ${cyan}➜${reset}  Watching:  ${watchRoot}`] : []),
-    `            ${cyan}➜${reset}  Runtime:   ${styleText('gray', `Node.js ${process.version}`)}`,
+    `            ${cyan}➜${reset}  Runtime:   ${paint('gray', `Node.js ${process.version}`)}`,
   ];
 
   let print = `${lines.join('\n')}\n`;

@@ -124,3 +124,11 @@ Development clusters now watch the source directory automatically. Save a source
 Keep route-specific pools in the app lifecycle hooks so reload can release and recreate them. Keep process-wide services and singleton jobs in process hooks, which do not restart on app reload. Write startup and cleanup hooks to support a restart of the previous app after a rejected replacement.
 
 The primary sends the same code snapshot to all workers and does not import app modules. Changes outside the entry directory and changes to configuration, environment, or dependencies require restarting the CLI. Verify a successful update, a deliberately rejected startup followed by recovery, and a corrected source update on multiple workers. See [Cluster development reload](./minahasa-dev.md#cluster-development-reload) for snapshot scope and phase deadlines.
+
+## Update startup checks and log parsing
+
+The CLI now prints its banner once after startup succeeds. In cluster mode it waits for all requested workers. Workers no longer print separate banners, and the terminal is cleared only by the owning CLI process in interactive mode.
+
+Use the banner's host, port, process mode, PID, and worker count to verify startup. A failed startup has diagnostics and exit status 1 without a ready banner. Worker replacement and development reload use event logs without repeating the startup banner.
+
+Worker application output and stack traces now have worker ID and PID prefixes on stdout and stderr. Adjust parsers or collectors that expect unprefixed application lines or raw JSON. See [Startup banner and worker logs](./minahasa-dev.md#startup-banner-and-worker-logs) for label examples.

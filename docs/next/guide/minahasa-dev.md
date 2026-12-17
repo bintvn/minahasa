@@ -95,3 +95,20 @@ Rapid changes are debounced and reloads are serialized. Changes made while a rel
 Each worker reload phase has a fixed 30-second deadline. A worker that cannot complete a phase is terminated and replaced using the committed generation within the normal restart budget. HTTP 503 during app replacement is expected. Existing WebSocket connections close when replacement begins.
 
 The snapshot covers code and JSON modules within the entry directory. It excludes dependency and output directories, declarations, and symbolic links. Imports outside that directory, filesystem reads, native addons, and package resolution still use the filesystem and are outside the snapshot. Restart the CLI for changes to configuration, environment files, package settings, process hooks, dependencies, or modules outside the watch directory. Production start does not create a watcher.
+
+## Startup banner and worker logs
+
+The CLI prints one startup banner after the server is ready. In cluster mode the primary waits for every requested worker to finish bootstrap, including application startup and listener creation. Workers do not print banners or clear the terminal. Restarting or reloading a worker produces event logs and does not repeat the banner.
+
+The summary shows Development or Production mode, the process mode and PID, listening host and port, environment files, and the resolved worker count for a cluster. Development also shows the watch directory. The cluster virtual host table is a startup snapshot from the first worker. Its host IDs belong to that worker.
+
+If a worker exits unexpectedly, logs show Recovering and the ready worker count. Successful replacement reports restored capacity. An intentional worker stop reports Reduced capacity. A startup failure produces diagnostics without a ready banner.
+
+Process labels identify where output originated.
+
+- `[process PID 1200]` identifies the CLI startup process.
+- `[primary PID 1200]` identifies a cluster supervisor event.
+- `[primary PID 1200] [worker ID 2 PID 1300]` identifies a supervisor event concerning that worker.
+- `[worker ID 2 PID 1300]` identifies worker stdout or stderr, including application logs and stack traces.
+
+Interactive terminals retain the colored banner. CI, dumb terminals, and noninteractive output use a plain banner without screen-clearing sequences. Application-provided colors are preserved. Worker output stays on its original stdout or stderr channel, with line prefixes and UTF-8 preserved.
