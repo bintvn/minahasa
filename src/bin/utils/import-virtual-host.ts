@@ -7,6 +7,7 @@ import { defineApp, type AppDefinition } from '../../app-definition.js';
 import { VirtualHost } from '../../vhost.js';
 import { MinahasaError } from '../../errors.js';
 import { compileDevTypeScript } from './compile-dev-typescript.js';
+import type { SourceSnapshot } from './dev-source-snapshot.js';
 
 const CANDIDATE_EXTENSIONS = ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs'];
 const TS_EXTENSIONS = new Set(['.ts', '.mts', '.cts', '.tsx']);
@@ -63,6 +64,13 @@ const TS_HOOKS_SYMBOL = Symbol.for('minahasa.ts-hooks.registered');
 const CACHE_BUST_PARAM = '__minahasa_v';
 const activeCompilations = new Map<string, ReadonlyMap<string, string> | undefined>();
 const latestCompilations = new Map<string, ReadonlyMap<string, string>>();
+const snapshots = new Map<string, SourceSnapshot>();
+
+/** Release a retired generation after its handlers and cleanup have finished. */
+export function releaseAppSnapshot(snapshot: SourceSnapshot | undefined): void {
+  if (!snapshot) return;
+  for (const [version, value] of snapshots) if (value === snapshot) snapshots.delete(version);
+}
 
 function getCompiledSource(url: string): string | undefined {
   const parsed = new URL(url);
@@ -246,6 +254,13 @@ function ensureTsHooks(): void {
 
   mod.registerHooks({
     resolve(specifier, context, nextResolve) {
+      if (specifier.startsWith('file:')) {
+        const target = new URL(specifier);
+        const version = target.searchParams.get(CACHE_BUST_PARAM);
+        target.search = '';
+        const file = version ? snapshots.get(version)?.files[target.href] : undefined;
+        if (file) return { url: specifier, format: file.format, shortCircuit: true };
+      }
       let version: string | null = null;
       const parentURL = context.parentURL;
 
@@ -255,6 +270,44 @@ function ensureTsHooks(): void {
         } catch {
           version = null;
         }
+      }
+
+      const snapshot = version ? snapshots.get(version) : undefined;
+      if (snapshot && parentURL && (specifier.startsWith('.') || specifier.startsWith('file:'))) {
+        const target = new URL(specifier, parentURL);
+        target.search = '';
+        const base = target.href.replace(/\/$/, '');
+        const extension = extname(target.pathname);
+        const mapped = JS_TO_TS_EXT_MAP[extension];
+        const candidates = [
+          target.href,
+          ...(mapped ? [base.slice(0, -extension.length) + mapped] : []),
+          ...(!KNOWN_MODULE_EXTENSIONS.has(extension)
+            ? getExtensionlessCandidates(parentURL).map((suffix) => base + suffix)
+            : []),
+        ];
+        for (const candidate of candidates) {
+          const file = snapshot.files[candidate];
+          if (file)
+            return {
+              url: candidate + '?' + CACHE_BUST_PARAM + '=' + encodeURIComponent(version!),
+              format: file.format,
+              shortCircuit: true,
+            };
+        }
+        try {
+          const resolved = nextResolve(specifier, context);
+          const canonical = new URL(resolved.url);
+          canonical.search = '';
+          const file = snapshot.files[canonical.href];
+          if (file) return attachCacheBustVersion({ ...resolved, format: file.format }, version);
+          if (!canonical.href.startsWith(snapshot.root))
+            return attachCacheBustVersion(resolved, version);
+        } catch {
+          // A captured file can still load after it is removed from disk.
+        }
+        if (target.href.startsWith(snapshot.root) && extension !== '.node')
+          throw new MinahasaError(`Module not found in development source snapshot: ${specifier}`);
       }
 
       try {
@@ -307,6 +360,11 @@ function ensureTsHooks(): void {
     },
 
     load(url, context, nextLoad) {
+      const parsed = new URL(url);
+      const version = parsed.searchParams.get(CACHE_BUST_PARAM);
+      parsed.search = '';
+      const file = version ? snapshots.get(version)?.files[parsed.href] : undefined;
+      if (file) return { format: file.format, source: file.source, shortCircuit: true };
       const loaded = nextLoad(url, context);
 
       if (!url.startsWith('file:') || url.includes('/node_modules/')) {
@@ -480,10 +538,14 @@ function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefi
 /**
  * Memuat modul consumer secara fresh (tanpa cache) untuk ESM, CommonJS, dan TypeScript.
  */
-async function importFreshUniversalModule(filePath: string): Promise<Record<string, unknown>> {
+async function importFreshUniversalModule(
+  filePath: string,
+  snapshot?: SourceSnapshot,
+): Promise<Record<string, unknown>> {
   const ext = extname(filePath).toLowerCase();
   const isTypeScript = TS_EXTENSIONS.has(ext);
-  const compiled = isTypeScript ? await compileDevTypeScript(process.cwd()) : undefined;
+  const compiled =
+    isTypeScript && !snapshot ? await compileDevTypeScript(process.cwd()) : undefined;
 
   ensureTsHooks();
   clearConsumerRequireCache(filePath);
@@ -491,6 +553,7 @@ async function importFreshUniversalModule(filePath: string): Promise<Record<stri
   const entryUrl = pathToFileURL(filePath);
   const entry = entryUrl.href;
   const version = `${randomUUID()}:${entry}`;
+  if (snapshot) snapshots.set(version, snapshot);
   entryUrl.searchParams.set(CACHE_BUST_PARAM, version);
   activeCompilations.set(version, compiled);
 
@@ -501,6 +564,7 @@ async function importFreshUniversalModule(filePath: string): Promise<Record<stri
     else latestCompilations.delete(entry);
     return imported;
   } catch (error: unknown) {
+    snapshots.delete(version);
     const err = error as { code?: string };
 
     if (TS_EXTENSIONS.has(ext) && err?.code === 'ERR_UNKNOWN_FILE_EXTENSION') {
@@ -524,15 +588,20 @@ async function importFreshUniversalModule(filePath: string): Promise<Record<stri
 /**
  * Loads the entry point with a fresh module graph on each call.
  */
-export function createAppLoader(entryPointPath: string): () => Promise<AppDefinition | undefined> {
-  return async () => {
-    const resolvedFile = resolveEntryFile(entryPointPath);
+export function createAppLoader(
+  entryPointPath: string,
+): (snapshot?: SourceSnapshot) => Promise<AppDefinition | undefined> {
+  return async (snapshot) => {
+    const snapshotEntry = resolve(entryPointPath);
+    const resolvedFile = snapshot?.files[pathToFileURL(snapshotEntry).href]
+      ? snapshotEntry
+      : resolveEntryFile(entryPointPath);
 
     if (!resolvedFile) {
       return undefined;
     }
 
-    const loadedModule = await importFreshUniversalModule(resolvedFile);
+    const loadedModule = await importFreshUniversalModule(resolvedFile, snapshot);
 
     return findAppDefinition(loadedModule);
   };

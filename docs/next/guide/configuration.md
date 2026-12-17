@@ -74,7 +74,7 @@ Unexpected worker exits, including exit code 0, trigger a replacement after 250 
 
 Each worker has its own application state and database pool. Existing `onStartup` and `onShutdown` hooks belong to each worker. Review cron jobs and connection limits before enabling cluster. Use `onPrimaryStartup` and `onPrimaryShutdown` in configuration for primary-owned jobs, and `onWorkerStartup` and `onWorkerShutdown` for serving-process resources. See [Primary and worker hooks](./server-lifecycle.md#primary-and-worker-hooks) for ordering, failures, and examples.
 
-Cluster development currently starts workers without file watchers. Restart the CLI manually after source changes. Automatic cluster reload is planned separately. Single-process development keeps its existing watcher.
+Cluster development runs one watcher in the primary. It reloads all workers from the same source snapshot, drains old handlers before replacing app resources, and attempts to restore the previous generation after startup failure. Process hooks and primary jobs remain active. Single-process development uses the same app reload lifecycle. See [Cluster development reload](./minahasa-dev.md#cluster-development-reload).
 
 Cluster shutdown disables replacements, cancels pending restart attempts, and asks workers to close their listeners, finish active responses and handlers, and run app and worker cleanup. Workers have a fixed 30-second deadline. An unresponsive worker is terminated and exit status becomes 1. Primary cleanup runs after all workers exit and has its own fixed 30-second deadline. See [Cluster graceful shutdown](./server-lifecycle.md#cluster-graceful-shutdown) for signals, long-lived connections, and failure behavior.
 

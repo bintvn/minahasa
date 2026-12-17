@@ -15,6 +15,8 @@ import { resolveClusterMode, type WorkerCount } from './utils/cluster-options.js
 import nodeCluster from 'node:cluster';
 import type { ClusterManager } from './cluster-manager.js';
 import { createProcessLifecycles } from './utils/process-lifecycle.js';
+import { AppReloader } from './utils/app-reloader.js';
+import type { SourceSnapshot } from './utils/dev-source-snapshot.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -29,6 +31,7 @@ export type BootstrapOptions = { host?: string; port?: number; workers?: WorkerC
 export async function bootstrap(
   mode: 'development' | 'production',
   options: BootstrapOptions = {},
+  context?: { snapshot?: SourceSnapshot | undefined; onReloader?: (reloader: AppReloader) => void },
 ): Promise<Minahasa | ClusterManager> {
   if (cli.isInteractive()) cli.clearScreen({ scrollback: true });
 
@@ -99,8 +102,10 @@ export async function bootstrap(
     const { ClusterManager } = await import('./cluster-manager.js');
     try {
       await lifecycles.primary.start();
-      return await new ClusterManager({ mode, host, port, workers: cluster.workers }, (signal) =>
-        lifecycles.primary.shutdown(signal),
+      return await new ClusterManager(
+        { mode, host, port, workers: cluster.workers },
+        (signal) => lifecycles.primary.shutdown(signal),
+        development ? entryPoint : undefined,
       ).start();
     } catch (error) {
       await lifecycles.primary.shutdown();
@@ -116,7 +121,7 @@ export async function bootstrap(
     if (!worker) await lifecycles.primary.start();
     await lifecycles.worker.start();
     const loadApp = createAppLoader(entryPoint);
-    const initial = await loadApp();
+    const initial = await loadApp(context?.snapshot);
 
     if (!initial) {
       const resolvedEntryPoint = path.resolve(entryPoint);
@@ -136,7 +141,8 @@ export async function bootstrap(
       throw error;
     }
 
-    let current: AppDefinition | undefined = initial;
+    const reloader = new AppReloader(app, loadApp, initial, context?.snapshot);
+    context?.onReloader?.(reloader);
     const stopWatching = new AbortController();
     let watcher: VirtualHostWatcher | undefined;
     app.enableShutdownSignals(() => stopWatching.abort());
@@ -145,7 +151,7 @@ export async function bootstrap(
         await watcher?.close();
       } finally {
         try {
-          await current?.onShutdown?.(signal);
+          await reloader.shutdown(signal);
         } catch (error) {
           process.exitCode = 1;
           throw error;
@@ -160,61 +166,7 @@ export async function bootstrap(
       if (development && !worker)
         watcher = watchVirtualHosts(entryPoint, {
           signal: stopWatching.signal,
-          onReload: async (changedFiles) => {
-            const next = await loadApp();
-            if (!next)
-              throw new MinahasaError('Reloaded entry file does not export virtual hosts.');
-
-            const previous = current;
-            let previousManager: VHostManager | undefined;
-            let previousStopped = false;
-            try {
-              stopWatching.signal.throwIfAborted();
-              const manager = new VHostManager();
-              for (const vhost of Object.values(next.vhosts)) manager.add(vhost);
-              previousManager = app.replaceVirtualHosts(manager);
-              app.setReloading(true);
-              current = undefined;
-
-              if (previous) {
-                await app.waitForHandlers(Object.values(previous.vhosts));
-                await previous.onShutdown?.();
-              }
-              previousStopped = true;
-              stopWatching.signal.throwIfAborted();
-
-              console.log(
-                `Reloaded ${Object.keys(next.vhosts).length} VirtualHost(s):`,
-                changedFiles,
-              );
-              await next.onStartup?.();
-              stopWatching.signal.throwIfAborted();
-
-              current = next;
-              app.setReloading(false);
-            } catch (error) {
-              await cleanUpRejectedApp(next);
-              if (stopWatching.signal.aborted && error === stopWatching.signal.reason) return;
-              if (
-                previousStopped &&
-                previousManager &&
-                previous &&
-                (!previous.onShutdown || previous.onStartup) &&
-                !stopWatching.signal.aborted
-              ) {
-                try {
-                  app.replaceVirtualHosts(previousManager);
-                  if (previous.onShutdown) await previous.onStartup?.();
-                  current = previous;
-                  if (!stopWatching.signal.aborted) app.setReloading(false);
-                } catch (recoveryError) {
-                  await cleanUpRejectedApp(previous);
-                  console.error('Failed to restore previous VirtualHosts:', recoveryError);
-                }
-              }
-              throw error;
-            }
-          },
+          onReload: (changedFiles) => reloader.reload(changedFiles, stopWatching.signal),
           onError: (error) => {
             console.error('Failed to reload VirtualHost:', error.message);
           },

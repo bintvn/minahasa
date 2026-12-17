@@ -347,7 +347,8 @@ class Minahasa {
     });
   }
 
-  private prepareVirtualHosts(manager: VHostManager): void {
+  /** @internal */
+  public prepareVirtualHosts(manager: VHostManager): void {
     let defaultVhost: VirtualHost | undefined;
 
     for (const host of manager.list()) {

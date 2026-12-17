@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve imported and local `require` bindings in development source snapshots. Resolve free CommonJS references using parser-aware transformation without adding a conflicting declaration.
+
 ### Changed
 
 - Coordinate CLI cluster shutdown through the primary, disabling restarts and draining workers before app, worker, and primary cleanup. Apply fixed 30-second worker and primary cleanup deadlines, terminate unresponsive processes, and report failures with status 1. Repeated shutdown requests share one operation.
@@ -17,9 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Coordinate development cluster reloads through one primary watcher and shared source snapshots. Prepare all workers before pausing traffic, drain app handlers, replace app resources, and resume after activation. Roll back rejected replacements, queue rapid changes, and preserve process hooks and singleton jobs across reloads.
+
 - Add CLI primary and worker lifecycle hooks to `defineConfig()`, with ordered startup, cleanup after partial failures, and at-most-once process cleanup. Keep existing `defineApp()` hooks and avoid importing the application in the primary. Worker replacement leaves primary jobs running. Normal cluster shutdown awaits worker cleanup before primary cleanup.
 
-- Run CLI clusters with a primary that checks the port once and workers that each start Minahasa on the same address. Monitor worker readiness and replace unexpected exits with a limit of five replacements per worker slot in 60 seconds. Stop the cluster with status 1 on repeated failure. Intentional worker stops are not replaced. Cluster development reload remains pending.
+- Run CLI clusters with a primary that checks the port once and workers that each start Minahasa on the same address. Monitor worker readiness and replace unexpected exits with a limit of five replacements per worker slot in 60 seconds. Stop the cluster with status 1 on repeated failure. Intentional worker stops are not replaced. Development reload is coordinated by the primary.
 
 - Add typed CLI cluster configuration and shared `--workers` parsing for `dev` and `start`. Validate positive integer counts and `auto`, resolve CLI overrides before startup, and keep single-process execution when cluster is disabled. Single-process execution remains the default.
 

@@ -13,6 +13,7 @@ const inlineMap = /\/\/# sourceMappingURL=data:application\/json;base64,([\w+/=]
 
 export async function compileDevTypeScript(
   cwd: string,
+  signal?: AbortSignal,
 ): Promise<ReadonlyMap<string, string> | undefined> {
   const config = resolve(cwd, 'tsconfig.json');
   if (!existsSync(config)) return undefined;
@@ -56,7 +57,7 @@ export async function compileDevTypeScript(
           join(output, 'dev.tsbuildinfo'),
           '--incremental',
         ],
-        { cwd },
+        { cwd, signal },
       );
     } catch (error) {
       const failure = error as Error & { stdout?: string; stderr?: string };

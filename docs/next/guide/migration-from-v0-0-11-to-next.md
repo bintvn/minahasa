@@ -97,7 +97,7 @@ Existing applications remain in single-process mode when `cluster` and `--worker
 
 Next accepts `cluster: { workers: 1 }`, `cluster: { workers: 4 }`, or `cluster: { workers: 'auto' }`. Both `dev` and `start` accept `--workers 1`, `--workers 4`, and `--workers auto`. CLI values override valid project settings. A count of one requests cluster mode, including when automatic detection returns one.
 
-These options now start a primary and the selected number of workers on the same host and port. Unexpected worker exits are replaced within a fixed restart budget. Application startup runs per worker, so check database connection limits, scheduled jobs, and in-memory state before enabling cluster. Automatic development cluster reload remains pending. Cluster shutdown now drains workers and awaits their cleanup before primary cleanup, with fixed deadlines. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for validation and precedence.
+These options now start a primary and the selected number of workers on the same host and port. Unexpected worker exits are replaced within a fixed restart budget. Application startup runs per worker, so check database connection limits, scheduled jobs, and in-memory state before enabling cluster. Development cluster reload now runs through one watcher in the primary. Cluster shutdown now drains workers and awaits their cleanup before primary cleanup, with fixed deadlines. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for validation and precedence.
 
 ## Move singleton jobs to configuration hooks optionally
 
@@ -105,7 +105,7 @@ Existing `defineApp({ vhosts, onStartup, onShutdown })` exports remain supported
 
 Before, a scheduled job started from `defineApp().onStartup()` runs in every worker. After moving it to `onPrimaryStartup()`, it runs once per primary, and worker replacement does not start another job. Both approaches run once when cluster is disabled.
 
-For process-wide serving resources, `onWorkerStartup()` runs before app import and `onWorkerShutdown()` runs after app cleanup. Process hooks stay active across single-process app reloads. Avoid initializing a resource in both a process hook and an app hook. See [Primary and worker hooks](./server-lifecycle.md#primary-and-worker-hooks) for complete examples and cleanup behavior.
+For process-wide serving resources, `onWorkerStartup()` runs before app import and `onWorkerShutdown()` runs after app cleanup. Process hooks stay active across app reloads in both single-process and cluster modes. Avoid initializing a resource in both a process hook and an app hook. See [Primary and worker hooks](./server-lifecycle.md#primary-and-worker-hooks) for complete examples and cleanup behavior.
 
 Verify hook counts using process IDs in single-process and cluster modes. Stop and replace a worker, then confirm the primary job still has one owner. Normal primary shutdown now waits for worker cleanup. Force termination after a deadline or abrupt primary loss can still bypass cleanup.
 
@@ -116,3 +116,11 @@ Primary shutdown now sends worker shutdown requests and waits for active respons
 Configure your deployment supervisor's termination grace period to cover the fixed 30-second worker phase followed by the fixed 30-second primary cleanup phase. Timeouts and worker cleanup failures produce exit status 1. A client with a long-lived response can observe a closed connection when the worker deadline expires. The previous immediate cluster stop behavior has been replaced. Single-process timeout behavior remains unchanged. Application cleanup failures in CLI servers now also set exit status 1.
 
 After upgrading, start a request, send `SIGTERM` to the primary, and confirm the request completes and each cleanup hook runs once. Verify the listener port can be reused after exit. See [Cluster graceful shutdown](./server-lifecycle.md#cluster-graceful-shutdown) for deadline details and limits.
+
+## Development reload across workers
+
+Development clusters now watch the source directory automatically. Save a source file to update every worker on the same listener. During replacement, workers finish active handlers and release app resources before starting the new generation. New requests receive HTTP 503 during the transition.
+
+Keep route-specific pools in the app lifecycle hooks so reload can release and recreate them. Keep process-wide services and singleton jobs in process hooks, which do not restart on app reload. Write startup and cleanup hooks to support a restart of the previous app after a rejected replacement.
+
+The primary sends the same code snapshot to all workers and does not import app modules. Changes outside the entry directory and changes to configuration, environment, or dependencies require restarting the CLI. Verify a successful update, a deliberately rejected startup followed by recovery, and a corrected source update on multiple workers. See [Cluster development reload](./minahasa-dev.md#cluster-development-reload) for snapshot scope and phase deadlines.

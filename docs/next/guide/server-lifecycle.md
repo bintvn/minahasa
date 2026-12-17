@@ -14,7 +14,7 @@ The `shutdown` event moved from before HTTP close to after HTTP close and handle
 
 In cluster mode, application startup runs in each worker. The CLI primary manages worker creation, readiness, and bounded automatic replacement without importing the application entry point. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for restart limits and current restrictions.
 
-Cluster shutdown is coordinated by the primary. Primary lifecycle hooks are available through configuration. Development cluster reload remains a separate change.
+Cluster shutdown is coordinated by the primary. Primary lifecycle hooks are available through configuration. Development cluster reload is coordinated by one watcher in the primary. See [Cluster development reload](./minahasa-dev.md#cluster-development-reload).
 
 ## Cluster graceful shutdown
 
@@ -47,7 +47,7 @@ In single-process mode the startup order is primary hook, worker hook, applicati
 
 Startup failures clean up each attempted process phase in reverse order, including a phase whose startup failed partway. Process cleanup runs at most once, including when shutdown is called repeatedly. A cleanup hook failure is logged, sets exit status 1, and allows remaining process cleanup to run. Hooks for phases never started are skipped.
 
-Development reload continues to run the existing app hooks for each app generation. Process hooks run once for the serving process and remain active across single-process reloads. Worker replacement runs worker and app startup again in the replacement, while the primary job stays active.
+Development reload continues to run the existing app hooks for each app generation. Process hooks run once for the serving process and remain active across app reloads in both modes. Worker replacement runs worker and app startup again in the replacement, while the primary job stays active.
 
 Shutdown signals are optional. Signal-driven shutdown passes the received signal. Programmatic shutdown and failed startup have no signal. Forced termination, primary loss, or a shutdown timeout can bypass worker cleanup. Normal cluster shutdown waits for worker draining and cleanup before running primary cleanup.
 
@@ -129,7 +129,7 @@ export default defineApp({
 });
 ```
 
-During dev reload, Minahasa waits for the previous hosts' handlers to finish before calling their `onShutdown()`. It then prints `Reloaded` and awaits the replacement's `onStartup()`. New requests receive HTTP 503 during the transition. If startup fails, Minahasa calls `onShutdown()` on the rejected replacement and tries to restore the previous hosts if they can be restarted. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds.
+During dev reload, Minahasa waits for the previous hosts' handlers to finish before calling their `onShutdown()`. It awaits the replacement's `onStartup()` before reporting a successful reload. New requests receive HTTP 503 during the transition. If startup fails, Minahasa calls `onShutdown()` on the rejected replacement and tries to restore the previous hosts if they can be restarted. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds.
 
 `minahasa generate openapi` runs `onStartup()` before constructing Minahasa and calls `onShutdown()` when generation ends. Write `onShutdown()` so it can release resources after a partial startup. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and OpenAPI generation.
 

@@ -1,6 +1,9 @@
 import cluster, { type Worker } from 'node:cluster';
 import { fileURLToPath } from 'node:url';
 import { MinahasaError } from '../errors.js';
+import { captureDevSources, type SourceSnapshot } from './utils/dev-source-snapshot.js';
+import { watchVirtualHosts, type VirtualHostWatcher } from './utils/watch-virtual-host.js';
+import { randomUUID } from 'node:crypto';
 
 const MAX_RESTARTS = 5;
 const RESTART_WINDOW_MS = 60_000;
@@ -25,6 +28,13 @@ type WorkerSlot = {
 /** Own worker creation and bounded recovery for one CLI invocation. */
 export class ClusterManager {
   private readonly slots: WorkerSlot[] = [];
+  private snapshot: SourceSnapshot | undefined;
+  private watcher: VirtualHostWatcher | undefined;
+  private readonly abort = new AbortController();
+  private readonly pendingCommands = new Set<() => void>();
+  private reloading: Promise<void> | undefined;
+  private reloadQueued = false;
+  private shutdownSignal: NodeJS.Signals | undefined;
   private stopping = false;
   private ready = false;
   private failure: Error | undefined;
@@ -41,6 +51,7 @@ export class ClusterManager {
   constructor(
     private readonly options: ClusterLaunchOptions,
     private readonly onShutdown?: (signal?: NodeJS.Signals) => Promise<void>,
+    private readonly entryPoint?: string,
   ) {}
 
   async start(): Promise<this> {
@@ -58,13 +69,27 @@ export class ClusterManager {
     process.on('SIGINT', this.onSignal);
     process.on('SIGTERM', this.onSignal);
     try {
+      if (this.options.mode === 'development' && this.entryPoint) {
+        this.watcher = watchVirtualHosts(this.entryPoint, {
+          signal: this.abort.signal,
+          onReload: () => {
+            if (!this.ready || !this.servingWorkersReady()) {
+              this.reloadQueued = true;
+              return;
+            }
+            return this.reload();
+          },
+          onError: (error) => console.error('Failed to reload cluster:', error.message),
+        });
+        this.snapshot = await captureDevSources(this.entryPoint, this.abort.signal);
+      }
       for (let index = 0; index < this.options.workers; index++) {
         const slot: WorkerSlot = { ready: false, restarts: [] };
         this.slots.push(slot);
         this.launch(slot);
       }
     } catch (error) {
-      this.fail(error instanceof Error ? error : new Error(String(error)));
+      if (!this.stopping) this.fail(error instanceof Error ? error : new Error(String(error)));
     }
     await ready;
     return this;
@@ -85,6 +110,22 @@ export class ClusterManager {
     }, STARTUP_TIMEOUT_MS);
     worker.on('message', (message: unknown) => {
       if (
+        message &&
+        typeof message === 'object' &&
+        'type' in message &&
+        message.type === 'minahasa:bootstrap'
+      ) {
+        worker.send(
+          { type: 'minahasa:bootstrap', snapshot: this.snapshot },
+          (error: Error | null) => {
+            if (error && !worker.isDead()) worker.process.kill('SIGKILL');
+          },
+        );
+        if (this.stopping)
+          worker.send({ type: 'minahasa:shutdown', signal: this.shutdownSignal }, () => {});
+        return;
+      }
+      if (
         this.stopping ||
         slot.ready ||
         !message ||
@@ -101,6 +142,10 @@ export class ClusterManager {
           `Cluster ready with ${this.options.workers} worker(s) on ${this.options.host}:${this.options.port}.`,
         );
         this.settleReady();
+      }
+      if (this.ready && this.reloadQueued && this.servingWorkersReady()) {
+        this.reloadQueued = false;
+        void this.watcher?.reload();
       }
     });
     worker.on('error', (error) => {
@@ -136,13 +181,116 @@ export class ClusterManager {
       }
       slot.restarts.push(now);
       slot.timer = setTimeout(() => {
-        try {
-          this.launch(slot);
-        } catch (error) {
-          this.fail(error instanceof Error ? error : new Error(String(error)));
-        }
+        const replace = () => {
+          try {
+            this.launch(slot);
+          } catch (error) {
+            this.fail(error instanceof Error ? error : new Error(String(error)));
+          }
+        };
+        if (this.reloading) void this.reloading.finally(replace);
+        else replace();
       }, RESTART_DELAY_MS);
     });
+  }
+
+  private servingWorkersReady(): boolean {
+    return this.slots.every(
+      (slot) => slot.ready || (slot.worker?.isDead() && slot.worker.exitedAfterDisconnect),
+    );
+  }
+
+  private command(worker: Worker, phase: string, snapshot?: SourceSnapshot): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const id = randomUUID();
+      const finish = (error?: Error) => {
+        clearTimeout(timer);
+        worker.off('message', onMessage);
+        worker.off('exit', onExit);
+        this.pendingCommands.delete(onAbort);
+        if (error) reject(error);
+        else resolve();
+      };
+      const onMessage = (message: unknown) => {
+        if (!message || typeof message !== 'object' || !('id' in message) || message.id !== id)
+          return;
+        if ('error' in message) finish(new MinahasaError(String(message.error)));
+        else finish();
+      };
+      const onExit = () => finish(new MinahasaError(`Worker ${worker.id} exited during reload.`));
+      const onAbort = () => finish(new MinahasaError('Cluster reload was stopped.'));
+      const timer = setTimeout(() => {
+        finish(new MinahasaError(`Worker ${worker.id} reload ${phase} timed out.`));
+        if (!worker.isDead()) worker.process.kill('SIGKILL');
+      }, STARTUP_TIMEOUT_MS);
+      worker.on('message', onMessage);
+      worker.once('exit', onExit);
+      this.pendingCommands.add(onAbort);
+      if (this.abort.signal.aborted) {
+        onAbort();
+        return;
+      }
+      try {
+        worker.send({ type: 'minahasa:reload', id, phase, snapshot }, (error: Error | null) => {
+          if (error) finish(error);
+        });
+      } catch (error) {
+        finish(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  }
+
+  private async phase(phase: string, snapshot?: SourceSnapshot): Promise<void> {
+    const workers = this.slots
+      .map((slot) => slot.worker)
+      .filter((worker): worker is Worker => !!worker && !worker.isDead());
+    const result = await Promise.allSettled(
+      workers.map((worker) => this.command(worker, phase, snapshot)),
+    );
+    const failure = result.find((entry) => entry.status === 'rejected');
+    if (failure?.status === 'rejected') throw failure.reason;
+  }
+
+  private reload(): Promise<void> {
+    if (this.reloading) return this.reloading;
+    this.reloading = (async () => {
+      if (this.stopping || !this.entryPoint) return;
+      const previous = this.snapshot;
+      let paused = false,
+        committed = false;
+      try {
+        const snapshot = await captureDevSources(this.entryPoint, this.abort.signal);
+        if (this.stopping) return;
+        await this.phase('prepare', snapshot);
+        paused = true;
+        await this.phase('pause');
+        await this.phase('activate');
+        this.snapshot = snapshot;
+        committed = true;
+        await this.phase('resume');
+        await this.phase('finalize');
+        console.log('Reloaded all cluster workers.');
+      } catch (error) {
+        if (this.stopping) return;
+        try {
+          if (committed) {
+            await this.phase('resume');
+            await this.phase('finalize');
+          } else if (paused) {
+            this.snapshot = previous;
+            await this.phase('rollback');
+            await this.phase('resume');
+            await this.phase('finalize');
+          } else await this.phase('discard');
+        } catch (recoveryError) {
+          console.error('Failed to restore cluster workers:', recoveryError);
+        }
+        console.error('Failed to reload cluster:', error);
+      }
+    })().finally(() => {
+      this.reloading = undefined;
+    });
+    return this.reloading;
   }
 
   private fail(error: Error): void {
@@ -227,15 +375,19 @@ export class ClusterManager {
   shutdown(signal?: NodeJS.Signals): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise;
     this.stopping = true;
-    this.shutdownPromise = Promise.all(
-      this.slots.map((slot) => {
+    this.shutdownSignal = signal;
+    this.abort.abort();
+    for (const abort of this.pendingCommands) abort();
+    this.shutdownPromise = Promise.all([
+      this.watcher?.close(),
+      ...this.slots.map((slot) => {
         clearTimeout(slot.timer);
         const worker = slot.worker;
         if (!worker || worker.process.pid === undefined || worker.isDead())
           return Promise.resolve();
         return this.stopWorker(worker, signal);
       }),
-    )
+    ])
       .then(async () => {
         await this.cleanupPrimary(signal);
         if (!this.failure) this.settleReady();
