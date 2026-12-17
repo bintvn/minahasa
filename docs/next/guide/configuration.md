@@ -64,7 +64,15 @@ The accepted count is a positive safe integer or the exact string `'auto'`. `aut
 
 Invalid configuration is rejected even when a CLI worker override is present. Zero, negative numbers, fractions, missing counts, and unknown strings are rejected before the CLI checks the listener port or loads the application entry point.
 
-At this development stage, worker selection and validation are available, while the cluster runtime is pending. Every valid request for cluster mode exits with status 1 and a message containing the resolved worker count. No listener, watcher, or worker is created for that request. Remove `--workers` and omit `cluster` or set it to `false` to run the server. The core `new Minahasa()` constructor does not manage cluster processes.
+The CLI primary checks the listener port once, then starts the requested workers on the same host and port through Node.js cluster. Each worker loads its own application and configuration, awaits application startup, and starts a Minahasa instance. The primary does not import the application entry point or run its startup callbacks. It reports cluster readiness after every requested worker finishes startup. The core `new Minahasa()` constructor does not manage cluster processes.
+
+Unexpected worker exits, including exit code 0, trigger a replacement after 250 ms. Each worker slot allows five replacements within a rolling 60-second window. A worker must finish startup within 30 seconds. Repeated failure exhausts the restart budget, stops the remaining workers, and exits with status 1. These limits are currently fixed. Workers intentionally stopped through Node.js cluster disconnect/kill are not replaced. Intentionally removing a worker before initial cluster readiness fails startup. A worker removed after readiness reduces the running count until the CLI is restarted.
+
+Each worker has its own application state and database pool. Existing `onStartup` and `onShutdown` hooks belong to each worker. Review cron jobs and connection limits before enabling cluster. Dedicated primary lifecycle hooks are planned separately.
+
+Cluster development currently starts workers without file watchers. Restart the CLI manually after source changes. Automatic cluster reload is planned separately. Single-process development keeps its existing watcher.
+
+Cluster stop currently terminates workers immediately and disables replacements. Workers also exit when their primary disconnects. This basic stop does not drain requests or guarantee application cleanup callbacks. Coordinated graceful cluster shutdown is planned separately. Use single-process mode when your deployment requires the existing graceful shutdown behavior.
 
 ## Virtual host options
 

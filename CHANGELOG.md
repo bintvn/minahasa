@@ -15,7 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add typed CLI cluster configuration and shared `--workers` parsing for `dev` and `start`. Validate positive integer counts and `auto`, resolve CLI overrides before startup, and report that cluster execution is pending without creating a listener or worker. Single-process execution remains the default.
+- Run CLI clusters with a primary that checks the port once and workers that each start Minahasa on the same address. Monitor worker readiness and replace unexpected exits with a limit of five replacements per worker slot in 60 seconds. Stop the cluster with status 1 on repeated failure. Intentional worker stops are not replaced. Cluster development reload and graceful draining remain pending.
+
+- Add typed CLI cluster configuration and shared `--workers` parsing for `dev` and `start`. Validate positive integer counts and `auto`, resolve CLI overrides before startup, and keep single-process execution when cluster is disabled. Single-process execution remains the default.
 
 - Export `defineConfig()` for typed TypeScript, JavaScript ESM, and CommonJS configuration. Existing plain configuration objects remain supported. See the Next migration guide for examples.
 

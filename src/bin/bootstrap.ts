@@ -12,6 +12,8 @@ import { cli } from './utils/cli.utils.js';
 import { envLoader } from '../utils/env-loader.js';
 import { portChecker } from './utils/port-checker.util.js';
 import { resolveClusterMode, type WorkerCount } from './utils/cluster-options.js';
+import nodeCluster from 'node:cluster';
+import type { ClusterManager } from './cluster-manager.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -26,7 +28,7 @@ export type BootstrapOptions = { host?: string; port?: number; workers?: WorkerC
 export async function bootstrap(
   mode: 'development' | 'production',
   options: BootstrapOptions = {},
-): Promise<Minahasa> {
+): Promise<Minahasa | ClusterManager> {
   if (cli.isInteractive()) cli.clearScreen({ scrollback: true });
 
   const development = mode === 'development';
@@ -78,16 +80,20 @@ export async function bootstrap(
     throw new MinahasaError('Expected a configuration object as the default export.');
   const config = userConfig as MinahasaConfig;
 
-  const cluster = resolveClusterMode(config.cluster, options.workers);
-  if (cluster.enabled)
-    throw new MinahasaError(
-      `Cluster mode requested with ${cluster.workers} worker(s), but the cluster runtime is not available yet. Remove --workers and omit cluster or set cluster: false to run a single process.`,
-    );
+  const worker = nodeCluster.isWorker;
+  const cluster = worker
+    ? { enabled: false as const }
+    : resolveClusterMode(config.cluster, options.workers);
 
   let port = options.port ?? config.port ?? minahasaDefaultOptions.port;
   const host = options.host ?? config.host ?? minahasaDefaultOptions.host;
 
-  port = await portChecker(port, host);
+  if (!worker) port = await portChecker(port, host);
+
+  if (cluster.enabled) {
+    const { ClusterManager } = await import('./cluster-manager.js');
+    return new ClusterManager({ mode, host, port, workers: cluster.workers }).start();
+  }
 
   printBanner(undefined, port, 'loading', true, undefined);
 
@@ -127,7 +133,7 @@ export async function bootstrap(
   });
 
   try {
-    if (development)
+    if (development && !worker)
       watcher = watchVirtualHosts(entryPoint, {
         signal: stopWatching.signal,
         onReload: async (changedFiles) => {

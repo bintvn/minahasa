@@ -55,11 +55,11 @@ The server listens on `localhost:3000` by default. In another terminal, request 
 curl http://localhost:3000/
 ```
 
-Save a source file under the entry point's directory to reload the virtual hosts on the same listener.
+In single-process mode, save a source file under the entry point's directory to reload the virtual hosts on the same listener. Cluster development currently requires restarting the CLI to apply source changes.
 
 ## Options
 
-`--workers <count>` requests cluster mode with a positive integer or `auto`, overriding the project worker count. Even `--workers 1` selects cluster mode. The cluster runtime is pending at this stage, so these requests exit with a clear message before startup. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
+`--workers <count>` requests cluster mode with a positive integer or `auto`, overriding the project worker count. Even `--workers 1` starts a primary and one worker. Cluster mode currently requires a manual CLI restart after source changes. Automatic reload remains available in single-process mode. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
 - `-h, --host <string>` overrides the configured listening host. Default is `localhost`.
 - `-p, --port <number>` overrides the configured listening port. The range is 0 through 65535. Default is `3000`.
