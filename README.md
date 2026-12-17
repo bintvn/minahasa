@@ -1,4 +1,4 @@
-# MinahasaJS
+# Minahasa.js
 
 > **Status:** 🚧 **Under Active Development** — APIs are evolving and not yet recommended for production workloads.
 
@@ -12,7 +12,7 @@ A lightweight HTTP server and RESTful API framework for Node.js, built in TypeSc
 
 ---
 
-## Why MinahasaJS?
+## Why Minahasa.js?
 
 - **Native HTTP core.** Minahasa uses `node:http` and adds virtual hosts, routing, and middleware. The CLI uses Commander. [Virtual Hosts & Routing](./docs/guide/virtual-hosts-and-routing.md) · [Middleware](./docs/guide/middleware.md)
 - **TypeScript.** Route schemas infer types for validated requests and JSON responses.

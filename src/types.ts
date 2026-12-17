@@ -40,7 +40,7 @@ export type MinahasaConfig = {
   /**
    * Set X-Powered-By on response headers
    * @type {string | boolean}
-   * @default MinahasaJS
+   * @default Minahasa.js
    */
   xPoweredBy?: string | false;
 };
@@ -101,9 +101,9 @@ export type VHostOptions = {
    */
   autoStart?: boolean;
   /**
-   * Override header X-Powered-By khusus vhost ini (jika tidak diisi akan mengikuti MinahasaOptions.xPoweredBy)
+   * Override header X-Powered-By
    * @type {string | boolean}
-   * @default MinahasaJS
+   * @default Minahasa.js
    */
   xPoweredBy?: string | false;
 };

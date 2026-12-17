@@ -1,8 +1,44 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { sidebarLatest } from './sidebars/latest.js';
 import versions from './versions.json' with { type: 'json' };
 import llmstxt from 'vitepress-plugin-llms';
+
+const siteUrl = 'https://minahasajs.bintvn.com';
+const archiveDirectory = /^v\d+\.\d+\.\d+$/;
+
+function comparableGuide(markdown: string, version: string, linkPrefix: string) {
+  return markdown
+    .replaceAll('\r\n', '\n')
+    .replace(/^---\ndescription:[^\n]*\n---\n/, '')
+    .replaceAll(`](${linkPrefix}/guide/`, '](/guide/')
+    .replaceAll(`href="${linkPrefix}/guide/`, 'href="/guide/')
+    .split('\n')
+    .map((line) =>
+      line === `npm install minahasa@${version.slice(1)}` ? 'npm install minahasa' : line,
+    )
+    .join('\n')
+    .trim();
+}
+
+function equivalentLatestGuide(page: string) {
+  const [version, ...segments] = page.split('/');
+  if (!archiveDirectory.test(version) || segments[0] !== 'guide') return page;
+
+  const latestPage = segments.join('/');
+  const latestFile = new URL(`../${latestPage}`, import.meta.url);
+  if (!existsSync(latestFile)) return page;
+
+  const archived = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+  const latest = readFileSync(latestFile, 'utf8');
+  // Includes can resolve to different content in each version.
+  if (archived.includes('<!--@include:') || latest.includes('<!--@include:')) return page;
+
+  return comparableGuide(archived, version, `/${version}`) ===
+    comparableGuide(latest, versions.latest, '')
+    ? latestPage
+    : page;
+}
 
 function scopeSidebar(
   items: DefaultTheme.SidebarItem[],
@@ -23,7 +59,7 @@ async function snapshotSidebar(directory: string): Promise<DefaultTheme.SidebarI
 }
 
 const archiveVersions = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && /^v\d+\.\d+\.\d+$/.test(entry.name))
+  .filter((entry) => entry.isDirectory() && archiveDirectory.test(entry.name))
   .map((entry) => entry.name)
   .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 const nextLabel = versions.next && versions.next + ' (Unreleased)';
@@ -42,8 +78,24 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#3178C6' }],
     ['link', { rel: 'icon', href: '/favicon.svg' }],
   ],
+  transformHead({ pageData }) {
+    const page = pageData.relativePath;
+    if (page === '404.md') return;
+    if (page.startsWith('next/')) return [['meta', { name: 'robots', content: 'noindex' }]];
+
+    const canonicalPath = equivalentLatestGuide(page)
+      .replace(/(^|\/)index\.md$/, '$1')
+      .replace(/\.md$/, '');
+    return [['link', { rel: 'canonical', href: new URL(canonicalPath, siteUrl).href }]];
+  },
   sitemap: {
-    hostname: 'https://minahasajs.bintvn.com',
+    hostname: siteUrl,
+    transformItems(items) {
+      return items.filter(({ url }) => {
+        const section = url.split('/')[0];
+        return section !== 'next' && !archiveDirectory.test(section);
+      });
+    },
   },
   themeConfig: {
     nav: [
@@ -101,7 +153,7 @@ export default defineConfig({
   vite: {
     plugins: [
       llmstxt({
-        domain: 'https://minahasajs.bintvn.com',
+        domain: siteUrl,
         sidebar: { '/guide/': sidebarLatest },
         ignoreFiles: [
           ...archiveVersions.map((version) => `${version}/**`),
