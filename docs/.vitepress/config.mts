@@ -50,6 +50,7 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Validation & OpenAPI', link: '/guide/validation-and-openapi' },
       { text: 'Operations', link: '/guide/production-and-operations' },
+      { text: 'LLMs', link: '/llms.txt' },
       {
         text: 'Links',
         items: [

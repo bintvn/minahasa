@@ -6,7 +6,6 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Getting Started', link: '/guide/getting-started' },
       { text: 'Repository Examples', link: '/guide/examples' },
-      { text: 'Migration from v0.0.5', link: '/guide/migration-from-v0-0-5' },
     ],
   },
   {
@@ -35,6 +34,13 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Environment Variables', link: '/guide/environment-variables' },
       { text: 'minahasa dev', link: '/guide/minahasa-dev' },
       { text: 'minahasa build', link: '/guide/minahasa-build' },
+    ],
+  },
+  {
+    text: 'AI (Artificial Intelligence)',
+    items: [
+      { text: 'LLMs', link: '/llms.txt' },
+      { text: 'Full LLMs', link: '/llms-full.txt' },
     ],
   },
   {
