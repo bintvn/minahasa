@@ -14,10 +14,7 @@ export interface IBaseEntity extends ObjectLiteral {
   disabled: boolean;
 }
 
-export abstract class BaseEntity
-  extends TypeORMBaseEntity
-  implements IBaseEntity
-{
+export abstract class BaseEntity extends TypeORMBaseEntity implements IBaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
