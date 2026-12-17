@@ -1,7 +1,5 @@
-import { type MinahasaConfig } from 'minahasa';
+import { defineConfig } from 'minahasa';
 
-const minahasaConfig: MinahasaConfig = {
+export default defineConfig({
   port: 3000,
-};
-
-export default minahasaConfig;
+});

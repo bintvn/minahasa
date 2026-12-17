@@ -6,6 +6,21 @@ description: Configure Minahasa listeners, HTTP limits, trusted proxies, hostnam
 
 Set server options in `minahasa.config.ts` or `minahasa.config.js`. The `dev` and `start` commands accept flags that override the listening host and port. Configure each exported host with `new VirtualHost(options)`.
 
+## Define configuration
+
+Use `defineConfig()` for typed options and callback parameters in TypeScript or a JavaScript editor with type checking.
+
+```ts
+import { defineConfig } from 'minahasa';
+
+export default defineConfig({
+  port: 3000,
+  trustProxy: true,
+});
+```
+
+The helper returns the same object without adding defaults or performing runtime validation. Existing plain object exports remain supported. See [Migration from v0.0.11 to Next](./migration-from-v0-0-11-to-next.md) for TypeScript, JavaScript ESM, and CommonJS examples.
+
 ## Server options
 
 | Option             | Default           | Behavior                                                                                                                   |

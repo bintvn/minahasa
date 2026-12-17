@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export `defineConfig()` for typed TypeScript, JavaScript ESM, and CommonJS configuration. Existing plain configuration objects remain supported. See the Next migration guide for examples.
+
 ## [0.0.11] - 2026-12-17
 
 ### Fixed

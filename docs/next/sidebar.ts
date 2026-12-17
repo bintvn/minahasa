@@ -9,6 +9,10 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
         text: 'Migration from v0.0.9 to v0.0.10',
         link: '/guide/migration-from-v0-0-9-to-v0-0-10',
       },
+      {
+        text: 'Migration from v0.0.11 to Next',
+        link: '/guide/migration-from-v0-0-11-to-next',
+      },
       { text: 'Repository Examples', link: '/guide/examples' },
     ],
   },
