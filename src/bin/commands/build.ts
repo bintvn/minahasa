@@ -7,31 +7,36 @@ import { styleText } from 'node:util';
 import type { Command } from 'commander';
 import { createSpinner } from 'nanospinner';
 import { MinahasaError } from '../../errors.js';
-import type { MinahasaConfig } from '../../types.js';
 import { cli } from '../utils/cli.utils.js';
-import { importFunction } from '../utils/import-user-config.js';
 import { resolveCompiler } from '../utils/typescript-compiler.js';
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { serverTemplate } from '../server-template.esm.js';
 
-async function renderServer(cwd: string, format: 'esm' | 'cjs'): Promise<string> {
+async function compileConfig(cwd: string, outDir: string, format: 'esm' | 'cjs'): Promise<void> {
   const configPath = ['minahasa.config.ts', 'minahasa.config.js']
     .map((file) => path.resolve(cwd, file))
     .find((file) => existsSync(file));
-  if (!configPath) return serverTemplate({}, format);
+  const outfile = path.join(outDir, 'minahasa.config.js');
 
-  try {
-    const config = await importFunction<MinahasaConfig>(configPath);
-    if (typeof config !== 'object' || config === null || Array.isArray(config))
-      throw new TypeError('Expected a configuration object as the default export.');
-
-    return serverTemplate(config, format);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new MinahasaError(`Cannot load MinahasaConfig from ${configPath}: ${detail}`, {
-      cause: error,
+  if (!configPath) {
+    await writeFile(outfile, format === 'esm' ? 'export default {};\n' : 'module.exports = {};\n', {
+      flag: 'wx',
     });
+    return;
   }
+
+  const { build } = await import('esbuild');
+  await build({
+    entryPoints: [configPath],
+    outfile,
+    bundle: true,
+    packages: 'external',
+    platform: 'node',
+    format,
+    target: 'node24',
+    keepNames: true,
+    logLevel: 'silent',
+  });
 }
 
 async function compileProject(): Promise<void> {
@@ -77,14 +82,17 @@ async function compileProject(): Promise<void> {
   const outDir = path.join(cwd, '.minahasa');
   const launcherName = 'minahasa.server.js';
   const launcherPath = path.join(outDir, launcherName);
+  const configName = 'minahasa.config.js';
 
   try {
     let format: 'esm' | 'cjs' = 'esm';
     if (javascript) {
-      if (existsSync(path.join(appDir, launcherName)))
-        throw new MinahasaError(
-          `Rename app/${launcherName} to avoid a conflict with the generated server.`,
-        );
+      for (const name of [launcherName, configName]) {
+        if (existsSync(path.join(appDir, name)))
+          throw new MinahasaError(
+            `Rename app/${name} to avoid a conflict with the generated server.`,
+          );
+      }
 
       const manifestPath = [appDir, cwd]
         .map((dir) => path.join(dir, 'package.json'))
@@ -104,12 +112,15 @@ async function compileProject(): Promise<void> {
       }
     }
 
-    if (existsSync(launcherPath))
-      throw new MinahasaError(
-        `TypeScript emitted ${launcherName}. Rename the source file to avoid a conflict with the generated server.`,
-      );
+    for (const name of [launcherName, configName]) {
+      if (existsSync(path.join(outDir, name)))
+        throw new MinahasaError(
+          `Build output contains ${name}. Rename the source file to avoid a conflict with the generated server.`,
+        );
+    }
 
-    const server = await renderServer(cwd, format);
+    await compileConfig(cwd, outDir, format);
+    const server = serverTemplate(format);
     await writeFile(launcherPath, server, { encoding: 'utf-8', flag: 'wx' });
 
     try {

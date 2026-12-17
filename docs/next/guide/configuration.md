@@ -37,7 +37,7 @@ The helper returns the same object without adding defaults or performing runtime
 
 Under `http`, set `headersTimeout`, `requestTimeout`, or `keepAliveTimeout` to override Node.js defaults. Minahasa sets the default `connectionsCheckingInterval` to at most 30,000 ms and shortens it to match any smaller configured header or request timeout. Set `connectionsCheckingInterval` explicitly to override this interval.
 
-The development CLI can load callbacks from the configuration. The production build embeds plain configuration data. Use the server API directly for production callbacks such as `onRequestEnd`, `readinessCheck`, or a `trustProxy` predicate.
+Both development and production CLI applications can load callbacks from the configuration. The production build emits a separate configuration module and preserves functions such as `onRequestEnd`, `readinessCheck`, and a `trustProxy` predicate. See [minahasa build](./minahasa-build.md) for import and deployment requirements.
 
 ## Virtual host options
 

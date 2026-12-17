@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Compile production configuration into a separate `.minahasa/minahasa.config.js` module, preserving callbacks and evaluating environment reads at startup. Keep the existing launcher and reject conflicting output filenames. Rebuild and deploy the complete output directory when upgrading.
+
 ### Added
 
 - Export `defineConfig()` for typed TypeScript, JavaScript ESM, and CommonJS configuration. Existing plain configuration objects remain supported. See the Next migration guide for examples.

@@ -12,7 +12,7 @@ For constructor options and their defaults, see [Server & Host Options](./config
 
 The server and CLI default to `trustProxy: false`, using the direct socket peer and HTTP `Host` header. Set `trustProxy` in the server configuration if the listener runs behind a proxy.
 
-Use a `trustProxy(address, hop)` predicate to select trusted peers. The development CLI can load the predicate from the configuration. Use the server API directly to configure a predicate in production.
+Use a `trustProxy(address, hop)` predicate to select trusted peers. Both `minahasa dev` and the compiled configuration used by `minahasa start` support the predicate.
 
 ### How Proxy Resolution Works
 
@@ -44,7 +44,7 @@ To stop HTTP and release application resources, call `app.shutdown()` in standal
 ### Request IDs & Completion Hooks
 
 - Every incoming request receives a generated `request.id`, which is also emitted in the `X-Request-Id` response header.
-- The underlying server accepts an `onRequestEnd` hook to observe request metadata; the CLI does not expose this hook:
+- The underlying server accepts an `onRequestEnd` hook to observe request metadata; the CLI can load this hook from `minahasa.config.ts` or `minahasa.config.js`:
   - Request ID, HTTP method, virtual host, route match, duration, status code, and completion reason.
   - `statusCode` is `null` if the client closes the connection before a response is sent, or `408` if a native request timeout occurs after dispatch.
 

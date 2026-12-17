@@ -50,15 +50,29 @@ For JavaScript, the build detects `app/minahasa.js` and copies the contents of
 `src/minahasa.ts`. Use explicit relative import paths such as `./routes/index.js`
 in JavaScript ESM projects so Node can resolve them at runtime.
 
-Both builds generate `.minahasa/minahasa.server.js` with the settings from
-`minahasa.config.ts`, or from `minahasa.config.js` if the TypeScript file is absent.
+Both builds generate three separate modules.
+
+- `.minahasa/minahasa.js` contains the application entry point.
+- `.minahasa/minahasa.config.js` contains the compiled configuration.
+- `.minahasa/minahasa.server.js` is the production launcher used by `minahasa start`.
+
 Export the host collection as the default export for ESM or via `module.exports` for CommonJS.
-The build embeds configuration values in the launcher. Use plain data in build configuration.
-Use the server API directly when production configuration needs callbacks.
+The build compiles `minahasa.config.ts`, or `minahasa.config.js` if the TypeScript file is absent.
+If neither exists, it generates an empty configuration and the server uses framework defaults.
+The names `minahasa.config.js` and `minahasa.server.js` are reserved at the root of the application output.
+
+Configuration is compiled as a module, preserving callbacks such as `onRequestEnd`, `readinessCheck`, and `trustProxy` predicates.
+Static local imports are bundled into that module. Package imports remain external and must be installed at runtime.
+Configuration is evaluated when starting the server. Values read from `process.env` therefore use the runtime environment instead of being captured during the build.
+The CLI loads production environment files before importing the launcher.
+A configuration must export an object. An invalid export fails startup.
+esbuild compiles configuration TypeScript without type checking, so include the source configuration in your project's separate type check.
+
+Bundling does not copy files accessed through filesystem calls or computed imports. Deploy any required runtime files explicitly, and use paths valid from the compiled output for paths based on `import.meta.url` or `__dirname`.
 The build minifies JavaScript files in `.minahasa/` and preserves their module format.
-Deploy `.minahasa/` with the project's `package.json` and runtime dependencies.
-`minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before
-running the generated entry point.
+Deploy the entire `.minahasa/` directory with the project's `package.json` and runtime dependencies.
+`minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before importing the configuration and application.
+See [Migration from v0.0.11 to Next](./migration-from-v0-0-11-to-next.md) before upgrading existing deployment artifacts.
 
 Use `-p, --port` and `-h, --host` to override the listener address.
 
@@ -72,7 +86,7 @@ If PowerShell runs `npm.ps1`, quote the separator.
 npm start '--' -p 8080 -h 127.0.0.1
 ```
 
-For each omitted flag, the server uses the value embedded at build time, then the
+For each omitted flag, the server uses the value in the compiled configuration, then the
 framework default (`localhost` for the host or `3000` for the port). Rebuild existing
 artifacts once to enable the listener overrides.
 
