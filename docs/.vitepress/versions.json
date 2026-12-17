@@ -1,4 +1,29 @@
 {
   "latest": "v0.0.9",
-  "next": null
+  "next": "v0.0.10",
+  "nextBase": {
+    "guide/changelog.md": "4771a1f8a99836f19a556335b1fc313df6a265ff3d95c1f22fa82f1bbb6142d2",
+    "guide/configuration.md": "f019a44f444c3a48e55bc5e1dfdd30b2f18cde5d7bc754c30f23b1c7dad04316",
+    "guide/contributing-and-releases.md": "fb868209be38aefbc6eeaf54413f017d65d8c688812cc4faccd342db94544010",
+    "guide/environment-variables.md": "aa55052bbeb61008508bedd4f76469155e1963971ae4f668770fe821715215af",
+    "guide/error-handling.md": "81015b69cf95b24881d0a0f8f18370514aca56667cfd70163d4be425f5659936",
+    "guide/examples.md": "3fd70045f051e53ff6732e0eec8cd31ca7448d15cf1704e9a53bd87d58826d02",
+    "guide/file-uploads-and-responses.md": "bc3461cc60e1c1c944a4a9581865db0feb67170459e2d9bbf6e6d195db7a28b6",
+    "guide/getting-started.md": "2c11439351c6fa81c2bc4d58e3072fba1aeda6fdc0d2461bd41b44d6c6da50ed",
+    "guide/http-proxy.md": "1ab9fc7a6236f136bfe4499995167442cbccdf839086c3aed27d80275010802a",
+    "guide/middleware.md": "b937250b1194844a85c63e9ba64ac81cac76bff96b8e9bdefd54048859add33c",
+    "guide/minahasa-build.md": "7940a1bd2b088cf468a1a455801b541205df1054f18df6aa414c07aac9ef2a9d",
+    "guide/minahasa-dev.md": "fd35c84d7d6a17bff80465761961c2ab72017a398fc2341962999e7eb7aa7c8f",
+    "guide/openapi-cli.md": "488a7fa8077499d27d4f219d7a9464226c19f922effbf4e41b647a77155ef757",
+    "guide/production-and-operations.md": "ef3e2f16f25891e67d0304e907281957449c9351c91fa10096db4edb8000553c",
+    "guide/request-and-response.md": "7943dc1ace865e49574638f8c386807e8574d8e89963083205eba8a9167e7af1",
+    "guide/schema-and-types.md": "00a9132a287d7667ec6cbc9372976566fe8cb202d20092e1304dcad66232a85c",
+    "guide/server-lifecycle.md": "1e02b9b352a339375885fe1df479dff981b60f1462d60fda35874796207670a0",
+    "guide/validation-and-openapi.md": "3c3c0c8af1d2db51757d93cb211dd14d6559023875bb620e4ec70ef654c921a1",
+    "guide/virtual-host-management.md": "123e28f10a260599c2b429c373fa90a1866404dc97f256fc183fe698c02aaf72",
+    "guide/virtual-hosts-and-routing.md": "add05126cf051c4d129d5d9e99b433b451f3acaa4736873444eb5e255364dcc4",
+    "sidebar.ts": "412bbf18cea2c14860f2c4000eb6728a95d60a3b678c277d921f1421979bffa4",
+    "theme/Layout.vue": "c4e5fbdba22f223393bc522f271542e5ca2c0b236097366154d857139b90f5fc",
+    "theme/style.css": "c25790cff947cdc27b7264e3d8d48638470a367ef238f4e9d43fa6a68d420033"
+  }
 }
