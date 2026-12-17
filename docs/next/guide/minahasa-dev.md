@@ -18,15 +18,31 @@ Follow the [minimal setup](./getting-started.md#minimal-setup) to register route
 
 ## JavaScript entry points
 
-The CommonJS example exports an object from `app/minahasa.js`:
+Create one of these self-contained entry points. Both serve `GET /` and export a default virtual host through `defineApp()`.
 
-```js [app/minahasa.js]
-const localhost = require('./localhost');
-const devTunnelHost = require('./chnwsrwm-3000.asse.devtunnels.ms');
-module.exports = { localhost, devTunnelHost };
+::: code-group
+
+```js [CommonJS: app/minahasa.js]
+const { defineApp, VirtualHost } = require('minahasa');
+
+const localhost = new VirtualHost({ default: true });
+localhost.get('/', (_request, response) => response.json({ message: 'Hello world!' }));
+
+module.exports = defineApp({ vhosts: { localhost } });
 ```
 
-The ESM example imports the same host modules and uses `export default { localhost, devTunnelHost }`. Each host mounts its own router. See [Repository Examples](./examples.md).
+```js [ESM: app/minahasa.js]
+import { defineApp, VirtualHost } from 'minahasa';
+
+const localhost = new VirtualHost({ default: true });
+localhost.get('/', (_request, response) => response.json({ message: 'Hello world!' }));
+
+export default defineApp({ vhosts: { localhost } });
+```
+
+:::
+
+Use `"type": "commonjs"` (or omit `type`) in `package.json` for the CommonJS entry. Use `"type": "module"` for ESM. When splitting ESM hosts into files, include `.js` in relative imports, for example `import localhost from './localhost.js'`. See [Repository Examples](./examples.md) for applications with multiple hosts.
 
 ## Run the server
 

@@ -32,7 +32,18 @@ users.post('/users', createUser);
 export default users;
 ```
 
-Mount this router on an exported virtual host as shown in [Getting Started](./getting-started.md). `defineRoute()` preserves inference when route options are defined before registration.
+Place these three files together under `src/`. Mount the router in a separate entry point:
+
+```ts [src/minahasa.ts]
+import { defineApp, VirtualHost } from 'minahasa';
+import users from './user.router.js';
+
+const localhost = new VirtualHost({ default: true });
+localhost.router.add(users);
+export default defineApp({ vhosts: { localhost } });
+```
+
+Run with the [Getting Started](./getting-started.md) configuration and scripts. `defineRoute()` preserves inference when route options are defined before registration.
 
 ## Schema utilities
 

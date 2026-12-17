@@ -17,13 +17,11 @@ Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript 
 
 ## Installation
 
-Run these commands in an empty application directory. The install command uses the released npm package. See the [changelog](./changelog.md) for changes in development and between `0.x` releases.
-
-This is the Next guide. Features such as `defineConfig()`, CLI cluster mode, and separate compiled configuration are not included in v0.0.11. Until the next release is published, use a built local checkout as shown in [Repository Examples](./examples.md) to try them. Use the versioned v0.0.11 guide when installing that release.
+This is the unreleased Next guide. Build a local Minahasa checkout with `npm ci` and `npm run build` first. In the commands below, replace `/absolute/path/to/minahasa` with that checkout's actual path. Run the commands in a separate, empty application directory. For the published v0.0.11 package, use the [v0.0.11 guide](/v0.0.11/guide/getting-started.md); its API and build output differ from Next.
 
 ```sh
 npm init -y
-npm install minahasa@0.0.11
+npm install /absolute/path/to/minahasa
 npm install --save-dev typescript @types/node
 ```
 

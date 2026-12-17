@@ -11,10 +11,10 @@ Prepare a Minahasa application for production from TypeScript or JavaScript.
 Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
-The install command below selects the released v0.0.11 package. The separate configuration output and cluster behavior described on this Next page require the upcoming release or a built local checkout. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-next.md) before upgrading.
+This Next page describes unreleased behavior. Build a local checkout first, then replace `/absolute/path/to/minahasa` below with its actual path. Run this install from the consumer application's root. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-next.md) before upgrading existing output.
 
 ```sh
-npm install minahasa@0.0.11
+npm install /absolute/path/to/minahasa
 ```
 
 For a TypeScript project, also install the compiler and Node.js types.

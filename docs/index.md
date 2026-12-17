@@ -18,7 +18,7 @@ layout: home
 <div class="minahasa-install">
 
 ```sh
-npm --prefix example/minimal run dev
+npm --prefix example/minimal run dev -- --port 3001
 ```
 
 </div>
@@ -29,14 +29,19 @@ npm --prefix example/minimal run dev
 <div class="minahasa-demo-title">src/minahasa.ts</div>
 
 ```ts
-import localhost from './localhost.host.js';
+import { defineApp, VirtualHost } from 'minahasa';
 
-export default { localhost };
+const localhost = new VirtualHost({ default: true });
+localhost.get('/', (_request, response) => {
+  response.json({ message: 'Hello world!' });
+});
+
+export default defineApp({ vhosts: { localhost } });
 ```
 
 <div class="minahasa-demo-run">
 
-Build the local package and install the example dependencies first. The [Getting Started guide](./guide/getting-started.md) shows the router, host, and entry point files.
+The entry point above can run on its own. To run the repository example with the command on this page, first run `npm ci`, `npm run build`, and `npm ci --prefix example/minimal` from the repository root. That command explicitly selects port 3001 for the request below. The [Getting Started guide](./guide/getting-started.md) shows how to split routes and hosts into files.
 
 ```sh
 curl http://localhost:3001/

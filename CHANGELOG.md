@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refresh Next guide examples and the homepage with complete JavaScript entry points, a shared upload router and explicit app mounts, runnable schema modules, proxy exports and middleware setup, and consistent example ports. Clarify snippet context, alternative proxy mounts, browser-viewer prerequisites, and installation from an unreleased local checkout.
+
 - Print one CLI startup banner with host, port, process mode, PID, and cluster worker count after all requested workers finish startup. Suppress worker banners and duplicate terminal clears. Identify supervisor and worker lifecycle events, and prefix worker stdout/stderr lines with worker ID and PID while preserving UTF-8 and stream backpressure.
 
 - Coordinate CLI cluster shutdown through the primary, disabling restarts and draining workers before app, worker, and primary cleanup. Apply fixed 30-second worker and primary cleanup deadlines, terminate unresponsive processes, and report failures with status 1. Repeated shutdown requests share one operation.

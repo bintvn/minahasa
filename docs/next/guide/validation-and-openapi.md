@@ -272,7 +272,9 @@ The CLI writes one JSON document per active virtual host with OpenAPI enabled. A
 
 Remove `docsEndpoint` from your host configuration when upgrading; the legacy option is ignored. Host Porterman or another viewer in your consumer app and point it to the OpenAPI JSON endpoint.
 
-Serve an HTML viewer page on the same origin as your OpenAPI JSON endpoint and pass the endpoint URL to your preferred UI library:
+These browser-side integration fragments assume an HTML element `<div id="viewer"></div>` and that you have loaded the named viewer library. They are not Minahasa server entry points. For the Redoc module example, serve the library file at `./redoc.standalone.js`. Serve the viewer page on the same origin as your OpenAPI JSON endpoint:
+
+Load the scripts and any required styles using the selected viewer's installation instructions: [Scalar](https://scalar.com/products/api-references/integrations/html-js), [Swagger UI](https://swagger.io/docs/open-source-tools/swagger-ui/usage/installation/), or [Redoc CE](https://redocly.com/docs/redoc/deployment/html). The Redoc fragment belongs in a module script.
 
 ::: code-group
 
