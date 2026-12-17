@@ -4,13 +4,13 @@ description: Set up the Minahasa development server, configure the listener, and
 
 # minahasa dev
 
-Start a development server and reload its virtual hosts when source files change.
+Start a development server and reload its virtual hosts when source files change. Startup errors exit with status 1.
 
 ## Set up the entry point
 
-Run the command from the application root. Create `src/minahasa.ts` for a TypeScript project or `app/minahasa.js` for a JavaScript project. If both files exist, the CLI uses `app/minahasa.js`.
+Run the command from the application root. Create `src/minahasa.ts` for a TypeScript project or `app/minahasa.js` for a JavaScript project. If both files exist, the CLI uses `src/minahasa.ts`, matching the build command.
 
-Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener.
+Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener using the same internal bootstrap as `minahasa start`. Only development starts a file watcher.
 
 Use [`defineApp()`](./server-lifecycle.md#cli-applications) to export virtual hosts together with a cleanup callback.
 
@@ -30,7 +30,7 @@ The ESM example imports the same host modules and uses `export default { localho
 
 ## Run the server
 
-Add `minahasa.config.ts` for a TypeScript entry point or `minahasa.config.js` for a JavaScript entry point at the application root. Export a configuration object as the default export for ESM or via `module.exports` for CommonJS. Use an empty object for framework defaults.
+Add `minahasa.config.ts` for a TypeScript entry point or `minahasa.config.js` for a JavaScript entry point at the application root. Export a configuration object as the default export for ESM or via `module.exports` for CommonJS. If no configuration file exists, the CLI uses framework defaults. When both configuration files exist, it prefers `minahasa.config.ts`.
 
 To configure the server from `.env` files, see [Environment Variables](./environment-variables.md).
 

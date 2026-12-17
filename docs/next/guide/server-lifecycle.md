@@ -6,7 +6,7 @@ description: Manage server startup, development reloads, lifecycle events, and g
 
 `minahasa dev` loads the exported virtual hosts, starts a listener, and prints a banner when the listener is ready. It requires exactly one default host. A load or startup failure is reported to the terminal. When a watched file changes, the CLI reloads the hosts on the same listener. A replacement that fails to load or validate before the transition leaves the active hosts in place.
 
-On `SIGINT` or `SIGTERM`, `minahasa dev` stops the watcher first. Both `dev` and `start` then stop accepting new connections, wait for active HTTP responses and handlers, and await shutdown listeners. Run `minahasa build` again to regenerate a launcher built with an older version of Minahasa.
+On `SIGINT` or `SIGTERM`, `minahasa dev` stops the watcher first. Both `dev` and `start` then stop accepting new connections, wait for active HTTP responses and handlers, and await shutdown listeners. Both commands use the same internal bootstrap to load configuration, await application startup, and construct Minahasa. Production loads the compiled modules without a launcher. Run `minahasa build` again if an older build lacks the separate configuration module.
 
 The `shutdown` event moved from before HTTP close to after HTTP close and handler completion. If an existing listener must run before draining, move that work into the code that initiates shutdown. Database cleanup belongs in the shutdown listener so active requests can finish their queries and transactions.
 

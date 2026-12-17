@@ -143,7 +143,7 @@ npm run build
 npm start
 ```
 
-The build writes the application and launcher to `.minahasa/`. The production server uses the port from the build configuration. Request the same two URLs to check the running build. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
+The build writes the application and compiled configuration to `.minahasa/`. The CLI creates the server when you run `minahasa start`. The production server uses the port from the build configuration. Request the same two URLs to check the running build. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
 
 After building, run `npm run generate:openapi` in the application root to write `openapi/default-localhost.json`. This command can run with the server stopped. See the [OpenAPI CLI guide](./openapi-cli.md) for file naming and entry point discovery.
 

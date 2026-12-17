@@ -1,5 +1,5 @@
 ---
-description: Build a TypeScript or JavaScript Minahasa application and run the generated production launcher.
+description: Build a TypeScript or JavaScript Minahasa application and run the compiled application through the CLI.
 ---
 
 # minahasa build
@@ -50,21 +50,22 @@ For JavaScript, the build detects `app/minahasa.js` and copies the contents of
 `src/minahasa.ts`. Use explicit relative import paths such as `./routes/index.js`
 in JavaScript ESM projects so Node can resolve them at runtime.
 
-Both builds generate three separate modules.
+Both builds generate separate application and configuration modules.
 
 - `.minahasa/minahasa.js` contains the application entry point.
 - `.minahasa/minahasa.config.js` contains the compiled configuration.
-- `.minahasa/minahasa.server.js` is the production launcher used by `minahasa start`.
+
+`minahasa start` loads both modules and creates the server through the same internal bootstrap used by `minahasa dev`. No launcher is generated.
 
 Export the host collection as the default export for ESM or via `module.exports` for CommonJS.
 The build compiles `minahasa.config.ts`, or `minahasa.config.js` if the TypeScript file is absent.
 If neither exists, it generates an empty configuration and the server uses framework defaults.
-The names `minahasa.config.js` and `minahasa.server.js` are reserved at the root of the application output.
+The name `minahasa.config.js` is reserved at the root of the application output.
 
 Configuration is compiled as a module, preserving callbacks such as `onRequestEnd`, `readinessCheck`, and `trustProxy` predicates.
 Static local imports are bundled into that module. Package imports remain external and must be installed at runtime.
 Configuration is evaluated when starting the server. Values read from `process.env` therefore use the runtime environment instead of being captured during the build.
-The CLI loads production environment files before importing the launcher.
+The CLI loads production environment files before importing the configuration and application.
 A configuration must export an object. An invalid export fails startup.
 esbuild compiles configuration TypeScript without type checking, so include the source configuration in your project's separate type check.
 

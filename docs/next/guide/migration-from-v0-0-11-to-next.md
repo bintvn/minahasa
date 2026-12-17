@@ -79,10 +79,14 @@ No cluster configuration is required for this migration. The commands continue t
 
 Rebuilding is required to adopt the separate configuration module. Run `minahasa build` and deploy the entire `.minahasa/` directory with your runtime dependencies.
 
-Previously, configuration values were embedded in `.minahasa/minahasa.server.js`. The build now emits `.minahasa/minahasa.config.js` alongside the application and launcher. The launcher remains available at this stage, and `minahasa start` still runs it.
+Previously, configuration values were embedded in `.minahasa/minahasa.server.js`. The build now emits `.minahasa/minahasa.config.js` alongside the application. The CLI now constructs Minahasa directly through a shared bootstrap for `dev` and `start`. The build no longer generates `minahasa.server.js`.
 
-If deployment scripts copy individual files, add `minahasa.config.js` to the files they deploy. Rename an application source file that would emit either reserved root filename, `minahasa.config.js` or `minahasa.server.js`.
+If deployment scripts copy individual files, add `minahasa.config.js` to the files they deploy. Rename an application source file that would emit the reserved root filename `minahasa.config.js`.
 
 Environment reads in configuration now run at server startup. For example, `port: Number(process.env['APP_PORT'] ?? '3000')` reads the production value when you start the server. Supply production environment values at runtime, and verify the listening port after deployment. Configuration is no longer executed during the build. Invalid configuration exports are rejected at startup.
 
 Static local configuration imports are bundled, while package imports remain runtime dependencies. Check filesystem paths and computed imports that depend on the source file location, as these must work from the compiled configuration's location. See [minahasa build](./minahasa-build.md) for deployment requirements.
+
+If deployment scripts previously ran `node .minahasa/minahasa.server.js`, change them to `minahasa start` (or an npm script that runs it). Deploy matching CLI and build versions. Builds from v0.0.11 without a separate configuration module must be rebuilt. The CLI reports a rebuild instruction instead of running their old launcher.
+
+Development now prefers `src/minahasa.ts` when both TypeScript and JavaScript entry points exist, matching the build command. Move or remove an unintended TypeScript entry if the JavaScript app should run. Both commands prefer `minahasa.config.ts` over `minahasa.config.js`. Development also accepts an absent configuration file and uses framework defaults.

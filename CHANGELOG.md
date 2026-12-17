@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Compile production configuration into a separate `.minahasa/minahasa.config.js` module, preserving callbacks and evaluating environment reads at startup. Keep the existing launcher and reject conflicting output filenames. Rebuild and deploy the complete output directory when upgrading.
+- Share CLI bootstrap between `dev` and `start` for configuration, listener options, lifecycle, and shutdown. Stop generating `minahasa.server.js` and load compiled application modules directly. Replace direct launcher commands with `minahasa start` and rebuild older output that lacks a configuration module. Development now prefers the TypeScript entry point and accepts missing configuration. Both commands exit with status 1 on startup errors.
+
+- Compile production configuration into a separate `.minahasa/minahasa.config.js` module, preserving callbacks and evaluating environment reads at startup. Reject conflicting configuration output filenames. Rebuild and deploy the complete output directory when upgrading.
 
 ### Added
 

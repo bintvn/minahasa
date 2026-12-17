@@ -10,7 +10,6 @@ import { MinahasaError } from '../../errors.js';
 import { cli } from '../utils/cli.utils.js';
 import { resolveCompiler } from '../utils/typescript-compiler.js';
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
-import { serverTemplate } from '../server-template.esm.js';
 
 async function compileConfig(cwd: string, outDir: string, format: 'esm' | 'cjs'): Promise<void> {
   const configPath = ['minahasa.config.ts', 'minahasa.config.js']
@@ -80,19 +79,15 @@ async function compileProject(): Promise<void> {
   };
 
   const outDir = path.join(cwd, '.minahasa');
-  const launcherName = 'minahasa.server.js';
-  const launcherPath = path.join(outDir, launcherName);
   const configName = 'minahasa.config.js';
 
   try {
     let format: 'esm' | 'cjs' = 'esm';
     if (javascript) {
-      for (const name of [launcherName, configName]) {
-        if (existsSync(path.join(appDir, name)))
-          throw new MinahasaError(
-            `Rename app/${name} to avoid a conflict with the generated server.`,
-          );
-      }
+      if (existsSync(path.join(appDir, configName)))
+        throw new MinahasaError(
+          `Rename app/${configName} to avoid a conflict with the generated configuration.`,
+        );
 
       const manifestPath = [appDir, cwd]
         .map((dir) => path.join(dir, 'package.json'))
@@ -112,24 +107,14 @@ async function compileProject(): Promise<void> {
       }
     }
 
-    for (const name of [launcherName, configName]) {
-      if (existsSync(path.join(outDir, name)))
-        throw new MinahasaError(
-          `Build output contains ${name}. Rename the source file to avoid a conflict with the generated server.`,
-        );
-    }
+    if (existsSync(path.join(outDir, configName)))
+      throw new MinahasaError(
+        `Build output contains ${configName}. Rename the source file to avoid a conflict with the generated configuration.`,
+      );
 
     await compileConfig(cwd, outDir, format);
-    const server = serverTemplate(format);
-    await writeFile(launcherPath, server, { encoding: 'utf-8', flag: 'wx' });
-
-    try {
-      const { minifyBuild } = await import('../utils/minify-build.util.js');
-      await minifyBuild(outDir);
-    } catch (error) {
-      await rm(launcherPath, { force: true });
-      throw error;
-    }
+    const { minifyBuild } = await import('../utils/minify-build.util.js');
+    await minifyBuild(outDir);
     finish(true, 'Build completed');
   } catch (error) {
     process.exitCode = 1;
