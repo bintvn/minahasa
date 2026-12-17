@@ -5,6 +5,10 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     text: 'Start Here',
     items: [
       { text: 'Getting Started', link: '/guide/getting-started' },
+      {
+        text: 'Migration from v0.0.9 to v0.0.10',
+        link: '/guide/migration-from-v0-0-9-to-v0-0-10',
+      },
       { text: 'Repository Examples', link: '/guide/examples' },
     ],
   },
@@ -16,7 +20,6 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Request & Response', link: '/guide/request-and-response' },
       { text: 'File Uploads & Responses', link: '/guide/file-uploads-and-responses' },
       { text: 'Middleware', link: '/guide/middleware' },
-      { text: 'HTTP Reverse Proxy', link: '/guide/http-proxy' },
       { text: 'Error Handling', link: '/guide/error-handling' },
     ],
   },
@@ -50,6 +53,10 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Server Lifecycle & Events', link: '/guide/server-lifecycle' },
       { text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' },
     ],
+  },
+  {
+    text: 'Plugins',
+    items: [{ text: 'http-proxy', link: '/guide/plugins/http-proxy' }],
   },
   {
     text: 'Project',
