@@ -13,6 +13,7 @@ import {
 } from './user.schema.js';
 import createRouter from './user.router.js';
 import type { Container } from '../../core/container.js';
+import { UserEntity } from './entities/index.js';
 
 export class UserModule extends BaseModule {
   public override name = 'user';
@@ -29,11 +30,16 @@ export class UserModule extends BaseModule {
   public override service;
   public override controller;
   public override router;
+  public override entities = {
+    UserEntity,
+  };
 
   constructor(private readonly container: Container) {
     super();
 
-    this.service = new UserService(this.container);
+    const userRepository = this.container.dataSource.getRepository(this.entities.UserEntity);
+
+    this.service = new UserService(this.container, userRepository);
     this.controller = new UserController(this.service);
     this.router = createRouter(this.controller, this.schemas);
   }

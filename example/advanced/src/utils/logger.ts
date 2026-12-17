@@ -30,7 +30,8 @@ export const logger = (
     const scope = request.isDefaultHost ? 'default' : request.host;
 
     console.log(
-      `[${scope}][${new Date().toISOString()}]`,
+      `[${scope}]`,
+      `[${new Date().toISOString()}]`,
       request.ip,
       request.host,
       request.method,

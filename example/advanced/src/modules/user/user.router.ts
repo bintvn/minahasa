@@ -40,6 +40,9 @@ const createRouter = (controller: UserController, schema: UserModule['schemas'])
       tags: ['Users'],
       summary: 'Update a user name',
       operationId: 'updateUser',
+      responses: {
+        204: { description: 'User updated' },
+      },
     },
     handler: controller.update,
   });

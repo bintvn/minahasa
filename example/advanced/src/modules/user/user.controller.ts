@@ -6,8 +6,10 @@ import type {
   getAllSchema,
   getByIdSchema,
   updateUserSchema,
+  UserBaseSchema,
 } from './user.schema.js';
 import { BaseControler } from '../../core/base.controller.js';
+import { NotFoundError } from '../../errors.js';
 
 export class UserController extends BaseControler {
   public readonly name = 'user';
@@ -16,32 +18,39 @@ export class UserController extends BaseControler {
     super(userService);
   }
 
-  getAll: RouteHandler<typeof getAllSchema> = (_request, response) => {
-    const data = this.userService.getAll();
+  getAll: RouteHandler<typeof getAllSchema> = async (_request, response) => {
+    const data = await this.userService.getAll();
+    const responseData: UserBaseSchema[] = data.map((data) => data.toJson());
 
-    response.json(data);
+    response.json(responseData);
   };
 
-  getById: RouteHandler<typeof getByIdSchema> = (request, response) => {
-    const data = this.userService.getById(request.validated.params.id);
+  getById: RouteHandler<typeof getByIdSchema> = async (request, response) => {
+    const data = await this.userService.getById(request.validated.params.id);
 
-    response.json(data);
+    if (!data) throw new NotFoundError(`User with ID ${request.validated.params.id} is not found`);
+
+    response.json({
+      ...data,
+    });
   };
 
-  create: RouteHandler<typeof createUserSchema> = (request, response) => {
-    const data = this.userService.create(request.validated.body);
+  create: RouteHandler<typeof createUserSchema> = async (request, response) => {
+    const data = await this.userService.create(request.validated.body);
 
-    return response.status(201).json(data);
+    return response.status(201).json({
+      ...data,
+    });
   };
 
-  update: RouteHandler<typeof updateUserSchema> = (request, response) => {
-    const user = this.userService.update(request.validated.params.id, request.validated.body);
+  update: RouteHandler<typeof updateUserSchema> = async (request, response) => {
+    await this.userService.update(request.validated.params.id, request.validated.body);
 
-    return response.json(user);
+    return response.status(204).end();
   };
 
-  delete: RouteHandler<typeof deleteUserSchema> = (request, response) => {
-    this.userService.delete(request.validated.params.id);
+  delete: RouteHandler<typeof deleteUserSchema> = async (request, response) => {
+    await this.userService.delete(request.validated.params.id);
 
     return response.status(204).end();
   };

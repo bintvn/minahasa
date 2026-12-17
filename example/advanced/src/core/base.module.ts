@@ -1,6 +1,7 @@
 import type { Router } from 'minahasa';
 import type { BaseService } from './base.service.js';
 import type { BaseControler } from './base.controller.js';
+import type BaseEntity from './base.entity.js';
 
 export abstract class BaseModule {
   public abstract readonly name: string;
@@ -14,6 +15,7 @@ export abstract class BaseModule {
   public router?: Router;
   public routers?: Readonly<Record<string, Router>>;
   public schemas?: Readonly<Record<string, unknown>>;
+  public entities?: Readonly<Record<string, typeof BaseEntity>>;
 
   public get initialized() {
     return this._initialized;

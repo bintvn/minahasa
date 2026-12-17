@@ -1,66 +1,63 @@
-import { randomUUID } from 'node:crypto';
 import { DuplicateContentError, NotFoundError } from '../../errors.js';
-import type { UserBaseSchema, UserBodySchema } from './user.schema.js';
+import type { PartialUserbodySchema, UserBaseSchema, UserBodySchema } from './user.schema.js';
 import { BaseService } from '../../core/base.service.js';
 import type { Container } from '../../core/container.js';
+import type { Repository } from 'typeorm';
+import type { UserEntity } from './entities/user.entity.js';
 
 export class UserService extends BaseService {
   public readonly name = 'user';
-  private readonly users = new Map<string, UserBaseSchema>();
 
-  constructor(protected override readonly container: Container) {
+  constructor(
+    protected override readonly container: Container,
+    protected readonly userRepository: Repository<UserEntity>,
+  ) {
     super(container);
   }
 
-  public getAll(): UserBaseSchema[] {
-    return [...this.users.values()];
+  public getAll() {
+    return this.userRepository.find();
   }
 
-  public getById(id: UserBaseSchema['id']): UserBaseSchema {
-    const user = this.users.get(id);
+  public async getById(id: UserBaseSchema['id']) {
+    return await this.userRepository.findOneBy({ id });
+  }
 
-    if (!user) {
-      throw new NotFoundError(`User with ID ${id} is not found`);
-    }
+  public async getByEmail(email: UserBaseSchema['email']) {
+    const user = await this.userRepository.findOneBy({ email });
 
     return user;
   }
 
-  public getByEmail(email: UserBaseSchema['email']): UserBaseSchema | undefined {
-    const user = [...this.users.values()].find(
-      (u) => u.email.toLowerCase() === email.toLowerCase(),
-    );
-
-    return user;
-  }
-
-  public create(data: UserBodySchema): UserBaseSchema {
-    const userExists = this.getByEmail(data.email);
+  public async create(data: UserBodySchema) {
+    const userExists = await this.getByEmail(data.email);
 
     if (userExists)
       throw new DuplicateContentError(`User with email ${data.email} is already exists.`);
 
-    const user: UserBaseSchema = { id: randomUUID(), ...data };
-
-    this.users.set(user.id, user);
+    const user = this.userRepository.save(this.userRepository.create(data));
 
     return user;
   }
 
-  public update(id: UserBaseSchema['id'], data: UserBodySchema): UserBaseSchema {
-    this.getById(id);
+  public async update(id: UserBaseSchema['id'], data: PartialUserbodySchema) {
+    const user = await this.getById(id);
 
-    const user: UserBaseSchema = { id, ...data };
-    this.users.set(id, user);
+    if (!user) throw new NotFoundError(`User with ID ${id} is not found`);
 
-    return user;
+    const userRecord = {
+      ...user,
+      ...data,
+    };
+
+    return await this.userRepository.update(id, userRecord);
   }
 
-  public delete(id: UserBaseSchema['id']): UserBaseSchema {
-    const user = this.getById(id);
+  public async delete(id: UserBaseSchema['id']) {
+    const user = await this.getById(id);
 
-    this.users.delete(id);
+    if (!user) throw new NotFoundError(`User with ID ${id} is not found`);
 
-    return user;
+    return await this.userRepository.delete(id);
   }
 }
