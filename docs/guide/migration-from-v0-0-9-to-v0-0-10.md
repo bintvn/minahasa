@@ -7,7 +7,7 @@ description: Move HTTP, HTTPS, and WebSocket reverse proxies to the @minahasa/ht
 Minahasa.js v0.0.10 moves the reverse proxy to `@minahasa/http-proxy`. If your application uses the built-in proxy, upgrade Minahasa and install the middleware package in the same deployment.
 
 ```sh
-npm install minahasa@0.0.10 @minahasa/http-proxy
+npm install minahasa@0.0.11 @minahasa/http-proxy
 ```
 
 ## Replace `.proxy()` with `.use()`

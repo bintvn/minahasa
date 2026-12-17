@@ -25,7 +25,7 @@ In an empty application directory, initialize the project and install the depend
 
 ```sh
 npm init -y
-npm install minahasa@0.0.10
+npm install minahasa@0.0.11
 npm install --save-dev typescript @types/node
 npm pkg set type=module 'scripts.dev=minahasa dev'
 ```

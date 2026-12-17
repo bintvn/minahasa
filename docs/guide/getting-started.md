@@ -4,33 +4,56 @@ description: Install Minahasa, define your first virtual host and router, and ru
 
 # Getting Started
 
-**MinahasaJS** (`minahasa`) is a lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript on top of `node:http`.
-
-::: warning Development Status
-Public APIs may change between `0.x` releases. Check the repository `CHANGELOG.md` for updates to virtual host registration and OpenAPI configuration.
-:::
+Minahasa is a lightweight HTTP server and REST API framework built on `node:http`. In this guide, you'll create a TypeScript app, serve a JSON route from a virtual host, and run the app with the Minahasa CLI.
 
 ## Requirements
 
-- **Node.js:** `>= 24.15.0`
-- **TypeScript:** `7.0+` (recommended for full type inference)
+- Node.js `>=24.15.0`
+- TypeScript 7 and Node.js types for this TypeScript example
+
+Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript entry points](./minahasa-dev.md#javascript-entry-points) for their file layout.
 
 ## Installation
 
-Install Minahasa in your application. For the TypeScript example below, install the compiler and Node.js types too.
+Run these commands in an empty application directory. The install command uses the released npm package. See the [changelog](./changelog.md) for changes in development and between `0.x` releases.
 
 ```sh
-npm install minahasa@0.0.10
+npm init -y
+npm install minahasa@0.0.11
 npm install --save-dev typescript @types/node
 ```
 
-Minahasa supports ESM and CommonJS. The example below uses TypeScript and ESM.
-Minahasa installs esbuild for minification. TypeScript applications provide their
-own compiler and types. See the [Build Guide](./minahasa-build.md) for production setup.
+Enable ESM and add the CLI scripts to the `package.json` created above. Keep the dependency entries npm added.
+
+```json [package.json]
+{
+  "type": "module",
+  "scripts": {
+    "dev": "minahasa dev",
+    "build": "minahasa build",
+    "start": "minahasa start",
+    "generate:openapi": "minahasa generate openapi"
+  }
+}
+```
+
+Create `tsconfig.json` in the application root alongside `package.json`.
+
+```json [tsconfig.json]
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "strict": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "minahasa.config.ts"]
+}
+```
 
 ## Minimal Setup
 
-Create a router, mount it on a default virtual host, and export the host for the CLI. Exactly one host in the exported collection must have `default: true`.
+Create the `src/` directory and define a router for `GET /`.
 
 ```ts [src/localhost.router.ts]
 import { Router } from 'minahasa';
@@ -48,6 +71,8 @@ localhostRouter.get('/', (request, response) => {
 export default localhostRouter;
 ```
 
+Mount the router on the default virtual host. Set `openapi: true` to publish that host's OpenAPI document at `GET /openapi.json`.
+
 ```ts [src/localhost.host.ts]
 import { VirtualHost } from 'minahasa';
 import localhostRouter from './localhost.router.js';
@@ -55,25 +80,25 @@ import localhostRouter from './localhost.router.js';
 const localhost = new VirtualHost({
   host: 'localhost',
   default: true,
-  openapi: {
-    enabled: true,
-    includeUndocumented: true,
-  },
+  openapi: true,
 });
 
 localhost.router.add(localhostRouter);
 export default localhost;
 ```
 
+Export the application definition from `src/minahasa.ts`, the TypeScript entry point the CLI looks for. Mark one host as the default when your app defines multiple virtual hosts.
+
 ```ts [src/minahasa.ts]
+import { defineApp } from 'minahasa';
 import localhost from './localhost.host.js';
 
-export default {
-  localhost,
-};
+export default defineApp({
+  vhosts: { localhost },
+});
 ```
 
-Add the server configuration at the application root.
+Add `minahasa.config.ts` in the application root. This example uses port 3001. The framework defaults to port 3000 when `port` is omitted.
 
 ```ts [minahasa.config.ts]
 import type { MinahasaConfig } from 'minahasa';
@@ -82,46 +107,45 @@ const config: MinahasaConfig = { port: 3001 };
 export default config;
 ```
 
-Add these settings to the application's `package.json`.
+## Run in development
 
-```json [package.json]
-{
-  "type": "module",
-  "scripts": {
-    "dev": "minahasa dev",
-    "build": "minahasa build",
-    "start": "minahasa start",
-    "generate:openapi": "minahasa generate openapi"
-  }
-}
+Start the server from the application root. The development CLI reloads the app when source files change.
+
+```sh
+npm run dev
 ```
 
-Run `npm run dev` in the application. The CLI loads the hosts, starts the listener, and watches for changes. From another terminal:
+From another terminal, request the route and its OpenAPI document. If port 3001 is already in use, set a free port in `minahasa.config.ts` and use it in both URLs.
 
 ```sh
 curl http://localhost:3001/
 curl http://localhost:3001/openapi.json
 ```
 
-The first request returns `{"success":true,"host":"localhost","message":"Hello world!"}`. Port `3001` comes from the server configuration. The default port is `3000`.
+The first request returns HTTP 200 with this JSON body.
 
-## Build and Start
-
-For the TypeScript application above, add a `tsconfig.json` at the application root.
-
-```json [tsconfig.json]
+```json
 {
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "strict": true,
-    "types": ["node"]
-  },
-  "include": ["src/**/*.ts"]
+  "success": true,
+  "host": "localhost",
+  "message": "Hello world!"
 }
 ```
 
-Stop the development server, then run `npm run build` and `npm start`. See [minahasa build](./minahasa-build.md) for production configuration and deployment.
+The second request returns an OpenAPI 3.2.1 document with `GET /` under `paths`. See [Validation & OpenAPI](./validation-and-openapi.md) to add schemas and operation metadata.
+
+## Build and Start
+
+Stop the development server with Ctrl+C, then build and start the app from the same directory.
+
+```sh
+npm run build
+npm start
+```
+
+The build writes the application and launcher to `.minahasa/`. The production server uses the port from the build configuration. Request the same two URLs to check the running build. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
+
+After building, run `npm run generate:openapi` in the application root to write `openapi/default-localhost.json`. This command can run with the server stopped. See the [OpenAPI CLI guide](./openapi-cli.md) for file naming and entry point discovery.
 
 ## Repository Examples
 
@@ -129,7 +153,7 @@ The repository contains TypeScript ESM, JavaScript ESM, and CommonJS application
 
 ## Next Steps
 
-- Learn how to organize modular endpoints with [Virtual Hosts & Routing](/guide/virtual-hosts-and-routing).
-- Read and send data with [Request & Response](./request-and-response.md), then compose handlers with [Middleware](./middleware.md).
-- Add Standard Schema validation and auto-generated docs in [Validation & OpenAPI](/guide/validation-and-openapi).
-- Configure reverse proxies, health checks, and graceful shutdown in [Proxies, Health & Limits](/guide/production-and-operations).
+- Organize endpoints and serve static files with [Virtual Hosts & Routing](./virtual-hosts-and-routing.md).
+- Read and send data with [Request & Response](./request-and-response.md) and compose handlers with [Middleware](./middleware.md).
+- Configure [environment variables](./environment-variables.md) and manage shared resources with [startup and shutdown hooks](./server-lifecycle.md).
+- Add [HTTP and WebSocket reverse proxying](./plugins/http-proxy.md) or configure [health checks and HTTP limits](./production-and-operations.md).
