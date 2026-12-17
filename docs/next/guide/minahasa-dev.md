@@ -59,6 +59,8 @@ Save a source file under the entry point's directory to reload the virtual hosts
 
 ## Options
 
+`--workers <count>` requests cluster mode with a positive integer or `auto`, overriding the project worker count. Even `--workers 1` selects cluster mode. The cluster runtime is pending at this stage, so these requests exit with a clear message before startup. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
+
 - `-h, --host <string>` overrides the configured listening host. Default is `localhost`.
 - `-p, --port <number>` overrides the configured listening port. The range is 0 through 65535. Default is `3000`.
 - `--help` shows command help.

@@ -11,6 +11,7 @@ import { importFunction } from './utils/import-user-config.js';
 import { cli } from './utils/cli.utils.js';
 import { envLoader } from '../utils/env-loader.js';
 import { portChecker } from './utils/port-checker.util.js';
+import { resolveClusterMode, type WorkerCount } from './utils/cluster-options.js';
 
 async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   try {
@@ -20,7 +21,7 @@ async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
   }
 }
 
-export type BootstrapOptions = { host?: string; port?: number };
+export type BootstrapOptions = { host?: string; port?: number; workers?: WorkerCount };
 
 export async function bootstrap(
   mode: 'development' | 'production',
@@ -76,6 +77,12 @@ export async function bootstrap(
   if (typeof userConfig !== 'object' || userConfig === null || Array.isArray(userConfig))
     throw new MinahasaError('Expected a configuration object as the default export.');
   const config = userConfig as MinahasaConfig;
+
+  const cluster = resolveClusterMode(config.cluster, options.workers);
+  if (cluster.enabled)
+    throw new MinahasaError(
+      `Cluster mode requested with ${cluster.workers} worker(s), but the cluster runtime is not available yet. Remove --workers and omit cluster or set cluster: false to run a single process.`,
+    );
 
   let port = options.port ?? config.port ?? minahasaDefaultOptions.port;
   const host = options.host ?? config.host ?? minahasaDefaultOptions.host;

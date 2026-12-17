@@ -26,6 +26,8 @@ export type JSONResponseStatus = Exclude<
 export type MinahasaConfig = {
   port?: number;
   host?: string;
+  /** CLI cluster configuration. Omit or use false for a single process. */
+  cluster?: false | { workers: number | 'auto' };
   /** Select trusted proxy addresses and hops, or trust forwarding from all peers. Defaults to false. */
   trustProxy?: boolean | TrustProxy;
   /** Default body size limit for body helpers and middleware. Defaults to 1 MiB. */

@@ -1,5 +1,14 @@
 import * as readline from 'node:readline';
 import { InvalidArgumentError } from 'commander';
+import { isWorkerCount, type WorkerCount } from './cluster-options.js';
+
+export function parseWorkers(value: string): WorkerCount {
+  if (value === 'auto') return value;
+  const workers = Number(value);
+  if (!/^\d+$/.test(value) || !isWorkerCount(workers))
+    throw new InvalidArgumentError('Workers must be a positive safe integer or "auto".');
+  return workers;
+}
 
 export function parsePort(value: string): number {
   const port = Number(value);

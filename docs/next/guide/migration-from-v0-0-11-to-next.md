@@ -90,3 +90,11 @@ Static local configuration imports are bundled, while package imports remain run
 If deployment scripts previously ran `node .minahasa/minahasa.server.js`, change them to `minahasa start` (or an npm script that runs it). Deploy matching CLI and build versions. Builds from v0.0.11 without a separate configuration module must be rebuilt. The CLI reports a rebuild instruction instead of running their old launcher.
 
 Development now prefers `src/minahasa.ts` when both TypeScript and JavaScript entry points exist, matching the build command. Move or remove an unintended TypeScript entry if the JavaScript app should run. Both commands prefer `minahasa.config.ts` over `minahasa.config.js`. Development also accepts an absent configuration file and uses framework defaults.
+
+## Optional worker selection
+
+Existing applications remain in single-process mode when `cluster` and `--workers` are omitted. To keep that mode explicitly, use `defineConfig({ cluster: false })`.
+
+Next accepts `cluster: { workers: 1 }`, `cluster: { workers: 4 }`, or `cluster: { workers: 'auto' }`. Both `dev` and `start` accept `--workers 1`, `--workers 4`, and `--workers auto`. CLI values override valid project settings. A count of one requests cluster mode, including when automatic detection returns one.
+
+At this stage, these options only select and validate the requested mode. The cluster runtime is still pending. A valid cluster request exits with status 1 and explains how to return to a single process. Do not add worker settings to an existing deployment until cluster execution is available. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for validation and precedence.

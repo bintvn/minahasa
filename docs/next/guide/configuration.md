@@ -39,6 +39,33 @@ Under `http`, set `headersTimeout`, `requestTimeout`, or `keepAliveTimeout` to o
 
 Both development and production CLI applications can load callbacks from the configuration. The production build emits a separate configuration module and preserves functions such as `onRequestEnd`, `readinessCheck`, and a `trustProxy` predicate. See [minahasa build](./minahasa-build.md) for import and deployment requirements.
 
+## CLI cluster configuration
+
+Cluster configuration is optional. Omit `cluster` or use `cluster: false` to run a single process. Both `minahasa dev` and `minahasa start` accept `--workers <count>`, which overrides the worker count from project configuration and requests cluster mode even when configuration says `cluster: false`.
+
+```ts
+import { defineConfig } from 'minahasa';
+
+export default defineConfig({
+  cluster: { workers: 'auto' },
+});
+```
+
+The accepted count is a positive safe integer or the exact string `'auto'`. `auto` resolves at startup using [Node.js `os.availableParallelism()`](https://nodejs.org/api/os.html#osavailableparallelism). A result of one still requests cluster mode. Numeric strings are accepted by the CLI as counts, while the configuration object requires a number or `'auto'`.
+
+| Configuration           | CLI override     | Selected mode                   |
+| ----------------------- | ---------------- | ------------------------------- |
+| Omitted or `false`      | None             | Single process                  |
+| `{ workers: 1 }`        | None             | Cluster with one worker         |
+| `{ workers: 4 }`        | `--workers 2`    | Cluster with two workers        |
+| `false`                 | `--workers 1`    | Cluster with one worker         |
+| `{ workers: 'auto' }`   | None             | Cluster with the resolved count |
+| Any valid configuration | `--workers auto` | Cluster with the resolved count |
+
+Invalid configuration is rejected even when a CLI worker override is present. Zero, negative numbers, fractions, missing counts, and unknown strings are rejected before the CLI checks the listener port or loads the application entry point.
+
+At this development stage, worker selection and validation are available, while the cluster runtime is pending. Every valid request for cluster mode exits with status 1 and a message containing the resolved worker count. No listener, watcher, or worker is created for that request. Remove `--workers` and omit `cluster` or set it to `false` to run the server. The core `new Minahasa()` constructor does not manage cluster processes.
+
 ## Virtual host options
 
 | Option       | Default   | Behavior                                                                                                         |

@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add typed CLI cluster configuration and shared `--workers` parsing for `dev` and `start`. Validate positive integer counts and `auto`, resolve CLI overrides before startup, and report that cluster execution is pending without creating a listener or worker. Single-process execution remains the default.
+
 - Export `defineConfig()` for typed TypeScript, JavaScript ESM, and CommonJS configuration. Existing plain configuration objects remain supported. See the Next migration guide for examples.
 
 ## [0.0.11] - 2026-12-17

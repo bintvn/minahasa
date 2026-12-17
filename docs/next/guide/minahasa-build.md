@@ -91,6 +91,8 @@ For each omitted flag, the server uses the value in the compiled configuration, 
 framework default (`localhost` for the host or `3000` for the port). Rebuild existing
 artifacts once to enable the listener overrides.
 
+Production also accepts `minahasa start --workers <count>`. Worker selection and validation match development and use the compiled configuration. The cluster runtime is pending at this stage, so an explicit cluster request exits with status 1 before starting the server. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
+
 ## Build errors
 
 The CLI prints TypeScript diagnostics and returns the compiler's exit code. If the CLI cannot find a TypeScript installation for the project, it exits with code `1` and prints the following message.
