@@ -112,7 +112,7 @@ export async function bootstrap(
         (signal) => lifecycles.primary.shutdown(signal),
         development ? entryPoint : undefined,
         (hosts) =>
-          printBanner(hosts, port, 'ready', false, loadedFiles, { host, workers: cluster.workers }),
+          printBanner(hosts, port, 'ready', true, loadedFiles, { host, workers: cluster.workers }),
       ).start();
     } catch (error) {
       await lifecycles.primary.shutdown();
@@ -177,7 +177,7 @@ export async function bootstrap(
 
       if (!worker)
         app.on('ready', (port) =>
-          printBanner(app.hosts, port, 'ready', false, loadedFiles, { host }),
+          printBanner(app.hosts, port, 'ready', true, loadedFiles, { host }),
         );
       await app.listen();
     } catch (error) {
