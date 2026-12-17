@@ -39,7 +39,7 @@ Use port `3003` for the equivalent ESM request.
 
 ## Advanced application
 
-The advanced example uses the local `@minahasa/http-proxy` package. From the Minahasa repository root, build the framework, then run `npm ci --prefix ../@minahasa/http-proxy` and `npm run build --prefix ../@minahasa/http-proxy` before installing `example/advanced`.
+The advanced example uses the local `@minahasa.js/http-proxy` package. From the Minahasa repository root, build the framework, then run `npm ci --prefix ../@minahasa.js/http-proxy` and `npm run build --prefix ../@minahasa.js/http-proxy` before installing `example/advanced`.
 
 The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost` through `defineApp()`. It uses a container and module registry to wire user schemas, controller, service, and a router shared between hosts. Middleware adds logging, Helmet, and CORS. Host error handlers format custom errors. The catch-all host returns 502 for unknown names. The localhost route `/` is registered directly before the shared router. `includeUndocumented: false` omits routes without OpenAPI metadata from the specification.
 

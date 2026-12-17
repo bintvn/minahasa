@@ -4,10 +4,10 @@ description: Configure HTTP, HTTPS, and WebSocket reverse proxies by host or pat
 
 # Minahasa.js HTTP Proxy Plugin
 
-Install `@minahasa/http-proxy` and register its `proxy()` middleware with `host.use(path, proxy(target, options))` to stream matching requests to an HTTP or HTTPS service. For existing proxy mounts, see [Migration from v0.0.9 to v0.0.10](../migration-from-v0-0-9-to-v0-0-10.md).
+Install `@minahasa.js/http-proxy` and register its `proxy()` middleware with `host.use(path, proxy(target, options))` to stream matching requests to an HTTP or HTTPS service. For existing proxy mounts, see [Migration from v0.0.9 to v0.0.10](../migration-from-v0-0-9-to-v0-0-10.md).
 
 ```sh
-npm install @minahasa/http-proxy
+npm install @minahasa.js/http-proxy
 ```
 
 Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://api.example.com`. Configure the origin in your application and use `rewritePath` to change the upstream pathname.
@@ -17,7 +17,7 @@ Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://a
 Use `/` to proxy the whole virtual host. Register local endpoints before it so they have a chance to respond first.
 
 ```ts
-import { proxy } from '@minahasa/http-proxy';
+import { proxy } from '@minahasa.js/http-proxy';
 import { VirtualHost } from 'minahasa';
 
 const web = new VirtualHost({ host: 'web.example.test' });
@@ -33,7 +33,7 @@ The `/billing` mount matches `/billing` and `/billing/invoices`. A request for `
 ## Compose with a router or middleware
 
 ```ts
-import { proxy } from '@minahasa/http-proxy';
+import { proxy } from '@minahasa.js/http-proxy';
 import { Router } from 'minahasa';
 
 const services = new Router();
@@ -50,7 +50,7 @@ Place authentication, rate limits, and header middleware before the proxy. Keep 
 ## Filter and rewrite requests
 
 ```ts
-import { proxy } from '@minahasa/http-proxy';
+import { proxy } from '@minahasa.js/http-proxy';
 import { VirtualHost } from 'minahasa';
 
 const legacy = new VirtualHost({ host: 'legacy.example.test', openapi: true });

@@ -15,7 +15,7 @@ Public APIs may change between `0.x` releases.
 - Validate requests and JSON responses with Standard Schema providers such as Zod, infer handler types, and generate [OpenAPI 3.2.1](./docs/guide/validation-and-openapi.md) per virtual host.
 - Run and reload apps with the [development CLI](./docs/guide/minahasa-dev.md), then [build and start](./docs/guide/minahasa-build.md) a production launcher.
 - Manage resources with [startup and shutdown hooks](./docs/guide/server-lifecycle.md) and let active requests finish during graceful shutdown.
-- Serve static files and single-page apps with [`VirtualHost.serveDir()`](./docs/guide/virtual-hosts-and-routing.md#serving-directories-and-spas). Add HTTP and WebSocket reverse proxying with [`@minahasa/http-proxy`](./docs/guide/plugins/http-proxy.md).
+- Serve static files and single-page apps with [`VirtualHost.serveDir()`](./docs/guide/virtual-hosts-and-routing.md#serving-directories-and-spas). Add HTTP and WebSocket reverse proxying with [`@minahasa.js/http-proxy`](./docs/guide/plugins/http-proxy.md).
 
 ## Quick start
 

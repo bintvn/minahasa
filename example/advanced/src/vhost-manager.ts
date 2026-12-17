@@ -1,5 +1,5 @@
 import { Agent } from 'node:http';
-import { proxy } from '@minahasa/http-proxy';
+import { proxy } from '@minahasa.js/http-proxy';
 import { VirtualHost, helmet, cors, type MinahasaRequest, type OpenapiHttpOptions } from 'minahasa';
 import { createContainer } from './core/container.js';
 import { HTTPResponseError, NotFoundError } from './errors.js';
