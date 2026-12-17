@@ -1,7 +1,14 @@
+import { isUtf8 } from 'node:buffer';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   applyChanges,
   docsHashes,
+  git,
+  guideFor,
   guidePath,
   isDryRun,
   json,
@@ -10,6 +17,7 @@ import {
   latestThemePath,
   nextPath,
   planTree,
+  previewSidebar,
   readReleaseDocs,
   readRequired,
   readTree,
@@ -19,7 +27,7 @@ import {
   versionsPath,
 } from './release-files.mjs';
 
-const usage = "npm run release:prepare '--' 0.0.7 [--date YYYY-MM-DD] [--dry-run]";
+const usage = "npm run release:prepare '--' NEXT_VERSION [--date YYYY-MM-DD] [--dry-run]";
 
 function releaseDate(value) {
   const date = value ?? new Date().toLocaleDateString('en-CA');
@@ -59,23 +67,102 @@ function prepareChangelog(text, version, date) {
   );
 }
 
-function mergeDocs(base, latest, next) {
+function findRolloverBase(file, hash) {
+  // Rollover commits the initial Next files and records hashes in Latest's layout.
+  const path = nextPath + '/' + file;
+  const commits = git(
+    'log',
+    '--full-history',
+    '--no-renames',
+    '--diff-filter=AM',
+    '--format=%H',
+    '--',
+    path,
+  )
+    .toString('utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean);
+  for (const commit of commits) {
+    let content = git('show', commit + ':' + path);
+    if (file.startsWith('guide/')) {
+      const name = file.slice('guide/'.length);
+      content = guideFor(
+        new Map([[name, content]]),
+        '/next',
+        '',
+        '<!--@include: ../../CHANGELOG.md-->',
+      ).get(name);
+    }
+    if (docsHashes(new Map([[file, content]]))[file] === hash) return content;
+  }
+}
+
+function mergeText(file, base, latest, next) {
+  const inputs = [latest, base, next];
+  if (inputs.some((content) => !isUtf8(content) || content.includes(0))) return undefined;
+
+  const directory = mkdtempSync(join(tmpdir(), 'minahasa-release-'));
+  const paths = ['latest', 'base', 'next'].map((name) => join(directory, name));
+  const written = [];
+  try {
+    for (const [index, content] of inputs.entries()) {
+      const path = paths[index];
+      written.push(path);
+      const normalized = file === 'sidebar.ts' ? previewSidebar(content) : content;
+      writeFileSync(path, normalized.toString().replaceAll('\r\n', '\n'));
+    }
+    const result = spawnSync('git', ['merge-file', '-p', ...paths], {
+      maxBuffer: inputs.reduce((size, content) => size + content.length, 1024 * 1024),
+    });
+    if (result.error) throw result.error;
+    if (result.status === 0) return result.stdout;
+    if (result.status > 0 && result.status <= 127) return undefined;
+    throw new Error('git merge-file failed for ' + file + ': ' + result.stderr.toString().trim());
+  } finally {
+    for (const path of written) {
+      try {
+        unlinkSync(path);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    rmdirSync(directory);
+  }
+}
+
+function mergeDocs(base, baseContent, latest, next) {
   const latestHashes = docsHashes(latest);
   const nextHashes = docsHashes(next);
   const files = new Set([...Object.keys(base), ...latest.keys(), ...next.keys()]);
   const merged = new Map();
+  const conflicts = [];
   for (const file of [...files].sort()) {
     const latestHash = latestHashes[file];
     const nextHash = nextHashes[file];
-    if (latestHash !== nextHash && latestHash !== base[file] && nextHash !== base[file]) {
-      throw new Error(
-        'Latest and Next both changed ' + file + '. Reconcile that file before promoting Next.',
-      );
+    const baseHash = base[file];
+    if (latestHash === nextHash || nextHash === baseHash) {
+      if (latest.has(file)) merged.set(file, latest.get(file));
+    } else if (latestHash === baseHash) {
+      if (next.has(file)) merged.set(file, next.get(file));
+    } else if (nextHash === undefined && file.startsWith('guide/') && file.endsWith('.md')) {
+      // A guide page removed from Next stays removed when Next is promoted.
+      continue;
+    } else if (baseHash === undefined || !latest.has(file) || !next.has(file)) {
+      conflicts.push(file);
+    } else {
+      const original = baseContent?.get(file) ?? findRolloverBase(file, baseHash);
+      if (original === undefined) {
+        conflicts.push(file + ' (rollover baseline missing from local Git history)');
+        continue;
+      }
+      const content = mergeText(file, original, latest.get(file), next.get(file));
+      if (content === undefined) conflicts.push(file);
+      else merged.set(file, content);
     }
-    const content = (latestHash === base[file] && nextHash !== latestHash ? next : latest).get(
-      file,
-    );
-    if (content !== undefined) merged.set(file, content);
+  }
+  if (conflicts.length) {
+    throw new Error('Reconcile Latest and Next before promoting:\n' + conflicts.join('\n'));
   }
   return merged;
 }
@@ -161,13 +248,14 @@ function run() {
     throw new Error('Next docs need a sidebar, Getting Started guide and changelog.');
   }
 
-  let base = nextBase;
-  if (base === undefined) {
+  let baseContent;
+  if (nextBase === undefined) {
     const released = readReleaseDocs(current);
-    base = docsHashes(latestDocsTree(released.guide, released.sidebar, released.theme));
+    baseContent = latestDocsTree(released.guide, released.sidebar, released.theme);
   }
   const merged = mergeDocs(
-    base,
+    nextBase ?? docsHashes(baseContent),
+    baseContent,
     latestDocsTree(currentGuide, currentSidebar, currentTheme),
     latestDocsTree(nextGuide, nextSidebar, nextTheme, '/next'),
   );
