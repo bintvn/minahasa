@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add CLI primary and worker lifecycle hooks to `defineConfig()`, with ordered startup, cleanup after partial failures, and at-most-once process cleanup. Keep existing `defineApp()` hooks and avoid importing the application in the primary. Worker replacement leaves primary jobs running. Cluster stop still force-terminates workers pending coordinated graceful shutdown.
+
 - Run CLI clusters with a primary that checks the port once and workers that each start Minahasa on the same address. Monitor worker readiness and replace unexpected exits with a limit of five replacements per worker slot in 60 seconds. Stop the cluster with status 1 on repeated failure. Intentional worker stops are not replaced. Cluster development reload and graceful draining remain pending.
 
 - Add typed CLI cluster configuration and shared `--workers` parsing for `dev` and `start`. Validate positive integer counts and `auto`, resolve CLI overrides before startup, and keep single-process execution when cluster is disabled. Single-process execution remains the default.

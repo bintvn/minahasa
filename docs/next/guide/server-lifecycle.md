@@ -14,7 +14,84 @@ The `shutdown` event moved from before HTTP close to after HTTP close and handle
 
 In cluster mode, application startup runs in each worker. The CLI primary manages worker creation, readiness, and bounded automatic replacement without importing the application entry point. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for restart limits and current restrictions.
 
-Cluster stop currently terminates workers immediately. It does not yet provide the single-process draining and cleanup guarantees described below. Primary lifecycle hooks, coordinated graceful shutdown, and development cluster reload are planned separately.
+Cluster stop currently terminates workers immediately. It does not yet provide the single-process draining and cleanup guarantees described below. Primary lifecycle hooks are available through configuration. Coordinated graceful shutdown and development cluster reload are planned separately.
+
+## Primary and worker hooks
+
+Use `defineConfig()` to register process lifecycle hooks. The CLI can run primary hooks without importing the application entry point. Keep configuration imports free of resource initialization. Import primary-only services inside `onPrimaryStartup()` and serving-process services inside `onWorkerStartup()` or application startup.
+
+| Hook                         | Cluster                                                     | Single process              |
+| ---------------------------- | ----------------------------------------------------------- | --------------------------- |
+| `onPrimaryStartup()`         | Once before forking workers                                 | Once before worker startup  |
+| `onWorkerStartup()`          | In each worker before loading its app                       | Once before loading the app |
+| `onWorkerShutdown(signal?)`  | After that worker's app cleanup when it shuts down normally | After app cleanup           |
+| `onPrimaryShutdown(signal?)` | Once after managed workers exit                             | Last, after worker cleanup  |
+
+In single-process mode the startup order is primary hook, worker hook, application import, then `defineApp().onStartup()`. Shutdown runs `defineApp().onShutdown()`, the worker hook, then the primary hook. The CLI awaits asynchronous hooks.
+
+Startup failures clean up each attempted process phase in reverse order, including a phase whose startup failed partway. Process cleanup runs at most once, including when shutdown is called repeatedly. A cleanup hook failure is logged, sets exit status 1, and allows remaining process cleanup to run. Hooks for phases never started are skipped.
+
+Development reload continues to run the existing app hooks for each app generation. Process hooks run once for the serving process and remain active across single-process reloads. Worker replacement runs worker and app startup again in the replacement, while the primary job stays active.
+
+Shutdown signals are optional. Signal-driven shutdown passes the received signal. Programmatic shutdown and failed startup have no signal. Forced termination or primary loss can bypass worker cleanup. The current cluster stop immediately terminates workers before primary cleanup. Full request draining and coordinated worker cleanup remain a separate change.
+
+`minahasa generate openapi` keeps its existing app startup and shutdown behavior and does not execute configuration process hooks. Direct `new Minahasa()` callers manage their own resource lifecycle.
+
+### Cron job in the primary
+
+This optional example uses [node-cron](https://www.nodecron.com/api-reference.html). Install it in the consumer project with `npm install node-cron`. Minahasa does not include a scheduler dependency.
+
+```ts [minahasa.config.ts]
+import { defineConfig } from 'minahasa';
+
+let job: import('node-cron').ScheduledTask | undefined;
+
+export default defineConfig({
+  cluster: { workers: 4 },
+  async onPrimaryStartup() {
+    const { default: cron } = await import('node-cron');
+    job = cron.schedule('*/5 * * * *', () => {
+      console.log('Running the scheduled task');
+    });
+  },
+  async onPrimaryShutdown() {
+    await job?.destroy();
+    job = undefined;
+  },
+  onWorkerStartup() {
+    console.log('Starting serving-process resources', process.pid);
+  },
+  onWorkerShutdown() {
+    console.log('Releasing serving-process resources', process.pid);
+  },
+});
+```
+
+The job starts once per CLI primary, or once in single-process mode. Replacing a worker does not start another job. Multiple CLI instances or deployments each have their own primary, so globally unique jobs require application-level coordination. Track and await any asynchronous job work that must finish before primary cleanup returns.
+
+### Database pool per worker
+
+Existing `defineApp()` hooks remain suitable for database resources used by routes. Keep their initialization in one hook and keep the database import in the application graph. For example, the advanced example already initializes TypeORM in app startup and closes it in app shutdown. These callbacks run in each worker and in the single serving process.
+
+For a MySQL TypeORM pool, set the consumer data source's [poolSize](https://typeorm.io/docs/drivers/mysql/) to the desired per-process limit, for example `poolSize: 5`. Four workers then permit up to 20 pool connections. Allow additional capacity for primary jobs and other application instances. Run schema migrations or synchronization through a separately coordinated deployment step when several workers start together.
+
+```ts [src/minahasa.ts]
+import { defineApp } from 'minahasa';
+import db from './core/db.js';
+import { localhost } from './vhost-manager.js';
+
+export default defineApp({
+  vhosts: { localhost },
+  async onStartup() {
+    await db.initialize();
+  },
+  async onShutdown() {
+    if (db.isInitialized) await db.destroy();
+  },
+});
+```
+
+In-memory caches and sessions are private to each worker. Use shared storage when requests served by different workers must see the same state. Do not import the application or create its pool at configuration module scope, as the primary also loads configuration.
 
 ## CLI applications
 

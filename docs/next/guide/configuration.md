@@ -39,6 +39,10 @@ Under `http`, set `headersTimeout`, `requestTimeout`, or `keepAliveTimeout` to o
 
 Both development and production CLI applications can load callbacks from the configuration. The production build emits a separate configuration module and preserves functions such as `onRequestEnd`, `readinessCheck`, and a `trustProxy` predicate. See [minahasa build](./minahasa-build.md) for import and deployment requirements.
 
+## CLI process lifecycle configuration
+
+`defineConfig()` accepts `onPrimaryStartup()`, `onPrimaryShutdown(signal?)`, `onWorkerStartup()`, and `onWorkerShutdown(signal?)`. All hooks can be asynchronous. They also run in single-process mode with primary startup first and primary cleanup last. The CLI validates that each provided hook is a function. See [Primary and worker hooks](./server-lifecycle.md#primary-and-worker-hooks) for exact ordering and cron/database examples.
+
 ## CLI cluster configuration
 
 Cluster configuration is optional. Omit `cluster` or use `cluster: false` to run a single process. Both `minahasa dev` and `minahasa start` accept `--workers <count>`, which overrides the worker count from project configuration and requests cluster mode even when configuration says `cluster: false`.
@@ -68,7 +72,7 @@ The CLI primary checks the listener port once, then starts the requested workers
 
 Unexpected worker exits, including exit code 0, trigger a replacement after 250 ms. Each worker slot allows five replacements within a rolling 60-second window. A worker must finish startup within 30 seconds. Repeated failure exhausts the restart budget, stops the remaining workers, and exits with status 1. These limits are currently fixed. Workers intentionally stopped through Node.js cluster disconnect/kill are not replaced. Intentionally removing a worker before initial cluster readiness fails startup. A worker removed after readiness reduces the running count until the CLI is restarted.
 
-Each worker has its own application state and database pool. Existing `onStartup` and `onShutdown` hooks belong to each worker. Review cron jobs and connection limits before enabling cluster. Dedicated primary lifecycle hooks are planned separately.
+Each worker has its own application state and database pool. Existing `onStartup` and `onShutdown` hooks belong to each worker. Review cron jobs and connection limits before enabling cluster. Use `onPrimaryStartup` and `onPrimaryShutdown` in configuration for primary-owned jobs, and `onWorkerStartup` and `onWorkerShutdown` for serving-process resources. See [Primary and worker hooks](./server-lifecycle.md#primary-and-worker-hooks) for ordering, failures, and examples.
 
 Cluster development currently starts workers without file watchers. Restart the CLI manually after source changes. Automatic cluster reload is planned separately. Single-process development keeps its existing watcher.
 

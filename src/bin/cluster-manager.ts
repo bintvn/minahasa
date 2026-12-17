@@ -30,11 +30,14 @@ export class ClusterManager {
   private shutdownPromise: Promise<void> | undefined;
   private settleReady!: () => void;
   private rejectReady!: (error: Error) => void;
-  private readonly onSignal = () => {
-    void this.shutdown();
+  private readonly onSignal = (signal: NodeJS.Signals) => {
+    void this.shutdown(signal);
   };
 
-  constructor(private readonly options: ClusterLaunchOptions) {}
+  constructor(
+    private readonly options: ClusterLaunchOptions,
+    private readonly onShutdown?: (signal?: NodeJS.Signals) => Promise<void>,
+  ) {}
 
   async start(): Promise<this> {
     if (!cluster.isPrimary)
@@ -148,7 +151,7 @@ export class ClusterManager {
   }
 
   /** Stop worker processes without scheduling replacements. */
-  shutdown(): Promise<void> {
+  shutdown(signal?: NodeJS.Signals): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise;
     this.stopping = true;
     process.off('SIGINT', this.onSignal);
@@ -164,7 +167,8 @@ export class ClusterManager {
           worker.kill('SIGKILL');
         });
       }),
-    ).then(() => {
+    ).then(async () => {
+      await this.onShutdown?.(signal);
       if (!this.failure) this.settleReady();
     });
     return this.shutdownPromise;

@@ -10,8 +10,13 @@ async function run(): Promise<void> {
   const options = JSON.parse(serialized) as ClusterLaunchOptions;
   delete process.env['MINAHASA_CLUSTER_BOOTSTRAP'];
   // Losing the primary must not leave an HTTP worker running independently.
-  process.once('disconnect', () => process.exit(0));
-  await bootstrap(options.mode, { host: options.host, port: options.port });
+  process.once('disconnect', () => process.exit(process.exitCode ?? 0));
+  const app = await bootstrap(options.mode, { host: options.host, port: options.port });
+  if ('on' in app)
+    app.on('shutdown', () => {
+      // Disconnect only after application and worker cleanup listeners finish.
+      setImmediate(() => cluster.worker?.disconnect());
+    });
   process.send?.({ type: 'minahasa:ready' });
 }
 

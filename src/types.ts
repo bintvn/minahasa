@@ -28,6 +28,14 @@ export type MinahasaConfig = {
   host?: string;
   /** CLI cluster configuration. Omit or use false for a single process. */
   cluster?: false | { workers: number | 'auto' };
+  /** Start once in the CLI primary, or before worker startup in single-process mode. */
+  onPrimaryStartup?: () => void | Promise<void>;
+  /** Release primary resources after workers stop, including after partial startup. */
+  onPrimaryShutdown?: (signal?: NodeJS.Signals) => void | Promise<void>;
+  /** Start once per serving process, before loading its application entry point. */
+  onWorkerStartup?: () => void | Promise<void>;
+  /** Release serving-process resources after application shutdown. */
+  onWorkerShutdown?: (signal?: NodeJS.Signals) => void | Promise<void>;
   /** Select trusted proxy addresses and hops, or trust forwarding from all peers. Defaults to false. */
   trustProxy?: boolean | TrustProxy;
   /** Default body size limit for body helpers and middleware. Defaults to 1 MiB. */
