@@ -64,14 +64,17 @@ const definition = defineApp(hostsPrototype === Object.prototype || hostsPrototy
   ? exported
   : { vhosts: exported });
 const config = ${configLiteral(config, 'config', new Set())};
-let listenPort = process.env.MINAHASA_LISTEN_PORT ?? config.port ?? ${minahasaDefaultOptions.port};
+const portOverride = process.env.MINAHASA_LISTEN_PORT;
+const requestedPort = portOverride !== undefined && /^[0-9]+$/.test(portOverride)
+  ? Number(portOverride)
+  : portOverride ?? config.port ?? ${minahasaDefaultOptions.port};
 const listenHost = process.env.MINAHASA_LISTEN_HOST ?? config.host ?? '${minahasaDefaultOptions.host}';
 
 const startup = (async () => {
   let app;
 
   try {
-    listenPort = await portChecker(listenPort, listenHost);
+    const listenPort = await portChecker(requestedPort, listenHost);
 
     printBanner(undefined, listenPort, 'loading', true, undefined);
 

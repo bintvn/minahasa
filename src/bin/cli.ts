@@ -32,6 +32,7 @@ try {
   if (error instanceof MinahasaError) {
     program.error(styleText('red', error.message));
   } else {
+    if (command === 'start') process.exitCode = 1;
     console.error(error);
   }
 }
