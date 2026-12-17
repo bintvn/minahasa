@@ -76,7 +76,7 @@ const startup = (async () => {
     printBanner(undefined, listenPort, 'loading', true, undefined);
 
     const { loadedFiles } = envLoader({
-      nodeEnv: 'development',
+      nodeEnv: 'production',
     });
 
     printBanner(undefined, listenPort, 'loading', true, loadedFiles);
