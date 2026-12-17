@@ -9,15 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Coordinate CLI cluster shutdown through the primary, disabling restarts and draining workers before app, worker, and primary cleanup. Apply fixed 30-second worker and primary cleanup deadlines, terminate unresponsive processes, and report failures with status 1. Repeated shutdown requests share one operation.
+
 - Share CLI bootstrap between `dev` and `start` for configuration, listener options, lifecycle, and shutdown. Stop generating `minahasa.server.js` and load compiled application modules directly. Replace direct launcher commands with `minahasa start` and rebuild older output that lacks a configuration module. Development now prefers the TypeScript entry point and accepts missing configuration. Both commands exit with status 1 on startup errors.
 
 - Compile production configuration into a separate `.minahasa/minahasa.config.js` module, preserving callbacks and evaluating environment reads at startup. Reject conflicting configuration output filenames. Rebuild and deploy the complete output directory when upgrading.
 
 ### Added
 
-- Add CLI primary and worker lifecycle hooks to `defineConfig()`, with ordered startup, cleanup after partial failures, and at-most-once process cleanup. Keep existing `defineApp()` hooks and avoid importing the application in the primary. Worker replacement leaves primary jobs running. Cluster stop still force-terminates workers pending coordinated graceful shutdown.
+- Add CLI primary and worker lifecycle hooks to `defineConfig()`, with ordered startup, cleanup after partial failures, and at-most-once process cleanup. Keep existing `defineApp()` hooks and avoid importing the application in the primary. Worker replacement leaves primary jobs running. Normal cluster shutdown awaits worker cleanup before primary cleanup.
 
-- Run CLI clusters with a primary that checks the port once and workers that each start Minahasa on the same address. Monitor worker readiness and replace unexpected exits with a limit of five replacements per worker slot in 60 seconds. Stop the cluster with status 1 on repeated failure. Intentional worker stops are not replaced. Cluster development reload and graceful draining remain pending.
+- Run CLI clusters with a primary that checks the port once and workers that each start Minahasa on the same address. Monitor worker readiness and replace unexpected exits with a limit of five replacements per worker slot in 60 seconds. Stop the cluster with status 1 on repeated failure. Intentional worker stops are not replaced. Cluster development reload remains pending.
 
 - Add typed CLI cluster configuration and shared `--workers` parsing for `dev` and `start`. Validate positive integer counts and `auto`, resolve CLI overrides before startup, and keep single-process execution when cluster is disabled. Single-process execution remains the default.
 

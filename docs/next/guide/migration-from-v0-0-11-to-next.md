@@ -97,7 +97,7 @@ Existing applications remain in single-process mode when `cluster` and `--worker
 
 Next accepts `cluster: { workers: 1 }`, `cluster: { workers: 4 }`, or `cluster: { workers: 'auto' }`. Both `dev` and `start` accept `--workers 1`, `--workers 4`, and `--workers auto`. CLI values override valid project settings. A count of one requests cluster mode, including when automatic detection returns one.
 
-These options now start a primary and the selected number of workers on the same host and port. Unexpected worker exits are replaced within a fixed restart budget. Application startup runs per worker, so check database connection limits, scheduled jobs, and in-memory state before enabling cluster. Automatic development cluster reload and coordinated graceful cluster shutdown remain pending. Cluster stop currently terminates workers immediately. Keep single-process mode if your deployment requires the existing draining and cleanup behavior. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for validation and precedence.
+These options now start a primary and the selected number of workers on the same host and port. Unexpected worker exits are replaced within a fixed restart budget. Application startup runs per worker, so check database connection limits, scheduled jobs, and in-memory state before enabling cluster. Automatic development cluster reload remains pending. Cluster shutdown now drains workers and awaits their cleanup before primary cleanup, with fixed deadlines. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for validation and precedence.
 
 ## Move singleton jobs to configuration hooks optionally
 
@@ -107,4 +107,12 @@ Before, a scheduled job started from `defineApp().onStartup()` runs in every wor
 
 For process-wide serving resources, `onWorkerStartup()` runs before app import and `onWorkerShutdown()` runs after app cleanup. Process hooks stay active across single-process app reloads. Avoid initializing a resource in both a process hook and an app hook. See [Primary and worker hooks](./server-lifecycle.md#primary-and-worker-hooks) for complete examples and cleanup behavior.
 
-Verify hook counts using process IDs in single-process and cluster modes. Stop and replace a worker, then confirm the primary job still has one owner. Cluster stop still force-terminates workers at this stage, so worker cleanup on primary shutdown is not guaranteed until coordinated graceful shutdown is implemented.
+Verify hook counts using process IDs in single-process and cluster modes. Stop and replace a worker, then confirm the primary job still has one owner. Normal primary shutdown now waits for worker cleanup. Force termination after a deadline or abrupt primary loss can still bypass cleanup.
+
+## Allow time for coordinated cluster shutdown
+
+Primary shutdown now sends worker shutdown requests and waits for active responses, active handlers, and app/worker hooks. Primary cleanup runs after workers exit. A worker crash during shutdown does not trigger replacement.
+
+Configure your deployment supervisor's termination grace period to cover the fixed 30-second worker phase followed by the fixed 30-second primary cleanup phase. Timeouts and worker cleanup failures produce exit status 1. A client with a long-lived response can observe a closed connection when the worker deadline expires. The previous immediate cluster stop behavior has been replaced. Single-process timeout behavior remains unchanged. Application cleanup failures in CLI servers now also set exit status 1.
+
+After upgrading, start a request, send `SIGTERM` to the primary, and confirm the request completes and each cleanup hook runs once. Verify the listener port can be reused after exit. See [Cluster graceful shutdown](./server-lifecycle.md#cluster-graceful-shutdown) for deadline details and limits.

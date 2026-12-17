@@ -76,7 +76,7 @@ Each worker has its own application state and database pool. Existing `onStartup
 
 Cluster development currently starts workers without file watchers. Restart the CLI manually after source changes. Automatic cluster reload is planned separately. Single-process development keeps its existing watcher.
 
-Cluster stop currently terminates workers immediately and disables replacements. Workers also exit when their primary disconnects. This basic stop does not drain requests or guarantee application cleanup callbacks. Coordinated graceful cluster shutdown is planned separately. Use single-process mode when your deployment requires the existing graceful shutdown behavior.
+Cluster shutdown disables replacements, cancels pending restart attempts, and asks workers to close their listeners, finish active responses and handlers, and run app and worker cleanup. Workers have a fixed 30-second deadline. An unresponsive worker is terminated and exit status becomes 1. Primary cleanup runs after all workers exit and has its own fixed 30-second deadline. See [Cluster graceful shutdown](./server-lifecycle.md#cluster-graceful-shutdown) for signals, long-lived connections, and failure behavior.
 
 ## Virtual host options
 

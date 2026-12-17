@@ -14,7 +14,23 @@ The `shutdown` event moved from before HTTP close to after HTTP close and handle
 
 In cluster mode, application startup runs in each worker. The CLI primary manages worker creation, readiness, and bounded automatic replacement without importing the application entry point. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for restart limits and current restrictions.
 
-Cluster stop currently terminates workers immediately. It does not yet provide the single-process draining and cleanup guarantees described below. Primary lifecycle hooks are available through configuration. Coordinated graceful shutdown and development cluster reload are planned separately.
+Cluster shutdown is coordinated by the primary. Primary lifecycle hooks are available through configuration. Development cluster reload remains a separate change.
+
+## Cluster graceful shutdown
+
+On `SIGINT` or `SIGTERM`, the primary disables automatic replacement immediately, cancels queued restarts, and sends a shutdown request to every worker. A shutdown request received during worker startup is processed when bootstrap finishes. The startup process still has a shutdown deadline.
+
+Each worker marks its server as draining, closes its listener, waits for existing HTTP responses and handlers, then runs `defineApp().onShutdown()` and `onWorkerShutdown()`. A handler that continues work after sending its response is also awaited. The worker disconnects after cleanup completes. The primary waits for every worker to exit before running `onPrimaryShutdown()`.
+
+Repeated primary signals and shutdown calls share one shutdown operation. The first signal is passed to app, worker, and primary cleanup. Programmatic shutdown passes no signal. Cleanup hooks run at most once and intentional shutdown exits are not replaced.
+
+The worker phase has a fixed 30-second deadline covering drain, active handlers, and resource cleanup. Workers run this phase concurrently. A worker that exceeds the deadline, cannot receive the IPC request, or fails during shutdown is reported as a failure. A timed-out or unreachable worker is force-terminated. The primary continues cleanup of the other workers and exits with status 1. Application cleanup errors in CLI servers also set failure status.
+
+Primary cleanup starts after workers exit and has a separate fixed 30-second deadline. If an asynchronous primary hook never settles, the primary reports the timeout and exits forcibly with status 1. These deadlines are currently internal defaults and have no configuration option. They apply to the CLI cluster coordinator. The existing single-process and standalone APIs keep their current timeout behavior.
+
+Idle HTTP connections close with the listener. Long-lived streaming responses can finish within the worker deadline, otherwise their worker is terminated and clients observe a closed connection. WebSocket connections follow the existing server close behavior and are disconnected when drain begins. Cleanup and response completion cannot be guaranteed for a worker terminated after its deadline or after the primary is killed abruptly.
+
+For deployment supervisors, allow time for both the worker phase and primary cleanup. Keep database and scheduler teardown idempotent and return a promise for work the CLI must await.
 
 ## Primary and worker hooks
 
@@ -33,7 +49,7 @@ Startup failures clean up each attempted process phase in reverse order, includi
 
 Development reload continues to run the existing app hooks for each app generation. Process hooks run once for the serving process and remain active across single-process reloads. Worker replacement runs worker and app startup again in the replacement, while the primary job stays active.
 
-Shutdown signals are optional. Signal-driven shutdown passes the received signal. Programmatic shutdown and failed startup have no signal. Forced termination or primary loss can bypass worker cleanup. The current cluster stop immediately terminates workers before primary cleanup. Full request draining and coordinated worker cleanup remain a separate change.
+Shutdown signals are optional. Signal-driven shutdown passes the received signal. Programmatic shutdown and failed startup have no signal. Forced termination, primary loss, or a shutdown timeout can bypass worker cleanup. Normal cluster shutdown waits for worker draining and cleanup before running primary cleanup.
 
 `minahasa generate openapi` keeps its existing app startup and shutdown behavior and does not execute configuration process hooks. Direct `new Minahasa()` callers manage their own resource lifecycle.
 

@@ -146,6 +146,9 @@ export async function bootstrap(
       } finally {
         try {
           await current?.onShutdown?.(signal);
+        } catch (error) {
+          process.exitCode = 1;
+          throw error;
         } finally {
           await lifecycles.worker.shutdown(signal);
           await lifecycles.primary.shutdown(signal);

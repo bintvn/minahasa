@@ -6,6 +6,7 @@ const MAX_RESTARTS = 5;
 const RESTART_WINDOW_MS = 60_000;
 const RESTART_DELAY_MS = 250;
 const STARTUP_TIMEOUT_MS = 30_000;
+const SHUTDOWN_TIMEOUT_MS = 30_000;
 
 export type ClusterLaunchOptions = {
   mode: 'development' | 'production';
@@ -31,7 +32,10 @@ export class ClusterManager {
   private settleReady!: () => void;
   private rejectReady!: (error: Error) => void;
   private readonly onSignal = (signal: NodeJS.Signals) => {
-    void this.shutdown(signal);
+    void this.shutdown(signal).catch((error: unknown) => {
+      process.exitCode = 1;
+      console.error('Cluster shutdown failed:', error);
+    });
   };
 
   constructor(
@@ -51,8 +55,8 @@ export class ClusterManager {
       this.settleReady = resolve;
       this.rejectReady = reject;
     });
-    process.once('SIGINT', this.onSignal);
-    process.once('SIGTERM', this.onSignal);
+    process.on('SIGINT', this.onSignal);
+    process.on('SIGTERM', this.onSignal);
     try {
       for (let index = 0; index < this.options.workers; index++) {
         const slot: WorkerSlot = { ready: false, restarts: [] };
@@ -147,30 +151,99 @@ export class ClusterManager {
     console.error('Cluster failed:', error.message);
     process.exitCode = 1;
     // Wait for remaining workers to exit before reporting startup failure.
-    void this.shutdown().then(() => this.rejectReady(error));
+    void this.shutdown().then(
+      () => this.rejectReady(error),
+      (cleanupError: unknown) => {
+        console.error('Cluster shutdown failed:', cleanupError);
+        this.rejectReady(error);
+      },
+    );
   }
 
-  /** Stop worker processes without scheduling replacements. */
+  private stopWorker(worker: Worker, signal?: NodeJS.Signals): Promise<void> {
+    return new Promise<void>((resolve) => {
+      let forced = false;
+      const forceStop = (reason: string): void => {
+        if (worker.isDead() || forced) return;
+        forced = true;
+        process.exitCode = 1;
+        console.error(`Cluster worker ${worker.id} ${reason}; terminating it.`);
+        worker.kill('SIGKILL');
+      };
+      const timer = setTimeout(
+        () => forceStop(`shutdown exceeded ${SHUTDOWN_TIMEOUT_MS} ms`),
+        SHUTDOWN_TIMEOUT_MS,
+      );
+      worker.once('exit', (code, exitSignal) => {
+        clearTimeout(timer);
+        if (!forced && (code !== 0 || exitSignal)) {
+          process.exitCode = 1;
+          console.error(
+            `Cluster worker ${worker.id} failed during shutdown (code ${code}, signal ${exitSignal}).`,
+          );
+        }
+        resolve();
+      });
+      if (worker.isConnected()) {
+        try {
+          worker.send({ type: 'minahasa:shutdown', signal }, (error: Error | null) => {
+            if (error) forceStop(`could not receive the shutdown request: ${error.message}`);
+          });
+        } catch (error) {
+          forceStop(`could not receive the shutdown request: ${String(error)}`);
+        }
+      }
+    });
+  }
+
+  private cleanupPrimary(signal?: NodeJS.Signals): Promise<void> {
+    if (!this.onShutdown) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        process.exitCode = 1;
+        const error = new MinahasaError(
+          `Primary cleanup exceeded ${SHUTDOWN_TIMEOUT_MS} ms; terminating the primary.`,
+        );
+        console.error(error.message);
+        reject(error);
+        process.exit(1);
+      }, SHUTDOWN_TIMEOUT_MS);
+      Promise.resolve()
+        .then(() => this.onShutdown?.(signal))
+        .then(
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          (error: unknown) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        );
+    });
+  }
+
+  /** Drain workers and release primary resources without scheduling replacements. */
   shutdown(signal?: NodeJS.Signals): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise;
     this.stopping = true;
-    process.off('SIGINT', this.onSignal);
-    process.off('SIGTERM', this.onSignal);
     this.shutdownPromise = Promise.all(
       this.slots.map((slot) => {
         clearTimeout(slot.timer);
         const worker = slot.worker;
         if (!worker || worker.process.pid === undefined || worker.isDead())
           return Promise.resolve();
-        return new Promise<void>((resolve) => {
-          worker.once('exit', () => resolve());
-          worker.kill('SIGKILL');
-        });
+        return this.stopWorker(worker, signal);
       }),
-    ).then(async () => {
-      await this.onShutdown?.(signal);
-      if (!this.failure) this.settleReady();
-    });
+    )
+      .then(async () => {
+        await this.cleanupPrimary(signal);
+        if (!this.failure) this.settleReady();
+      })
+      .finally(() => {
+        process.off('SIGINT', this.onSignal);
+        process.off('SIGTERM', this.onSignal);
+      });
     return this.shutdownPromise;
   }
 }
