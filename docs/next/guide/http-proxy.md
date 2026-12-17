@@ -84,6 +84,8 @@ api.proxy('/', 'http://127.0.0.1:4200', { agent });
 
 `maxSockets` applies per upstream origin and `maxTotalSockets` applies across origins using the same agent. Requests wait for an available socket and the proxy's `timeoutMs` includes that wait. Destroy an application-owned agent after shutting down its proxy mounts. Established WebSocket connections are detached from the HTTP agent pool after upgrade.
 
+An upload starts streaming into the proxy after the agent assigns an upstream socket. While the request waits, backpressure limits how much of the upload the proxy reads from the client.
+
 ## WebSocket upgrades
 
 ```ts

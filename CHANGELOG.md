@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Index exact virtual host names for faster lookup while preserving wildcard and default selection.
+- Index exact and wildcard hostnames and cache catch-all and default hosts. Extend the index as virtual hosts are registered.
+- Wait for an upstream socket before reading a proxied upload queued by an HTTP agent.
 
 - **Breaking** — The `shutdown` event now runs after the HTTP listener closes and active request handlers finish. Move any work that must run before draining out of the shutdown listener.
 - During `minahasa dev` reloads, wait for active requests to finish and run the old application's `onShutdown()` before logging `Reloaded` and running the new application's `onStartup()`. New requests receive HTTP 503 while the application restarts. The CLI cleans up discarded replacements and attempts to restore the previous application if the new startup fails.

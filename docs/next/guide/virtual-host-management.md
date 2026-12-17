@@ -34,4 +34,4 @@ To add or remove a host while using `minahasa dev`, update the entry point expor
 
 See [Virtual Hosts & Routing](./virtual-hosts-and-routing.md) for router mounts and route matching.
 
-Exact hostname lookup uses an index. Wildcard and default host selection preserves registration order. Changes to `host.hosts` update the index.
+Minahasa indexes exact aliases and wildcard suffixes and stores the first catch-all and default host. When several wildcards match, the first registered host wins. Changes to `host.hosts` refresh the index before the next lookup.

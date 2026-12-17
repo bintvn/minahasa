@@ -153,11 +153,30 @@ async function forward(
   let upgradedSocket: Duplex | undefined;
 
   function stopUpload() {
+    upstream.off('socket', startUpload);
     if (!upload) return;
     request.unpipe(upload);
     upload.unpipe(upstream);
     upload.destroy();
     upload = undefined;
+  }
+
+  function startUpload() {
+    if (bodyLimit === undefined || failed || response.destroyed || response.writableEnded) return;
+
+    let received = 0;
+    upload = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        received += chunk.length;
+        if (received > bodyLimit) {
+          callback(new Error('Payload Too Large'));
+          return;
+        }
+        callback(null, chunk);
+      },
+    });
+    upload.on('error', () => fail(413, 'Payload Too Large'));
+    request.pipe(upload).pipe(upstream);
   }
 
   function fail(status: number, message: string) {
@@ -243,20 +262,11 @@ async function forward(
   request.on('error', onClientError);
   if (bodyLimit === undefined) {
     upstream.end();
+  } else if (upstream.socket) {
+    startUpload();
   } else {
-    let received = 0;
-    upload = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        received += chunk.length;
-        if (received > bodyLimit) {
-          callback(new Error('Payload Too Large'));
-          return;
-        }
-        callback(null, chunk);
-      },
-    });
-    upload.on('error', () => fail(413, 'Payload Too Large'));
-    request.pipe(upload).pipe(upstream);
+    // Keep backpressure on incoming uploads while the upstream agent queues them.
+    upstream.once('socket', startUpload);
   }
 
   try {

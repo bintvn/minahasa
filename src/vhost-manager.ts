@@ -12,8 +12,16 @@ export type VHostManagerOptions = {
 export class VHostManager {
   private readonly vhosts: VirtualHost[] = [];
   private readonly exactHosts = new Map<string, VirtualHost>();
+  private readonly wildcardHosts = new Map<string, { host: VirtualHost; order: number }>();
   private readonly hostSubscriptions = new Map<VirtualHost, () => void>();
   private readonly getFallbackNotFoundHandler: () => NotFoundHandler | null;
+
+  private catchAllHost: VirtualHost | undefined;
+  private defaultHost: VirtualHost | undefined;
+  private indexDirty = false;
+  private readonly invalidateIndex = () => {
+    this.indexDirty = true;
+  };
 
   constructor(options: VHostManagerOptions = {}) {
     this.getFallbackNotFoundHandler = options.getFallbackNotFoundHandler ?? (() => null);
@@ -22,15 +30,13 @@ export class VHostManager {
   public add(vHost: VirtualHost) {
     vHost.setId(this.generateId());
     this.checkDuplicateId(vHost);
-    this.vhosts.push(vHost);
-    this.watchHosts(vHost);
+    this.register(vHost);
   }
 
   public create(options: VHostOptions = {}): VirtualHost {
     const vhost = new VirtualHost(options, this.getFallbackNotFoundHandler);
     this.checkDuplicateId(vhost);
-    this.vhosts.push(vhost);
-    this.watchHosts(vhost);
+    this.register(vhost);
 
     return vhost;
   }
@@ -41,30 +47,24 @@ export class VHostManager {
 
   public delete(vhostOrHost: VirtualHost | string): boolean {
     const before = this.vhosts.length;
+    const hostname = typeof vhostOrHost === 'string' ? vhostOrHost.toLowerCase() : undefined;
 
     for (let i = this.vhosts.length - 1; i >= 0; i--) {
       const current = this.vhosts[i];
-
       if (!current) continue;
 
       const matches =
-        typeof vhostOrHost === 'string'
-          ? current.hosts.includes(vhostOrHost.toLowerCase()) || current.id === vhostOrHost
+        hostname !== undefined
+          ? current.hosts.includes(hostname) || current.id === vhostOrHost
           : current === vhostOrHost;
-
-      if (matches) this.vhosts.splice(i, 1);
+      if (!matches) continue;
+      this.vhosts.splice(i, 1);
+      this.hostSubscriptions.get(current)?.();
+      this.hostSubscriptions.delete(current);
     }
-
-    if (this.vhosts.length !== before) {
-      for (const [host, unsubscribe] of this.hostSubscriptions) {
-        if (!this.vhosts.includes(host)) {
-          unsubscribe();
-          this.hostSubscriptions.delete(host);
-        }
-      }
-      this.rebuildExactHosts();
-    }
-    return this.vhosts.length !== before;
+    if (this.vhosts.length === before) return false;
+    this.rebuildIndex();
+    return true;
   }
 
   public list(): readonly VirtualHost[] {
@@ -75,44 +75,55 @@ export class VHostManager {
     this.vhosts.length = 0;
     for (const unsubscribe of this.hostSubscriptions.values()) unsubscribe();
     this.hostSubscriptions.clear();
-    this.exactHosts.clear();
+    this.rebuildIndex();
   }
 
   public resolve(hostname: string): VirtualHost | undefined {
-    const exact = this.exactHosts.get(hostname.toLowerCase());
+    if (this.indexDirty) this.rebuildIndex();
+    const target = hostname.toLowerCase();
+    const exact = this.exactHosts.get(target);
     if (exact) return exact;
 
-    let wildcardMatch: VirtualHost | undefined;
-    let catchAllMatch: VirtualHost | undefined;
-    let defaultMatch: VirtualHost | undefined;
-
-    for (const vhost of this.vhosts) {
-      const matchType = vhost.matchesHost(hostname);
-
-      if (matchType === 'exact') return vhost;
-      if (matchType === 'wildcard' && !wildcardMatch) wildcardMatch = vhost;
-      if (matchType === 'catchall' && !catchAllMatch) catchAllMatch = vhost;
-      if (vhost.isDefault && !defaultMatch) defaultMatch = vhost;
+    if (this.wildcardHosts.size) {
+      let match: { host: VirtualHost; order: number } | undefined;
+      // Earlier registrations win even when a later wildcard has a longer suffix.
+      for (let dot = target.indexOf('.', 1); dot !== -1; dot = target.indexOf('.', dot + 1)) {
+        const candidate = this.wildcardHosts.get(target.slice(dot));
+        if (candidate && (!match || candidate.order < match.order)) match = candidate;
+      }
+      if (match) return match.host;
     }
 
-    return wildcardMatch ?? catchAllMatch ?? defaultMatch;
+    return this.catchAllHost ?? this.defaultHost;
   }
 
-  private watchHosts(host: VirtualHost): void {
+  private register(host: VirtualHost): void {
+    const order = this.vhosts.length;
+    this.vhosts.push(host);
     if (!this.hostSubscriptions.has(host)) {
-      this.hostSubscriptions.set(
-        host,
-        host.onHostsChanged(() => this.rebuildExactHosts()),
-      );
+      this.hostSubscriptions.set(host, host.onHostsChanged(this.invalidateIndex));
     }
-    this.rebuildExactHosts();
+    if (!this.indexDirty) this.indexHost(host, order);
   }
 
-  private rebuildExactHosts(): void {
+  private rebuildIndex(): void {
     this.exactHosts.clear();
-    for (const host of this.vhosts) {
-      for (const pattern of host.hosts) {
-        if (!this.exactHosts.has(pattern)) this.exactHosts.set(pattern, host);
+    this.wildcardHosts.clear();
+    this.catchAllHost = undefined;
+    this.defaultHost = undefined;
+    this.vhosts.forEach((host, order) => this.indexHost(host, order));
+    this.indexDirty = false;
+  }
+
+  private indexHost(host: VirtualHost, order: number): void {
+    if (host.isDefault) this.defaultHost ??= host;
+    for (const pattern of host.hosts) {
+      if (typeof pattern !== 'string' || this.exactHosts.has(pattern)) continue;
+      this.exactHosts.set(pattern, host);
+      if (pattern === '*') {
+        this.catchAllHost = host;
+      } else if (pattern.startsWith('*.')) {
+        this.wildcardHosts.set(pattern.slice(1), { host, order });
       }
     }
   }
