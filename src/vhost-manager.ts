@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import type { IApplicationManager } from './application-manager.js';
 import type { NotFoundHandler, VHostOptions } from './types.js';
 import { VirtualHost } from './vhost.js';
 import { MinahasaError } from './errors.js';
@@ -9,7 +10,7 @@ export type VHostManagerOptions = {
   getFallbackNotFoundHandler?: () => NotFoundHandler | null;
 };
 
-export class VHostManager {
+export class VHostManager implements IApplicationManager<VirtualHost> {
   private readonly vhosts: VirtualHost[] = [];
   private readonly exactHosts = new Map<string, VirtualHost>();
   private readonly wildcardHosts = new Map<string, { host: VirtualHost; order: number }>();
@@ -32,6 +33,20 @@ export class VHostManager {
   public onMembershipChange(listener: (host: VirtualHost, added: boolean) => void): () => void {
     this.membershipListeners.add(listener);
     return () => this.membershipListeners.delete(listener);
+  }
+
+  /** @internal */
+  public validate(): void {
+    let defaultHost: VirtualHost | undefined;
+    for (const host of this.vhosts) {
+      if (!host.isDefault) continue;
+      if (defaultHost)
+        throw new MinahasaError(
+          `Duplicate default host. ${defaultHost.configuredHostname} is already registered as default host.`,
+        );
+      defaultHost = host;
+    }
+    if (!defaultHost) throw new MinahasaError('No default virtual host detected.');
   }
 
   public add(vHost: VirtualHost) {

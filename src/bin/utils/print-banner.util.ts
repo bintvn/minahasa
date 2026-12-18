@@ -50,7 +50,7 @@ export function printBanner(
 
   let print = `${lines.join('\n')}\n`;
 
-  if (hosts) {
+  if (hosts?.length) {
     const hostTable = formatHostTable(hosts, isTTY);
     print += `${hostTable.join('\n')}\n`;
   }

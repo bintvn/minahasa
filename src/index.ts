@@ -25,7 +25,13 @@ export {
   printBanner,
 };
 
-export { Application, type ApplicationOptions } from './application.js';
+export { Application, type ApplicationOptions, type HostMetadata } from './application.js';
+export {
+  applicationProviderKey,
+  type ApplicationProvider,
+  type HostedApplication,
+  type IApplicationManager,
+} from './application-manager.js';
 export type { CorsOptions, CustomOrigin, StaticOrigin } from './middlewares/cors.js';
 export { getDefaultBodyLimit, getRequestOrigin, validateBodyLimit } from './http.js';
 export { getMatchedPrefix } from './request-mount.js';

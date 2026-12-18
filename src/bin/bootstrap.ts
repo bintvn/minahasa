@@ -185,7 +185,10 @@ export async function bootstrap(
 
       if (!worker)
         app.on('ready', (port) => {
-          printBanner(app.hosts, port, 'ready', true, loadedFiles, { host });
+          const hosts = app.hosts;
+          printBanner(hosts, port, 'ready', true, loadedFiles, {
+            host: hosts.length ? host : app.boundHost,
+          });
           startupOutput.flush();
         });
       await app.listen();

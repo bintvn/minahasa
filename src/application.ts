@@ -49,6 +49,7 @@ export type ApplicationOptions = {
 };
 
 export type HostMetadata = {
+  readonly id: string;
   readonly configuredHostname: string | undefined;
   readonly hosts: readonly string[];
   readonly isDefault: boolean;
@@ -175,6 +176,11 @@ class Application {
 
   protected getHostMetadata(): HostMetadata | undefined {
     return undefined;
+  }
+
+  /** @internal */
+  public get hostMetadata(): HostMetadata | undefined {
+    return this.getHostMetadata();
   }
 
   protected getFallbackNotFoundHandler(): NotFoundHandler | null {

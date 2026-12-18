@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Server, ServerResponse, type IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
+import { Application, type ApplicationOptions } from './application.js';
+import { SingleApplicationManager, type IApplicationManager } from './application-manager.js';
 import { minahasaDefaultOptions } from './defaults.js';
 import { FileNotFoundError } from './file-response.js';
+import { validateRouteMethod } from './http-methods.js';
 import {
   enhanceRequest,
   enhanceResponse,
@@ -13,16 +16,28 @@ import {
 import type { OpenapiDocument } from './openapi-types.js';
 import type { AsyncapiDocument } from './asyncapi-types.js';
 import { observeRequest, ObservedServer } from './request-observation.js';
-import { VirtualHost } from './vhost.js';
+import type { RouteRegistration } from './router.js';
+import type {
+  MethodSchemaRouteOptions,
+  MethodSchemalessRouteOptions,
+  RouteSchema,
+  SchemalessRouteOptions,
+  SchemaRouteOptions,
+} from './route-types.js';
 import type {
   CloseOptions,
   CloseResult,
+  ErrorHandler,
+  HttpMethod,
+  HttpRouteMethod,
   HttpTimeoutOptions,
   MinahasaConfig,
+  NotFoundHandler,
   RequestHandler,
+  RequestShape,
+  ServeDirOptions,
   TrustProxy,
 } from './types.js';
-import type { VHostManager } from './vhost-manager.js';
 import {
   isWebSocketClaimed,
   isWebSocketUpgrade,
@@ -30,7 +45,7 @@ import {
   setWebSocketHead,
 } from './websocket-upgrade.js';
 import type { RealtimeRegistry } from './realtime/registry.js';
-import type { RealtimeCloseReason } from './realtime/types.js';
+import type { RealtimeAdapter, RealtimeCloseReason } from './realtime/types.js';
 import { MinahasaError } from './errors.js';
 
 interface MinahasaEventArgs {
@@ -59,8 +74,71 @@ type HostList = {
   status: 'running' | 'stopped';
 }[];
 
+type StandaloneOptions = MinahasaConfig & ApplicationOptions;
+type ManagedOptions = MinahasaConfig & { openapi?: never; asyncapi?: never };
+
+const optionKeys = Object.keys({
+  port: true,
+  host: true,
+  cluster: true,
+  onPrimaryStartup: true,
+  onPrimaryShutdown: true,
+  onWorkerStartup: true,
+  onWorkerShutdown: true,
+  trustProxy: true,
+  maxBodyBytes: true,
+  http: true,
+  onRequestEnd: true,
+  readinessCheck: true,
+  readinessTimeout: true,
+  xPoweredBy: true,
+  openapi: true,
+  asyncapi: true,
+} satisfies Record<keyof StandaloneOptions, true>);
+
+function isApplicationManager(value: object): value is IApplicationManager {
+  if (!(
+    'resolve' in value ||
+    'list' in value ||
+    'onMembershipChange' in value ||
+    'validate' in value
+  ))
+    return false;
+
+  if (
+    !('resolve' in value && typeof value.resolve === 'function') ||
+    !('list' in value && typeof value.list === 'function') ||
+    ('onMembershipChange' in value && typeof value.onMembershipChange !== 'function') ||
+    ('validate' in value && typeof value.validate !== 'function')
+  )
+    throw new TypeError(
+      'Invalid application manager. Expected resolve(), list(), and function hooks when provided.',
+    );
+
+  if (optionKeys.some((key) => key in value))
+    throw new TypeError('Pass server options and the application manager as separate arguments.');
+
+  return true;
+}
+
+interface RouteRegistrar<Result> {
+  (path: string, ...handlers: RequestHandler[]): Result;
+  <Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): Result;
+  <const S extends RouteSchema, Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemaRouteOptions<S, Shape>,
+  ): Result;
+  <Shape extends RequestShape<Shape> = {}>(
+    path: string,
+    options: SchemalessRouteOptions<Shape>,
+  ): Result;
+}
+
 class Minahasa {
-  private vhostManager: VHostManager;
+  private applicationManager: IApplicationManager;
   protected readonly config: MinahasaConfig &
     Required<{
       host: string;
@@ -76,11 +154,11 @@ class Minahasa {
   private shuttingDown = false;
   private readonly sockets = new Set<Socket>();
   private readonly webSockets = new Set<Socket>();
-  private readonly realtime = new Map<VirtualHost, RealtimeRegistry>();
+  private readonly realtimeRegistries = new Map<Application, RealtimeRegistry>();
   private readonly realtimeTasks = new Map<RealtimeRegistry, Promise<boolean>>();
   private unsubscribeRealtimeManager?: () => void;
   private realtimeStartup?: AbortController;
-  private readonly activeHandlers = new Map<VirtualHost, Set<Promise<void>>>();
+  private readonly activeHandlers = new Map<Application, Set<Promise<void>>>();
   private draining = false;
   private reloading = false;
   public readonly listeningPort: number = minahasaDefaultOptions.port;
@@ -97,7 +175,40 @@ class Minahasa {
     error: new WeakMap(),
   };
 
-  constructor(options: MinahasaConfig, vHostManager: VHostManager) {
+  constructor();
+  constructor(options: StandaloneOptions);
+  constructor(manager: IApplicationManager);
+  constructor(options: ManagedOptions, manager: IApplicationManager);
+  constructor(
+    optionsOrManager: StandaloneOptions | IApplicationManager = {},
+    manager?: IApplicationManager,
+  ) {
+    if (
+      typeof optionsOrManager !== 'object' ||
+      optionsOrManager === null ||
+      Array.isArray(optionsOrManager)
+    )
+      throw new TypeError('Expected server options or an application manager.');
+
+    let options: StandaloneOptions;
+    if (isApplicationManager(optionsOrManager)) {
+      if (arguments.length > 1)
+        throw new TypeError('Pass server options before the application manager.');
+      options = {};
+      manager = optionsOrManager;
+    } else {
+      options = optionsOrManager;
+      if (
+        arguments.length > 1 &&
+        (!manager || typeof manager !== 'object' || !isApplicationManager(manager))
+      )
+        throw new TypeError('Expected an application manager as the second argument.');
+      if (manager && ('openapi' in options || 'asyncapi' in options))
+        throw new TypeError(
+          'Configure OpenAPI and AsyncAPI on the applications managed by the manager.',
+        );
+    }
+
     this.config = {
       host: options.host ?? minahasaDefaultOptions.host,
       port: options.port ?? minahasaDefaultOptions.port,
@@ -125,7 +236,7 @@ class Minahasa {
     )
       throw new RangeError('readinessTimeout must be an integer from 1 to 2147483647 milliseconds');
 
-    this.vhostManager = vHostManager;
+    this.applicationManager = manager ?? new SingleApplicationManager(new Application(options));
   }
 
   get listening(): boolean {
@@ -137,18 +248,129 @@ class Minahasa {
     return typeof address === 'object' && address !== null ? address.port : this.listeningPort;
   }
 
+  /** @internal */
+  public get boundHost(): string {
+    const address = this.server?.address();
+    return typeof address === 'object' && address !== null ? address.address : this.listeningHost;
+  }
+
   get hosts(): HostList {
     const port = this.boundPort;
-    return this.vhostManager
-      .list()
-      .filter((vhost) => !vhost.hosts.includes('*'))
-      .map((vhost) => ({
-        id: vhost.id,
-        hosts: vhost.hosts.map((host) =>
-          vhost.isDefault ? `http://${host}:${port}` : `http://${host}`,
-        ),
-        status: vhost.isRunning ? 'running' : 'stopped',
-      }));
+    return this.applicationManager.list().flatMap((application) => {
+      const host = application.hostMetadata;
+      if (!host || host.hosts.includes('*')) return [];
+      return [
+        {
+          id: host.id,
+          hosts: host.hosts.map((alias) =>
+            host.isDefault ? `http://${alias}:${port}` : `http://${alias}`,
+          ),
+          status: application.isRunning ? 'running' : 'stopped',
+        },
+      ];
+    });
+  }
+
+  private get routingApplication(): Application {
+    if (!(this.applicationManager instanceof SingleApplicationManager))
+      throw new MinahasaError(
+        'Configure routes on the target application or virtual host when using an application manager.',
+      );
+    return this.applicationManager.application;
+  }
+
+  get router(): Application['router'] {
+    return this.routingApplication.router;
+  }
+
+  public onError(handler: ErrorHandler): this {
+    this.routingApplication.onError(handler);
+    return this;
+  }
+
+  public onNotFound(handler: NotFoundHandler): this {
+    this.routingApplication.onNotFound(handler);
+    return this;
+  }
+
+  public serveDir(prefix: string, root: string, options?: ServeDirOptions): this {
+    this.routingApplication.serveDir(prefix, root, options);
+    return this;
+  }
+
+  public use(handler: RequestHandler, ...moreHandlers: RequestHandler[]): this;
+  public use(path: string, handler: RequestHandler, ...moreHandlers: RequestHandler[]): this;
+  public use(pathOrHandler: string | RequestHandler, ...handlers: RequestHandler[]): this {
+    const application = this.routingApplication;
+    if (typeof pathOrHandler === 'string') {
+      const [handler, ...moreHandlers] = handlers;
+      if (handler) application.use(pathOrHandler, handler, ...moreHandlers);
+    } else {
+      application.use(pathOrHandler, ...handlers);
+    }
+    return this;
+  }
+
+  public readonly get = this.routeRegistrar('GET');
+  public readonly post = this.routeRegistrar('POST');
+  public readonly put = this.routeRegistrar('PUT');
+  public readonly patch = this.routeRegistrar('PATCH');
+  public readonly delete = this.routeRegistrar('DELETE');
+  public readonly options = this.routeRegistrar('OPTIONS');
+  public readonly head = this.routeRegistrar('HEAD');
+  public readonly query = this.routeRegistrar('QUERY');
+  public readonly trace = this.routeRegistrar('TRACE');
+  public readonly all = this.routeRegistrar('ALL');
+
+  private routeRegistrar(method: HttpMethod): RouteRegistrar<this> {
+    return (path: string, ...registration: RouteRegistration) => {
+      this.routingApplication.registerEndpoint(method, path, registration);
+      return this;
+    };
+  }
+
+  public route<const Method extends HttpRouteMethod>(
+    method: Method,
+    path: string,
+    ...handlers: RequestHandler[]
+  ): this;
+  public route<const Method extends HttpRouteMethod, Shape extends RequestShape<Shape> = {}>(
+    method: Method,
+    path: string,
+    ...handlers: RequestHandler<Shape>[]
+  ): this;
+  public route<
+    const Method extends HttpRouteMethod,
+    const S extends RouteSchema,
+    Shape extends RequestShape<Shape> = {},
+  >(
+    method: Method,
+    path: string,
+    options: MethodSchemaRouteOptions<NoInfer<Method>, S, Shape>,
+  ): this;
+  public route<const Method extends HttpRouteMethod, Shape extends RequestShape<Shape> = {}>(
+    method: Method,
+    path: string,
+    options: MethodSchemalessRouteOptions<NoInfer<Method>, Shape>,
+  ): this;
+  public route(method: HttpRouteMethod, path: string, ...registration: RouteRegistration): this {
+    const application = this.routingApplication;
+    validateRouteMethod(method);
+    application.registerEndpoint(method, path, registration);
+    return this;
+  }
+
+  public realtime<T>(path: string, definition: RealtimeAdapter<T>): this {
+    this.routingApplication.realtime(path, definition);
+    return this;
+  }
+
+  public getRealtime<T>(definition: RealtimeAdapter<T>, fullPattern?: string): T | undefined {
+    return this.routingApplication.getRealtime(definition, fullPattern);
+  }
+
+  public whenRealtimeReady(): Promise<void> {
+    return this.routingApplication.whenRealtimeReady();
   }
 
   public on<K extends MinahasaEventName>(event: K, listener: MinahasaEventListener<K>): () => void {
@@ -284,13 +506,15 @@ class Minahasa {
   }
 
   /** @internal */
-  public async waitForHandlers(hosts = [...this.activeHandlers.keys()]): Promise<void> {
-    await Promise.allSettled(hosts.flatMap((host) => [...(this.activeHandlers.get(host) ?? [])]));
+  public async waitForHandlers(applications = [...this.activeHandlers.keys()]): Promise<void> {
+    await Promise.allSettled(
+      applications.flatMap((application) => [...(this.activeHandlers.get(application) ?? [])]),
+    );
   }
 
   public beginDrain(): void {
     this.draining = true;
-    for (const registry of this.realtime.values()) registry.beginDrain();
+    for (const registry of this.realtimeRegistries.values()) registry.beginDrain();
   }
 
   public readonly readinessHandler: RequestHandler = async (_request, response) => {
@@ -342,8 +566,8 @@ class Minahasa {
   }
 
   /** @internal */
-  public generateOpenapiDocuments(): { host: VirtualHost; document: OpenapiDocument }[] {
-    return this.vhostManager.list().flatMap((host) => {
+  public generateOpenapiDocuments(): { host: Application; document: OpenapiDocument }[] {
+    return this.applicationManager.list().flatMap((host) => {
       if (!host.isRunning) return [];
 
       const document = host.generateOpenapiDocument();
@@ -352,41 +576,33 @@ class Minahasa {
     });
   }
 
-  public generateAsyncapiDocuments(): { host: VirtualHost; document: AsyncapiDocument }[] {
-    return this.vhostManager.list().flatMap((host) => {
+  public generateAsyncapiDocuments(): { host: Application; document: AsyncapiDocument }[] {
+    return this.applicationManager.list().flatMap((host) => {
       const document = host.generateAsyncapiDocument();
       return document === undefined ? [] : [{ host, document }];
     });
   }
 
   /** @internal */
-  public prepareVirtualHosts(manager: VHostManager): void {
-    let defaultVhost: VirtualHost | undefined;
-
-    for (const host of manager.list()) {
-      if (host.isRunning) host.prepareSpecifications();
-      if (defaultVhost && host.isDefault)
-        throw new MinahasaError(
-          `Duplicate default host. ${defaultVhost.configuredHostname} is already registered as default host.`,
-        );
-      if (host.isDefault) defaultVhost = host;
+  public prepareVirtualHosts(manager: IApplicationManager): void {
+    manager.validate?.();
+    for (const application of manager.list()) {
+      if (application.isRunning) application.prepareSpecifications();
     }
-
-    if (!defaultVhost) throw new MinahasaError(`No default virtual host detected.`);
   }
 
   /** @internal */
-  public replaceVirtualHosts(manager: VHostManager): VHostManager {
+  public replaceVirtualHosts(manager: IApplicationManager): IApplicationManager {
     if (this.draining || this.reloading || this.pendingListen)
       throw new MinahasaError('Application is changing state.');
     this.prepareVirtualHosts(manager);
-    const previous = this.vhostManager;
-    if (!this.server) this.vhostManager = manager;
+    const previous = this.applicationManager;
+    if (!this.server) this.applicationManager = manager;
     else if (![...previous.list(), ...manager.list()].some((host) => host.hasRealtimeRoutes())) {
       // Keep synchronous replacement for HTTP-only applications.
       this.unsubscribeRealtimeManager?.();
-      for (const host of this.realtime.keys()) this.retireRealtime(host, 'reload');
-      this.vhostManager = manager;
+      for (const host of this.realtimeRegistries.keys()) this.retireRealtime(host, 'reload');
+      this.applicationManager = manager;
       void this.startRealtime(manager).catch(this.reportRealtimeError);
     } else {
       this.setReloading(true);
@@ -403,12 +619,12 @@ class Minahasa {
   }
 
   /** @internal */
-  public async activateVirtualHosts(manager: VHostManager): Promise<void> {
+  public async activateVirtualHosts(manager: IApplicationManager): Promise<void> {
     if (this.draining) throw new MinahasaError('Application is shutting down.');
     this.prepareVirtualHosts(manager);
     await this.startRealtime(manager);
     if (this.draining) throw new MinahasaError('Application is shutting down.');
-    this.vhostManager = manager;
+    this.applicationManager = manager;
   }
 
   /** @internal */
@@ -431,7 +647,7 @@ class Minahasa {
     this.draining = false;
     this.shutdownPromise = null;
     if (this._listeners.shutdown.size > 0) this.enableShutdownSignals();
-    this.prepareVirtualHosts(this.vhostManager);
+    this.prepareVirtualHosts(this.applicationManager);
     this.pendingListen = Promise.resolve()
       .then(() => {
         if (this.draining) throw new MinahasaError('Application is shutting down.');
@@ -460,12 +676,12 @@ class Minahasa {
     else void this.emit('error', error).catch(console.error);
   };
 
-  private retireRealtime(host: VirtualHost, reason: RealtimeCloseReason): void {
-    const registry = this.realtime.get(host);
+  private retireRealtime(application: Application, reason: RealtimeCloseReason): void {
+    const registry = this.realtimeRegistries.get(application);
     if (!registry) return;
-    this.realtime.delete(host);
+    this.realtimeRegistries.delete(application);
     const task = registry.close(reason);
-    host.releaseRealtime(registry);
+    application.releaseRealtime(registry);
     this.realtimeTasks.set(registry, task);
     void task.then(() => this.realtimeTasks.delete(registry));
   }
@@ -474,11 +690,11 @@ class Minahasa {
     this.realtimeStartup?.abort(new MinahasaError('Realtime startup was cancelled.'));
     this.unsubscribeRealtimeManager?.();
     delete this.unsubscribeRealtimeManager;
-    for (const host of this.realtime.keys()) this.retireRealtime(host, reason);
+    for (const host of this.realtimeRegistries.keys()) this.retireRealtime(host, reason);
     return (await Promise.all(this.realtimeTasks.values())).some(Boolean);
   }
 
-  private async startRealtime(manager: VHostManager): Promise<void> {
+  private async startRealtime(manager: IApplicationManager): Promise<void> {
     const controller = new AbortController();
     this.realtimeStartup = controller;
     let abort!: () => void;
@@ -489,28 +705,34 @@ class Minahasa {
     // Preparation can throw before the activation race starts.
     void cancelled.catch(() => {});
     try {
-      for (const host of new Set(manager.list())) this.realtime.set(host, host.prepareRealtime());
-      this.unsubscribeRealtimeManager = manager.onMembershipChange((host, added) => {
+      for (const application of new Set(manager.list()))
+        this.realtimeRegistries.set(application, application.prepareRealtime());
+      const unsubscribe = manager.onMembershipChange?.((application, added) => {
         if (!added) {
-          this.retireRealtime(host, 'removed');
+          this.retireRealtime(application, 'removed');
           return;
         }
-        host.prepareSpecifications();
-        const registry = host.prepareRealtime();
-        this.realtime.set(host, registry);
+        if (this.realtimeRegistries.has(application)) return;
+        application.prepareSpecifications();
+        const registry = application.prepareRealtime();
+        this.realtimeRegistries.set(application, registry);
         if (this.draining) registry.beginDrain();
         void registry.activate(this.reportRealtimeError).catch(this.reportRealtimeError);
       });
+      if (unsubscribe) this.unsubscribeRealtimeManager = unsubscribe;
+      else delete this.unsubscribeRealtimeManager;
       await Promise.race([
         Promise.all(
-          [...this.realtime.values()].map((registry) =>
+          [...this.realtimeRegistries.values()].map((registry) =>
             registry.activate(this.reportRealtimeError),
           ),
         ),
         cancelled,
       ]);
       await Promise.race([
-        Promise.all([...this.realtime.values()].map((registry) => registry.whenReady(true))),
+        Promise.all(
+          [...this.realtimeRegistries.values()].map((registry) => registry.whenReady(true)),
+        ),
         cancelled,
       ]);
       controller.signal.throwIfAborted();
@@ -524,7 +746,7 @@ class Minahasa {
   }
 
   private async startServer(): Promise<Server> {
-    await this.startRealtime(this.vhostManager);
+    await this.startRealtime(this.applicationManager);
     if (this.draining) throw new MinahasaError('Application is shutting down.');
 
     const { connectionsCheckingInterval, headersTimeout, requestTimeout } = this.config.http;
@@ -560,7 +782,7 @@ class Minahasa {
     server.on('newListener', (event) => {
       if (
         event === 'upgrade' &&
-        [...this.realtime.values()].some((registry) => registry.hasUpgrade)
+        [...this.realtimeRegistries.values()].some((registry) => registry.hasUpgrade)
       )
         process.emitWarning(
           'An external upgrade listener takes ownership of upgrades on this server, including realtime mounts.',
@@ -766,9 +988,9 @@ class Minahasa {
         return;
       }
 
-      const matchedVHost = this.vhostManager.resolve(request.host);
+      const application = this.applicationManager.resolve(request.host);
 
-      if (!matchedVHost) {
+      if (!application) {
         response.status(404).json({
           error: 'Virtual Host Not Found',
           host: request.host || '(empty)',
@@ -777,28 +999,29 @@ class Minahasa {
         return;
       }
 
-      if (observation) {
-        observation.virtualHost = matchedVHost.configuredHostname ?? '(default)';
+      const host = observation && application.hostMetadata;
+      if (observation && host) {
+        observation.virtualHost = host.configuredHostname ?? '(default)';
       }
 
       setBodyLimit(
         request,
-        () => matchedVHost.findEndpoint(request.method ?? 'GET', request.path)?.maxBodyBytes,
+        () => application.findEndpoint(request.method ?? 'GET', request.path)?.maxBodyBytes,
       );
 
-      const handler = matchedVHost.handle(
+      const handler = application.handle(
         request,
         response,
         upgrade ? rejectUnmatchedUpgrade : undefined,
       );
-      const handlers = this.activeHandlers.get(matchedVHost) ?? new Set<Promise<void>>();
-      this.activeHandlers.set(matchedVHost, handlers);
+      const handlers = this.activeHandlers.get(application) ?? new Set<Promise<void>>();
+      this.activeHandlers.set(application, handlers);
       handlers.add(handler);
       try {
         await handler;
       } finally {
         handlers.delete(handler);
-        if (handlers.size === 0) this.activeHandlers.delete(matchedVHost);
+        if (handlers.size === 0) this.activeHandlers.delete(application);
       }
     } catch (error) {
       const isClientError = isRequestBodyError(error) || error instanceof FileNotFoundError;

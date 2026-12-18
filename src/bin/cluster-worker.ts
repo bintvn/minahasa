@@ -126,12 +126,14 @@ async function run(): Promise<void> {
     setImmediate(() => cluster.worker?.disconnect());
   });
   if (requested) stop();
-  else
+  else {
+    const hosts = app.hosts;
     process.send?.({
       type: 'minahasa:ready',
-      hosts: app.hosts,
+      ...(hosts.length ? { hosts } : {}),
       pendingOutput: startupOutput.pending,
     });
+  }
 }
 
 void run().catch((error: unknown) => {

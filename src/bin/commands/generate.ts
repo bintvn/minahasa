@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import type { Application } from '../../application.js';
 import { Minahasa } from '../../client.js';
 import { MinahasaError } from '../../errors.js';
 import type { OpenapiDocument, JSONValue } from '../../openapi-types.js';
@@ -34,9 +35,9 @@ function getFileStem(host: VirtualHost): string {
   return `${prefix}-${encoded.slice(0, 200)}`;
 }
 
-function getFilenames(hosts: readonly VirtualHost[]): Map<VirtualHost, string> {
+function getFilenames(hosts: readonly VirtualHost[]): Map<Application, string> {
   const counts = new Map<string, number>();
-  const names = new Map<VirtualHost, string>();
+  const names = new Map<Application, string>();
   for (const host of hosts) {
     if (!host.isRunning || !(host.hasSpecification('openapi') || host.hasSpecification('asyncapi')))
       continue;
