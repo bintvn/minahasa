@@ -4,26 +4,38 @@ description: Define virtual hosts, mount routers, and register HTTP routes with 
 
 # Virtual Hosts & Routing
 
-Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and composable **Routers** (`Router`). Snippets using `apiHost`, `defaultHost`, or `users` extend the declarations in the first two sections. Merge their imports in the same module. Examples that declare a new `host` are independent alternatives; export that host from your CLI entry point when trying one.
+Minahasa provides composable **Routers** (`Router`) and supports multiple hostnames through the `@minahasa.js/virtual-host` plugin. Snippets using `apiHost`, `defaultHost`, or `users` extend the declarations in the first two sections. Merge their imports in the same module. Examples that declare a new `host` are independent alternatives.
 
-The core also exports `Application` as a named class and `ApplicationOptions` as a named TypeScript type. An `Application` holds routes, middleware, router mounts, schemas, and documentation configuration without hostname settings. `VirtualHost` extends `Application` with host-specific options and lifecycle. For now, the CLI examples below continue to use virtual hosts.
+The core exports `Application` and the `ApplicationOptions` type. An `Application` holds routes, middleware, router mounts, schemas, and documentation configuration without hostname settings. The plugin's `VirtualHost` extends `Application` with host-specific options and lifecycle.
 
 ## Creating Virtual Hosts
 
-Create hosts and export them from the CLI entry point:
+Install `@minahasa.js/virtual-host` with a compatible `minahasa` version. The plugin requires core `^0.0.13`; use compatible local builds until those versions are available.
 
-```ts [src/minahasa.ts]
-import { VirtualHost } from 'minahasa';
-
-const defaultHost = new VirtualHost({ default: true });
-const apiHost = new VirtualHost({ host: 'api.example.test' });
-
-export default { defaultHost, apiHost };
+```sh
+npm install minahasa@^0.0.13 @minahasa.js/virtual-host
 ```
 
-The CLI requires exactly one default host at startup. It handles requests that match no registered hostname. If registrations later change and no host matches, the server can return `404 Virtual Host Not Found`.
+For a standalone server, register hosts with a manager and pass it to `Minahasa`:
 
-See [Server & Host Options](./configuration.md#virtual-host-options) for hostname patterns, aliases, and match order.
+```ts
+import { Minahasa } from 'minahasa';
+import { VirtualHost, VHostManager } from '@minahasa.js/virtual-host';
+
+const defaultHost = new VirtualHost({ default: true });
+const apiHost = new VirtualHost({ host: ['api.example.test', 'api.internal.test'] });
+const manager = new VHostManager();
+manager.add(defaultHost);
+manager.add(apiHost);
+
+const server = new Minahasa({ port: 3000 }, manager);
+// Register routes and routers before starting the server.
+await server.listen();
+```
+
+The manager requires exactly one default host at startup. It handles requests that match no registered hostname. Exact aliases take priority over wildcard aliases, followed by `*` and then the default host. If registrations later change and no host matches, the server returns `404 Virtual Host Not Found`.
+
+See [Virtual Host Management](./virtual-host-management.md) for alias matching and runtime changes.
 
 ## Mounting Routers
 
@@ -81,7 +93,8 @@ Patterns support named segments such as `:id` and a `*` segment. Middleware pref
 OpenAPI gives a concrete path precedence over a matching template. To make Minahasa dispatch in that order, register `GET /items/latest` before `GET /items/:id`.
 
 ```ts
-import { Router, VirtualHost } from 'minahasa';
+import { Router } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const host = new VirtualHost({ default: true, openapi: true });
 const items = new Router();
