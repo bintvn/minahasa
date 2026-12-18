@@ -10,6 +10,8 @@ In single-process mode, on `SIGINT` or `SIGTERM`, `minahasa dev` stops the watch
 
 The `shutdown` event moved from before HTTP close to after HTTP close and handler completion. If an existing listener must run before draining, move that work into the code that initiates shutdown. Database cleanup belongs in the shutdown listener so active requests can finish their queries and transactions.
 
+In standalone use, constructing or importing `Minahasa` does not open a listener. The caller starts it with `listen()` and manages shutdown. This applies both to the single-application mode and to a server supplied with a manager. The CLI owns the listener for CLI applications.
+
 ## Cluster applications
 
 In cluster mode, application startup runs in each worker. The CLI primary manages worker creation, readiness, and bounded automatic replacement without importing the application entry point. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for restart limits and current restrictions.
@@ -158,4 +160,4 @@ Registering a `shutdown` listener also enables signal handling. Repeated calls t
 
 The server has `ready(port)`, `shutdown(signal?)`, and `error(error)` events. Listeners can be synchronous or asynchronous. `on()` and `once()` return an unsubscribe function. Use `off()` and `removeAllListeners()` to remove listeners. Minahasa logs shutdown listener failures and continues running the remaining listeners.
 
-The server also reports `listening`, `listeningPort`, `listeningHost`, and `hosts`. `listen()` returns the underlying Node server. When the configured port is `0`, `listeningPort` and `ready` report that configured value, not the allocated port. In technical tests inspect `address()` on the returned Node server for the effective port.
+The server also reports `listening`, `listeningPort`, `listeningHost`, and `hosts`. `listen()` returns the underlying Node server. When the configured port is `0`, `listeningPort` and `ready` report the actual allocated port.

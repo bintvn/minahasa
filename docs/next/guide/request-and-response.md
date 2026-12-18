@@ -27,6 +27,8 @@ host.get('/search', (request, response) => {
 });
 ```
 
+In single-application mode, `request.host` still reflects the request hostname according to `trustProxy`, while `request.isDefaultHost` is `false`. The `onRequestEnd` metadata has `virtualHost: null` in this mode. In manager mode, host selection determines the selected application.
+
 Hostnames are normalized before selection; IPv6 host headers are parsed without their port. `MinahasaRequest<Shape>` and `RequestHandler<Shape>` describe TypeScript shapes, but do not validate runtime input. `request.json<T>()` is likewise a type annotation, not validation.
 
 `GET /search?tag=node&tag=http` returns `{"tags":["node","http"]}`.

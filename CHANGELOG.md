@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Support standalone `Minahasa` with a single application or an application manager, including constructor forms with or without server configuration. In single-application mode, routes can be registered directly on the server and port `0` reports the allocated port.
+
 ### Added
 
 - Export `Application` and the `ApplicationOptions` type from the core package. `VirtualHost` extends `Application` and retains its host-specific options and behavior.
