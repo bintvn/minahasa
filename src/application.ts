@@ -97,7 +97,27 @@ class VirtualHostRouterManager {
   }
 }
 
+// Shared by the ESM and CommonJS builds loaded in one CLI process.
+const applicationKey = Symbol.for('minahasa.application.v1');
+
+/** @internal */
+export function isApplication(value: unknown): value is Application {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    applicationKey in value &&
+    value[applicationKey] === true &&
+    'prepareSpecifications' in value &&
+    typeof value.prepareSpecifications === 'function'
+  );
+}
+
 class Application {
+  /** @internal */
+  get [applicationKey](): true {
+    return true;
+  }
+
   public readonly router: VirtualHostRouterManager;
 
   private _running = true;

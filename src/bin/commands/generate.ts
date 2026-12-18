@@ -7,9 +7,7 @@ import { MinahasaError } from '../../errors.js';
 import type { OpenapiDocument, JSONValue } from '../../openapi-types.js';
 import { isRecord } from '../../utils/json.js';
 import { writeJsonDocument } from '../../utils/write-json-document.js';
-import { VHostManager } from '../../vhost-manager.js';
-import type { VirtualHost } from '../../vhost.js';
-import { createAppLoader } from '../utils/import-virtual-host.js';
+import { createGenerationLoader } from '../utils/app-generation.js';
 
 type Format = 'openapi' | 'asyncapi';
 const labels = { openapi: 'OpenAPI', asyncapi: 'AsyncAPI' };
@@ -24,7 +22,9 @@ function getOutputDirectory(entryPath: string, format: Format): string {
   }
 }
 
-function getFileStem(host: VirtualHost): string {
+function getFileStem(application: Application): string {
+  const host = application.hostMetadata;
+  if (!host) return 'default';
   const prefix = host.isDefault ? 'default' : 'host';
   const hostname = host.isDefault ? host.configuredHostname : host.hosts[0];
   if (hostname === undefined) return prefix;
@@ -35,7 +35,7 @@ function getFileStem(host: VirtualHost): string {
   return `${prefix}-${encoded.slice(0, 200)}`;
 }
 
-function getFilenames(hosts: readonly VirtualHost[]): Map<Application, string> {
+function getFilenames(hosts: readonly Application[]): Map<Application, string> {
   const counts = new Map<string, number>();
   const names = new Map<Application, string>();
   for (const host of hosts) {
@@ -76,27 +76,24 @@ async function generateSpecifications(format: Format): Promise<void> {
     );
 
   const entryPath = resolve(entry);
-  const definition = await createAppLoader(entry)();
-  if (!definition)
-    throw new MinahasaError(`Entry file not exporting virtual hosts. File: ${entryPath}`);
-
+  const { definition, manager } = await createGenerationLoader(entry)(undefined, async (app) =>
+    app.onStartup?.(),
+  );
   try {
-    await definition.onStartup?.();
-    const manager = new VHostManager();
-    for (const host of Object.values(definition.vhosts)) manager.add(host);
-
     const app = new Minahasa({ trustProxy: true }, manager);
+    app.prepareVirtualHosts(manager);
     const filenames = getFilenames(manager.list());
     const directory = getOutputDirectory(entryPath, format);
     const documents =
       format === 'asyncapi' ? app.generateAsyncapiDocuments() : app.generateOpenapiDocuments();
-    if (!documents.length)
-      throw new Error(`No running virtual host has ${labels[format]} enabled.`);
+    if (!documents.length) throw new Error(`No active application has ${labels[format]} enabled.`);
 
     const outputs = documents.map(({ host, document }) => {
       const filename = filenames.get(host)!;
-      if ('openapi' in document && host.hasSpecification('asyncapi'))
+      if ('openapi' in document && host.hasSpecification('asyncapi')) {
+        document = structuredClone(document);
         addAsyncapiCompanion(document, filename);
+      }
       return { document, destination: join(directory, filename) };
     });
     for (const { document, destination } of outputs) {
@@ -123,7 +120,7 @@ export function registerGenerateCommand(program: Command): void {
   for (const format of ['openapi', 'asyncapi'] as const) {
     generate
       .command(format)
-      .description(`Generate ${labels[format]} documents for active virtual hosts`)
+      .description(`Generate ${labels[format]} documents for active applications`)
       .action(() => generateSpecifications(format));
   }
 }

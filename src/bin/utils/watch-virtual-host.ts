@@ -31,7 +31,7 @@ export interface VirtualHostWatcherOptions {
 export interface VirtualHostWatcher {
   /** Dir to watch */
   readonly watchDir: string;
-  /** Manually reload virtual hosts */
+  /** Manually reload the application */
   reload: (changedFiles?: readonly string[]) => Promise<void>;
   /** Stop watching and wait for a reload already in progress. */
   close: () => Promise<void>;
@@ -84,7 +84,7 @@ function toError(err: unknown): Error {
   if (err instanceof Error) {
     return err;
   }
-  return new Error(typeof err === 'string' ? err : 'Unknown error while reloading VirtualHost');
+  return new Error(typeof err === 'string' ? err : 'Unknown error while reloading the application');
 }
 
 /**

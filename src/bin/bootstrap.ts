@@ -1,8 +1,7 @@
-import path, { dirname, resolve } from 'node:path';
-import type { AppDefinition } from '../app-definition.js';
+import { dirname, resolve } from 'node:path';
 import { MinahasaError } from '../errors.js';
-import { createAppLoader } from './utils/import-virtual-host.js';
-import { VHostManager } from '../vhost-manager.js';
+import { createGenerationLoader, cleanupRejectedApp } from './utils/app-generation.js';
+import { releaseAppSnapshot } from './utils/import-virtual-host.js';
 import Minahasa, { type MinahasaConfig } from '../client.js';
 import { minahasaDefaultOptions } from '../defaults.js';
 import { watchVirtualHosts, type VirtualHostWatcher } from './utils/watch-virtual-host.js';
@@ -20,14 +19,6 @@ import { AppReloader } from './utils/app-reloader.js';
 import type { SourceSnapshot } from './utils/dev-source-snapshot.js';
 import { logProcess } from './utils/cli-logger.js';
 import { StartupOutput } from './utils/startup-output.js';
-
-async function cleanUpRejectedApp(definition: AppDefinition): Promise<void> {
-  try {
-    await definition.onShutdown?.();
-  } catch (error) {
-    console.error('Error cleaning up rejected application:', error);
-  }
-}
 
 export type BootstrapOptions = { host?: string; port?: number; workers?: WorkerCount };
 
@@ -117,8 +108,11 @@ export async function bootstrap(
         { mode, host, port, workers: cluster.workers },
         (signal) => lifecycles.primary.shutdown(signal),
         development ? entryPoint : undefined,
-        (hosts) =>
-          printBanner(hosts, port, 'ready', true, loadedFiles, { host, workers: cluster.workers }),
+        (hosts, boundHost) =>
+          printBanner(hosts, port, 'ready', true, loadedFiles, {
+            host: boundHost,
+            workers: cluster.workers,
+          }),
       ).start();
     } catch (error) {
       await lifecycles.primary.shutdown();
@@ -127,35 +121,37 @@ export async function bootstrap(
   }
 
   const startupOutput = context?.startupOutput ?? new StartupOutput();
+  // Before the server exists, defer signals until hooks can be unwound in order.
+  let stopSignal: NodeJS.Signals | undefined;
+  const requestStop = (signal: NodeJS.Signals) => {
+    stopSignal ??= signal;
+  };
+  const detach = () => {
+    process.off('SIGINT', requestStop);
+    process.off('SIGTERM', requestStop);
+  };
+  if (!worker) process.once('SIGINT', requestStop);
+  if (!worker) process.once('SIGTERM', requestStop);
   try {
     if (!worker) await lifecycles.primary.start();
     await lifecycles.worker.start();
-    const loadApp = createAppLoader(entryPoint);
-    const initial = await loadApp(context?.snapshot);
-
-    if (!initial) {
-      const resolvedEntryPoint = path.resolve(entryPoint);
-      throw new MinahasaError(
-        `Entry file not exporting virtual hosts. File: ${resolvedEntryPoint}`,
-      );
-    }
-
+    const load = createGenerationLoader(entryPoint);
+    const initial = await load(context?.snapshot, (definition) =>
+      startupOutput.capture(() => definition.onStartup?.()),
+    );
     let app: Minahasa;
     try {
-      if (initial.onStartup) await startupOutput.capture(() => initial.onStartup?.());
-      const manager = new VHostManager();
-      for (const vhost of Object.values(initial.vhosts)) manager.add(vhost);
-      app = new Minahasa({ ...config, host, port }, manager);
+      app = new Minahasa({ ...config, host, port }, initial.manager);
     } catch (error) {
-      startupOutput.flush();
-      await cleanUpRejectedApp(initial);
+      await cleanupRejectedApp(initial.definition);
+      releaseAppSnapshot(initial.snapshot);
       throw error;
     }
 
-    const reloader = new AppReloader(app, loadApp, initial, context?.snapshot);
-    context?.onReloader?.(reloader);
+    const reloader = new AppReloader(app, load, initial);
     const stopWatching = new AbortController();
     let watcher: VirtualHostWatcher | undefined;
+    detach();
     app.enableShutdownSignals(() => stopWatching.abort());
     app.on('shutdown', async (signal) => {
       try {
@@ -174,12 +170,18 @@ export async function bootstrap(
     });
 
     try {
+      if (stopSignal) {
+        startupOutput.flush();
+        await app.shutdown(stopSignal);
+        return app;
+      }
+      context?.onReloader?.(reloader);
       if (development && !worker)
         watcher = watchVirtualHosts(entryPoint, {
           signal: stopWatching.signal,
           onReload: (changedFiles) => reloader.reload(changedFiles, stopWatching.signal),
           onError: (error) => {
-            console.error('Failed to reload VirtualHost:', error.message);
+            console.error('Failed to reload application:', error.message);
           },
         });
 
@@ -201,8 +203,10 @@ export async function bootstrap(
     return app;
   } catch (error) {
     startupOutput.flush();
-    await lifecycles.worker.shutdown();
-    await lifecycles.primary.shutdown();
+    await lifecycles.worker.shutdown(stopSignal);
+    await lifecycles.primary.shutdown(stopSignal);
     throw error;
+  } finally {
+    detach();
   }
 }

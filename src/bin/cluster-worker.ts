@@ -130,7 +130,7 @@ async function run(): Promise<void> {
     const hosts = app.hosts;
     process.send?.({
       type: 'minahasa:ready',
-      ...(hosts.length ? { hosts } : {}),
+      ...(hosts.length ? { hosts } : { boundHost: app.boundHost }),
       pendingOutput: startupOutput.pending,
     });
   }

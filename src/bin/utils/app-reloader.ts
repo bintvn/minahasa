@@ -1,15 +1,8 @@
-import type { AppDefinition } from '../../app-definition.js';
+import { cleanupRejectedApp, type Generation } from './app-generation.js';
 import type Minahasa from '../../client.js';
-import { VHostManager } from '../../vhost-manager.js';
 import { MinahasaError } from '../../errors.js';
 import { releaseAppSnapshot } from './import-virtual-host.js';
 import type { SourceSnapshot } from './dev-source-snapshot.js';
-
-type Generation = {
-  definition: AppDefinition;
-  manager: VHostManager;
-  snapshot?: SourceSnapshot | undefined;
-};
 
 /** Keep app resources separate from process resources during a reload transaction. */
 export class AppReloader {
@@ -23,36 +16,17 @@ export class AppReloader {
 
   constructor(
     private readonly app: Minahasa,
-    private readonly load: (snapshot?: SourceSnapshot) => Promise<AppDefinition | undefined>,
-    initial: AppDefinition,
-    snapshot?: SourceSnapshot,
+    private readonly load: (snapshot?: SourceSnapshot) => Promise<Generation>,
+    initial: Generation,
   ) {
-    const manager = new VHostManager();
-    for (const vhost of Object.values(initial.vhosts)) manager.add(vhost);
-    this.current = { definition: initial, manager, snapshot };
-  }
-
-  private async cleanup(generation: Generation | undefined): Promise<void> {
-    if (!generation) return;
-    try {
-      await generation.definition.onShutdown?.();
-    } catch (error) {
-      console.error('Error cleaning up rejected application:', error);
-    }
+    this.current = initial;
   }
 
   async prepare(snapshot?: SourceSnapshot): Promise<void> {
     if (this.candidate) throw new MinahasaError('A development reload is already prepared.');
-    const definition = await this.load(snapshot);
-    if (!definition) {
-      releaseAppSnapshot(snapshot);
-      throw new MinahasaError('Reloaded entry file does not export virtual hosts.');
-    }
-    const manager = new VHostManager();
-    this.candidate = { definition, manager, snapshot };
+    this.candidate = await this.load(snapshot);
     try {
-      for (const vhost of Object.values(definition.vhosts)) manager.add(vhost);
-      this.app.prepareVirtualHosts(manager);
+      this.app.prepareVirtualHosts(this.candidate.manager);
     } catch (error) {
       await this.discard();
       throw error;
@@ -67,7 +41,7 @@ export class AppReloader {
     this.current = undefined;
     await this.app.pauseRealtime();
     if (this.previous) {
-      await this.app.waitForHandlers(Object.values(this.previous.definition.vhosts));
+      await this.app.waitForHandlers([...this.previous.manager.list()]);
       this.previousCleanupStarted = true;
       await this.previous.definition.onShutdown?.();
     }
@@ -100,7 +74,7 @@ export class AppReloader {
   }
 
   async discard(): Promise<void> {
-    await this.cleanup(this.candidate);
+    if (this.candidate) await cleanupRejectedApp(this.candidate.definition);
     releaseAppSnapshot(this.candidate?.snapshot);
     this.candidate = undefined;
   }
@@ -113,7 +87,7 @@ export class AppReloader {
     this.app.setReloading(true);
     if (this.candidateActive && this.current) {
       await this.app.pauseRealtime();
-      await this.app.waitForHandlers(Object.values(this.current.definition.vhosts));
+      await this.app.waitForHandlers([...this.current.manager.list()]);
       this.current = undefined;
     }
     await this.discard();
@@ -128,7 +102,7 @@ export class AppReloader {
         await this.app.activateVirtualHosts(this.previous.manager);
         this.current = this.previous;
       } catch (error) {
-        await this.cleanup(this.previous);
+        await cleanupRejectedApp(this.previous.definition);
         releaseAppSnapshot(this.previous.snapshot);
         this.previous = undefined;
         this.paused = false;
@@ -153,7 +127,7 @@ export class AppReloader {
       signal.throwIfAborted();
       this.resume();
       this.finalize();
-      console.log('Reloaded VirtualHosts:', changedFiles);
+      console.log('Reloaded application:', changedFiles);
     } catch (error) {
       if (signal.aborted) return;
       try {
@@ -161,7 +135,7 @@ export class AppReloader {
         this.resume();
         this.finalize();
       } catch (recoveryError) {
-        console.error('Failed to restore previous VirtualHosts:', recoveryError);
+        console.error('Failed to restore previous application:', recoveryError);
       }
       throw error;
     }

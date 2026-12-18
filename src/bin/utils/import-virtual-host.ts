@@ -4,7 +4,7 @@ import * as nodeModule from 'node:module';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { defineApp, type AppDefinition } from '../../app-definition.js';
-import { VirtualHost } from '../../vhost.js';
+import { applicationProviderKey } from '../../application-manager.js';
 import { MinahasaError } from '../../errors.js';
 import { compileDevTypeScript } from './compile-dev-typescript.js';
 import type { SourceSnapshot } from './dev-source-snapshot.js';
@@ -458,81 +458,35 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   );
 }
 
-/**
- * Mengecek apakah value merupakan instance VirtualHost.
- * Menyertakan fallback constructor name + duck-typing properti `router`
- * untuk mencegah dual-package hazard (CJS vs ESM).
- */
-function isVirtualHostInstance(value: unknown): value is VirtualHost {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-
-  if (value instanceof VirtualHost) {
-    return true;
-  }
-
-  const candidate = value as Partial<VirtualHost>;
-  return (
-    value.constructor?.name === VirtualHost.name &&
-    typeof candidate.router === 'object' &&
-    candidate.router !== null
-  );
-}
-
-/**
- * Validates a plain object whose values are all virtual hosts.
- */
-function extractVirtualHostMap(
-  candidate: unknown,
-  allowEmpty = false,
-): Record<string, VirtualHost> | undefined {
-  if (!isPlainObject(candidate) || isVirtualHostInstance(candidate)) {
-    return undefined;
-  }
-
-  const entries = Object.entries(candidate);
-  if (!allowEmpty && entries.length === 0) {
-    return undefined;
-  }
-
-  const virtualHosts: Record<string, VirtualHost> = {};
-
-  for (const [key, value] of entries) {
-    if (!isVirtualHostInstance(value)) {
-      return undefined;
-    }
-    virtualHosts[key] = value;
-  }
-
-  return virtualHosts;
-}
-
-function extractAppDefinition(candidate: unknown): AppDefinition | undefined {
-  if (!isPlainObject(candidate)) return undefined;
-
-  if (!extractVirtualHostMap(candidate['vhosts'], true)) return undefined;
-  return defineApp(candidate as AppDefinition);
+function hasProvider(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && applicationProviderKey in value;
 }
 
 function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefined {
-  const modDefault = mod['default'];
-  const interopDefault = isPlainObject(modDefault) ? modDefault['default'] : undefined;
-  const definition = extractAppDefinition(modDefault) ?? extractAppDefinition(interopDefault);
-  if (definition) return definition;
-
-  const directMap = extractVirtualHostMap(modDefault) ?? extractVirtualHostMap(interopDefault);
-  const result: Record<string, VirtualHost> = { ...directMap };
-
-  for (const [key, exportedValue] of Object.entries(mod)) {
-    if (key === 'default' || key === '__esModule') continue;
-    if (isVirtualHostInstance(exportedValue)) {
-      result[key] = exportedValue;
-    }
+  const outer = mod['default'];
+  const inner = isPlainObject(outer) ? outer['default'] : undefined;
+  for (const candidate of [outer, inner]) {
+    if (!isPlainObject(candidate)) continue;
+    if ('vhosts' in candidate || 'app' in candidate) return defineApp(candidate as AppDefinition);
   }
 
-  if (Object.keys(result).length === 0) return undefined;
-  return { vhosts: result };
+  // CommonJS namespaces can repeat module.exports members as named exports.
+  const entries = new Map<string, unknown>();
+  const seen = new Set<unknown>();
+  function collect(source: Record<string, unknown>, named: boolean) {
+    for (const [key, value] of Object.entries(source)) {
+      if (key === '__esModule' || key === 'module.exports' || (named && key === 'default'))
+        continue;
+      if ((named && !hasProvider(value)) || seen.has(value)) continue;
+      entries.set(key, value);
+      seen.add(value);
+    }
+  }
+  if (isPlainObject(inner) && !hasProvider(inner)) collect(inner, false);
+  else if (isPlainObject(outer)) collect(outer, false);
+  collect(mod, true);
+  if (!entries.size) return undefined;
+  return defineApp({ vhosts: Object.fromEntries(entries) } as AppDefinition);
 }
 
 /**

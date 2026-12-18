@@ -56,7 +56,7 @@ export class ClusterManager {
     private readonly options: ClusterLaunchOptions,
     private readonly onShutdown?: (signal?: NodeJS.Signals) => Promise<void>,
     private readonly entryPoint?: string,
-    private readonly onReady?: (hosts: HostList | undefined) => void,
+    private readonly onReady?: (hosts: HostList | undefined, host: string) => void,
   ) {}
 
   async start(): Promise<this> {
@@ -148,8 +148,13 @@ export class ClusterManager {
       if (this.slots.length === this.options.workers && this.slots.every((entry) => entry.ready)) {
         const initial = !this.ready;
         this.ready = true;
-        if (initial && this.onReady) this.onReady(this.slots[0]?.hosts);
-        else if (initial)
+        if (initial && this.onReady) {
+          const host =
+            'boundHost' in message && typeof message.boundHost === 'string'
+              ? message.boundHost
+              : this.options.host;
+          this.onReady(this.slots[0]?.hosts, host);
+        } else if (initial)
           logPrimary(
             'log',
             `Cluster ready with ${this.options.workers} worker(s) on ${this.options.host}:${this.options.port}.`,

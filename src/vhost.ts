@@ -1,8 +1,26 @@
+import { applicationProviderKey, type ApplicationProvider } from './application-manager.js';
+import { VHostManager } from './vhost-manager.js';
 import { randomUUID } from 'node:crypto';
 import { Application, type HostMetadata } from './application.js';
 import type { NotFoundHandler, VHostOptions } from './types.js';
 
 class VirtualHost extends Application {
+  static readonly #provider: ApplicationProvider<VirtualHost> = {
+    version: 1,
+    isHost(value): value is VirtualHost {
+      return typeof value === 'object' && value !== null && value instanceof VirtualHost;
+    },
+    createManager(hosts) {
+      const manager = new VHostManager();
+      for (const host of hosts) manager.add(host);
+      return manager;
+    },
+  };
+
+  get [applicationProviderKey](): ApplicationProvider<VirtualHost> {
+    return VirtualHost.#provider;
+  }
+
   private _id: string;
   public readonly hosts: string[];
   private readonly hostChangeListeners = new Set<() => void>();
