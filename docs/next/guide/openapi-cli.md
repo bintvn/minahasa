@@ -38,7 +38,7 @@ When AsyncAPI is enabled on the same application or host, realtime operations ca
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Entry point not found                                     | Build the TypeScript project or provide `app/minahasa.js`.                                                                                    |
 | Entry point exports no application or hosts               | Export a definition containing an application or configured virtual hosts.                                                                    |
-| No active application has OpenAPI enabled                | Enable OpenAPI on the application or an active host.                                                                                          |
+| No active application has OpenAPI enabled                 | Enable OpenAPI on the application or an active host.                                                                                          |
 | Invalid metadata or parameter style                       | Correct the field named in the error. See [Metadata Validation](./validation-and-openapi.md#metadata-validation).                             |
 | An earlier templated route can intercept a concrete route | Register the concrete route or mount its router first. See [Route order and OpenAPI](./virtual-hosts-and-routing.md#route-order-and-openapi). |
 
