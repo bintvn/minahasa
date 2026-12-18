@@ -6,6 +6,8 @@ description: Define virtual hosts, mount routers, and register HTTP routes with 
 
 Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and composable **Routers** (`Router`). Snippets using `apiHost`, `defaultHost`, or `users` extend the declarations in the first two sections. Merge their imports in the same module. Examples that declare a new `host` are independent alternatives; export that host from your CLI entry point when trying one.
 
+The core also exports `Application` as a named class and `ApplicationOptions` as a named TypeScript type. An `Application` holds routes, middleware, router mounts, schemas, and documentation configuration without hostname settings. `VirtualHost` extends `Application` with host-specific options and lifecycle. For now, the CLI examples below continue to use virtual hosts.
+
 ## Creating Virtual Hosts
 
 Create hosts and export them from the CLI entry point:
@@ -57,12 +59,12 @@ apiHost.router.enable(users);
 
 ## Defining Routes
 
-Routes can be registered in two forms on both `Router` and `VirtualHost`:
+Routes can be registered in two forms on `Router`, `Application`, and `VirtualHost`:
 
 1. **Handler list form:** `get(path, ...handlers)` when you only need middleware and handlers.
 2. **Options object form:** `post(path, { schema, openapi, maxBodyBytes, handler })` when configuring validation, OpenAPI metadata, or per-route limits.
 
-Both `Router` and `VirtualHost` provide these registration methods:
+All three provide these registration methods:
 
 | Methods                                 | Purpose                                                   |
 | --------------------------------------- | --------------------------------------------------------- |

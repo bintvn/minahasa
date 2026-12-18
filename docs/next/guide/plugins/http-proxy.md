@@ -4,7 +4,7 @@ description: Configure HTTP, HTTPS, and WebSocket reverse proxies by host or pat
 
 # Minahasa.js HTTP Proxy Plugin
 
-Install `@minahasa.js/http-proxy` and register its `proxy()` middleware with `host.use(path, proxy(target, options))` to stream matching requests to an HTTP or HTTPS service. For existing proxy mounts, see [Migration from v0.0.9 to v0.0.10](../../v0.0.11/guide/migration-from-v0-0-9-to-v0-0-10.md).
+Install `@minahasa.js/http-proxy` and register its `proxy()` middleware with `host.use(path, proxy(target, options))` to stream matching requests to an HTTP or HTTPS service. For existing proxy mounts, see [Migration from v0.0.9 to v0.0.10](../../../v0.0.11/guide/migration-from-v0-0-9-to-v0-0-10.md).
 
 ```sh
 npm install @minahasa.js/http-proxy

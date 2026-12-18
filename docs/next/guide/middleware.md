@@ -6,6 +6,8 @@ description: Register middleware on virtual hosts and routers, control handler o
 
 Register middleware on a virtual host with `host.use()` or on a mounted `Router` with `router.use()`. Add an optional path prefix to limit which requests reach the middleware. Both virtual hosts and routers also accept a list of handlers when you register an endpoint.
 
+The named `Application` export also supports `use()` and route middleware. `VirtualHost` extends `Application`, so the same registration and handler ordering apply to both.
+
 Use the [`@minahasa.js/http-proxy` middleware](./plugins/http-proxy.md) to send matching requests to an upstream service.
 
 ## Handler order

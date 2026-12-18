@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export `Application` and the `ApplicationOptions` type from the core package. `VirtualHost` extends `Application` and retains its host-specific options and behavior.
+
 ## [0.0.12] - 2026-12-18
 
 ### Fixed

@@ -74,6 +74,18 @@ export default defineConfig({
     'A lightweight HTTP server and RESTful API framework for Node.js, built in TypeScript.',
   cleanUrls: true,
   lastUpdated: true,
+  markdown: {
+    config(md) {
+      // Repair the archived link at render time without modifying the snapshot.
+      md.core.ruler.before('normalize', 'archived-proxy-migration-link', (state) => {
+        if (state.env.relativePath !== 'v0.0.12/guide/plugins/http-proxy.md') return;
+        state.src = state.src.replace(
+          '](../migration-from-v0-0-9-to-v0-0-10.md)',
+          '](../../../v0.0.11/guide/migration-from-v0-0-9-to-v0-0-10.md)',
+        );
+      });
+    },
+  },
   head: [
     ['meta', { name: 'theme-color', content: '#3178C6' }],
     ['link', { rel: 'icon', href: '/favicon.svg' }],
