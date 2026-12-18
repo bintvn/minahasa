@@ -18,10 +18,10 @@ export function asyncapiEndpoint(
   return new SpecEndpoint(
     'AsyncAPI',
     literalSpecEndpoint(endpoint, 'AsyncAPI endpoint'),
-    (host) =>
-      Asyncapi.project(host.getRealtimeDocumentMounts(), {
+    (application) =>
+      Asyncapi.project(application.getRealtimeDocumentMounts(), {
         ...document,
-        info: { title: host.configuredHostname ?? 'Minahasa API', ...document.info },
+        info: { title: application.asyncapiTitle, ...document.info },
       }),
     (result) => result.document,
   );

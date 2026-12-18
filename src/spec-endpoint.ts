@@ -3,7 +3,7 @@ import { InternalRouteError } from './route-contract.js';
 import type { MinahasaRequest, MinahasaResponse } from './types.js';
 import { copyJSON } from './utils/json.js';
 import { normalizePath } from './utils/path.js';
-import type { VirtualHost } from './vhost.js';
+import type { Application } from './application.js';
 
 export function literalSpecEndpoint(value: unknown, label: string): string {
   if (
@@ -23,29 +23,29 @@ export class SpecEndpoint<T extends object, R = T> {
   constructor(
     readonly name: string,
     readonly endpoint: string,
-    private readonly project: (host: VirtualHost) => R,
+    private readonly project: (application: Application) => R,
     private readonly document: (result: R) => T,
   ) {}
 
-  public resultFor(host: VirtualHost): R {
-    return this.cached(host).result;
+  public resultFor(application: Application): R {
+    return this.cached(application).result;
   }
 
-  public generate(host: VirtualHost): T {
-    return copyJSON(this.document(this.resultFor(host)));
+  public generate(application: Application): T {
+    return copyJSON(this.document(this.resultFor(application)));
   }
 
   public async handle(
-    host: VirtualHost,
+    application: Application,
     request: MinahasaRequest,
     response: MinahasaResponse,
   ): Promise<void> {
     if (request.method !== 'GET' || normalizePath(request.path) !== this.endpoint) return;
-    if (host.findEndpoint('GET', this.endpoint)) return;
+    if (application.findEndpoint('GET', this.endpoint)) return;
     setRequestMatch(request, 'route', this.endpoint);
     let json: string;
     try {
-      json = this.cached(host).json;
+      json = this.cached(application).json;
     } catch (cause) {
       throw new InternalRouteError(`Failed to generate ${this.name} document.`, { cause });
     }
@@ -53,27 +53,29 @@ export class SpecEndpoint<T extends object, R = T> {
     response.end(json);
   }
 
-  private label(host: VirtualHost): string {
-    return `${this.name} endpoint GET ${this.endpoint} on host "${host.hosts.join(', ') || '(unnamed)'}"`;
+  private label(application: Application): string {
+    return `${this.name} endpoint GET ${this.endpoint} on ${application.describeTarget(true)}`;
   }
 
-  public assertNoConflict(host: VirtualHost): void {
-    const conflict = host.findEndpoint('GET', this.endpoint);
+  public assertNoConflict(application: Application): void {
+    const conflict = application.findEndpoint('GET', this.endpoint);
     if (conflict)
-      throw new Error(`${this.label(host)} conflicts with ${conflict.method} ${conflict.pattern}.`);
+      throw new Error(
+        `${this.label(application)} conflicts with ${conflict.method} ${conflict.pattern}.`,
+      );
   }
 
-  private cached(host: VirtualHost) {
-    const version = host.getRouteVersion();
+  private cached(application: Application) {
+    const version = application.getRouteVersion();
     if (this.cache?.version === version) return this.cache;
 
-    this.assertNoConflict(host);
+    this.assertNoConflict(application);
     try {
-      const result = this.project(host);
+      const result = this.project(application);
       const json = JSON.stringify(this.document(result));
       return (this.cache = { version, result, json });
     } catch (cause) {
-      throw new Error(`${this.label(host)}: ${(cause as Error).message}`, { cause });
+      throw new Error(`${this.label(application)}: ${(cause as Error).message}`, { cause });
     }
   }
 }

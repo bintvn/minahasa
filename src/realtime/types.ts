@@ -3,10 +3,10 @@ import type { Socket } from 'node:net';
 import type { RealtimeAsyncapi } from '../asyncapi-types.js';
 import type { OpenapiOperation } from '../openapi-types.js';
 import type { MinahasaRequest, MinahasaResponse } from '../types.js';
-import type { VirtualHost } from '../vhost.js';
+import type { Application } from '../application.js';
 
 export interface RealtimeMountDescription {
-  readonly vhost: VirtualHost;
+  readonly vhost: Application;
   readonly pattern: string;
   /** Whether the host requires an AsyncAPI description for this mount. */
   readonly asyncapiEnabled?: boolean;

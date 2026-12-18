@@ -18,11 +18,11 @@ export function openapiEndpoint(
   return new SpecEndpoint(
     'OpenAPI',
     literalSpecEndpoint(endpoint, 'OpenAPI endpoint'),
-    (host) =>
+    (application) =>
       Openapi.project(
-        host.getOpenapiRouteDescriptors(),
+        application.getOpenapiRouteDescriptors(),
         document,
-        host.getRealtimeOpenapiProjections(document.includeUndocumented ?? true),
+        application.getRealtimeOpenapiProjections(document.includeUndocumented ?? true),
       ),
     (result) => result,
   );

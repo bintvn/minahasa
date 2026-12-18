@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
-import type { OpenapiHttpOptions } from './openapi-types.js';
-import type { AsyncapiHttpOptions } from './asyncapi-types.js';
+import type { ApplicationOptions } from './application.js';
 
 /** Additional methods must be supported by the Node HTTP parser. CONNECT uses a separate transport. */
 export type HttpRouteMethod =
@@ -92,7 +91,7 @@ export type CloseResult = {
   forced: boolean;
 };
 
-export type VHostOptions = {
+export type VHostOptions = ApplicationOptions & {
   /**
    * Array of domain/alias (support '*.example.com' or '*')
    */
@@ -103,21 +102,12 @@ export type VHostOptions = {
    * @default false
    */
   default?: boolean;
-  /** Serve an OpenAPI document for this vhost. `true` serves `GET /openapi.json`. */
-  openapi?: boolean | OpenapiHttpOptions;
-  asyncapi?: boolean | AsyncapiHttpOptions;
   /**
    * Auto start vHost
    * @type {boolean}
    * @default true
    */
   autoStart?: boolean;
-  /**
-   * Override header X-Powered-By
-   * @type {string | boolean}
-   * @default Minahasa.js
-   */
-  xPoweredBy?: string | false;
 };
 
 type RequestPart<Shape, Key extends PropertyKey, Default> = Key extends keyof Shape

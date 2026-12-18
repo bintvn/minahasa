@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Server, ServerResponse, type IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
+import { minahasaDefaultOptions } from './defaults.js';
 import { FileNotFoundError } from './file-response.js';
 import {
   enhanceRequest,
@@ -31,15 +32,6 @@ import {
 import type { RealtimeRegistry } from './realtime/registry.js';
 import type { RealtimeCloseReason } from './realtime/types.js';
 import { MinahasaError } from './errors.js';
-
-const minahasaDefaultOptions = {
-  host: 'localhost',
-  port: 3000,
-  trustProxy: false,
-  xPoweredBy: 'Minahasa.js',
-  maxBodyBytes: 1024 * 1024,
-  http: {},
-} satisfies MinahasaConfig;
 
 interface MinahasaEventArgs {
   ready: [port: number];
@@ -852,7 +844,6 @@ const rejectUnmatchedUpgrade: RequestHandler = (_request, response) => {
 };
 
 export {
-  minahasaDefaultOptions,
   Minahasa,
   type MinahasaConfig,
   type MinahasaEventName,

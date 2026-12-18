@@ -1,7 +1,7 @@
 import type { Router } from '../router.js';
 import type { Socket } from 'node:net';
 import { finished } from 'node:stream/promises';
-import type { VirtualHost } from '../vhost.js';
+import type { Application } from '../application.js';
 import { compilePattern, normalizePath } from '../utils/path.js';
 import type { MinahasaRequest, MinahasaResponse } from '../types.js';
 import { setRequestMatch } from '../request-observation.js';
@@ -28,13 +28,17 @@ export interface MountSource {
 }
 
 function describe(
-  vhost: VirtualHost,
+  application: Application,
   source: MountSource,
   specs: { openapi: boolean; asyncapi: boolean },
 ) {
   const { adapter } = source.registration;
   const { pattern } = source;
-  const descriptor = adapter.describe({ vhost, pattern, asyncapiEnabled: specs.asyncapi });
+  const descriptor = adapter.describe({
+    vhost: application,
+    pattern,
+    asyncapiEnabled: specs.asyncapi,
+  });
   const methods = descriptor?.httpMethods ?? [];
   if (
     !Array.isArray(methods) ||
@@ -124,7 +128,7 @@ export class RealtimeRegistry {
   private closed = false;
 
   constructor(
-    private readonly vhost: VirtualHost,
+    private readonly application: Application,
     private readonly cleanups: RealtimeCleanups,
     sources: MountSource[],
     http: { method: string; pattern: string }[],
@@ -132,17 +136,17 @@ export class RealtimeRegistry {
   ) {
     this.mounts = sources.map((source) => {
       try {
-        return describe(vhost, source, specs);
+        return describe(application, source, specs);
       } catch (cause) {
         throw new Error(
-          `Realtime ${source.registration.adapter.name} ${source.pattern} on host "${vhost.configuredHostname ?? '(default)'}": ${(cause as Error).message}`,
+          `Realtime ${source.registration.adapter.name} ${source.pattern} on ${application.describeTarget()}: ${(cause as Error).message}`,
           { cause },
         );
       }
     });
     const conflict = (mount: Mount, other: string) => {
       throw new Error(
-        `Realtime conflict on host "${vhost.configuredHostname ?? '(default)'}": ${mount.registration.adapter.name} ${mount.pattern} conflicts with ${other}.`,
+        `Realtime conflict on ${application.describeTarget()}: ${mount.registration.adapter.name} ${mount.pattern} conflicts with ${other}.`,
       );
     };
     for (const [index, mount] of this.mounts.entries()) {
@@ -206,13 +210,14 @@ export class RealtimeRegistry {
     const started: Promise<void>[] = [];
     if (!this.reportError || this.closed) return started;
     const mounts = this.mounts;
-    const running = this.vhost.isRunning;
+    const running = this.application.isRunning;
     const desired = running ? mounts.filter((mount) => mount.enabled()) : [];
     for (const [mount, activation] of this.active) {
       if (desired.includes(mount)) continue;
       this.retire(mount, activation, 'removed');
       // A synchronous abort listener may already have reconciled a newer configuration.
-      if (this.mounts !== mounts || this.vhost.isRunning !== running || this.closed) return started;
+      if (this.mounts !== mounts || this.application.isRunning !== running || this.closed)
+        return started;
     }
     if (this.draining) return started;
 
@@ -237,7 +242,7 @@ export class RealtimeRegistry {
     if (item.controller.signal.aborted) return;
     try {
       const instance = await mount.registration.adapter.create({
-        vhost: this.vhost,
+        vhost: this.application,
         pattern: mount.pattern,
         signal: item.controller.signal,
         reportError: (error) => this.report(error),
@@ -273,7 +278,7 @@ export class RealtimeRegistry {
         return;
       }
       item.failed = true;
-      this.vhost.invalidateRealtimeDocuments();
+      this.application.invalidateRealtimeDocuments();
       await this.stop(mount, item, 'startup-failed', Promise.resolve());
       throw new Error(
         `Realtime ${mount.name} ${mount.pattern} failed to start: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -450,7 +455,7 @@ export class RealtimeRegistry {
     if (candidates.length > 1)
       throw new Error(`Multiple mounts for ${definition.name}. Specify the full pattern.`);
     const mount = candidates[0];
-    if (!mount?.enabled() || !this.vhost.isRunning) return undefined;
+    if (!mount?.enabled() || !this.application.isRunning) return undefined;
     return this.active.get(mount)?.instance?.server as T | undefined;
   }
 
@@ -477,7 +482,7 @@ export class RealtimeRegistry {
           if (
             !mount.present() ||
             !mount.enabled() ||
-            !this.vhost.isRunning ||
+            !this.application.isRunning ||
             !item ||
             !instance ||
             (this.draining && (upgrade || !instance.acceptsDuringDrain?.(context)))
