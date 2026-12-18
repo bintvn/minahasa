@@ -47,7 +47,7 @@ Run with the [Getting Started](./getting-started.md) configuration and scripts. 
 
 ## Schema utilities
 
-`Schema.canValidate(value)` tests for a Standard Schema validator. `Schema.canConvert(value)` tests for both JSON Schema converters; pass `'input'` or `'output'` to test a specific direction. `await Schema.validate(schema, value)` returns a value or issues. `Schema.toJSONSchema(schema, direction)` converts using JSON Schema draft 2020-12 and throws if the converter is unavailable. Input describes wire values; output describes validated values.
+`Schema.canValidate(value)` tests for a Standard Schema validator. `Schema.canConvert(value)` tests for both JSON Schema converters; pass `'input'` or `'output'` to test a specific direction. `await Schema.validate(schema, value)` returns a value or issues. `Schema.toJSONSchema(schema, direction, target)` converts using the requested Standard JSON Schema target; `target` defaults to `draft-2020-12` and can be set to `draft-07` when needed. The method throws if the converter is unavailable. Input describes wire values; output describes validated values.
 
 `StandardSchemaV1` describes validation, while `StandardJSONSchemaV1` describes conversion. `InferInput` and `InferOutput` extract provider types. Type annotations alone do not validate runtime data.
 

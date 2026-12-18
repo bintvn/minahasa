@@ -19,7 +19,7 @@ export default defineConfig({
 });
 ```
 
-The helper returns the same object without adding defaults or performing runtime validation. Existing plain object exports remain supported. See [Migration from v0.0.11 to Next](./migration-from-v0-0-11-to-next.md) for TypeScript, JavaScript ESM, and CommonJS examples.
+The helper returns the same object without adding defaults or performing runtime validation. Existing plain object exports remain supported. See [Migration from v0.0.11 to v0.0.12](./migration-from-v0-0-11-to-v0-0-12.md) for TypeScript, JavaScript ESM, and CommonJS examples.
 
 ## Server options
 

@@ -11,7 +11,7 @@ Prepare a Minahasa application for production from TypeScript or JavaScript.
 Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
-This Next page describes unreleased behavior. Build a local checkout first, then replace `/absolute/path/to/minahasa` below with its actual path. Run this install from the consumer application's root. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-next.md) before upgrading existing output.
+This Next page describes unreleased behavior. Build a local checkout first, then replace `/absolute/path/to/minahasa` below with its actual path. Run this install from the consumer application's root. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-v0-0-12.md) before upgrading existing output.
 
 ```sh
 npm install /absolute/path/to/minahasa
@@ -75,7 +75,7 @@ Bundling does not copy files accessed through filesystem calls or computed impor
 The build minifies JavaScript files in `.minahasa/` and preserves their module format.
 Deploy the entire `.minahasa/` directory with the project's `package.json` and runtime dependencies.
 `minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before importing the configuration and application.
-See [Migration from v0.0.11 to Next](./migration-from-v0-0-11-to-next.md) before upgrading existing deployment artifacts.
+See [Migration from v0.0.11 to v0.0.12](./migration-from-v0-0-11-to-v0-0-12.md) before upgrading existing deployment artifacts.
 
 Use `-p, --port` and `-h, --host` to override the listener address.
 

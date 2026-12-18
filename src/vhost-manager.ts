@@ -13,6 +13,7 @@ export class VHostManager {
   private readonly vhosts: VirtualHost[] = [];
   private readonly exactHosts = new Map<string, VirtualHost>();
   private readonly wildcardHosts = new Map<string, { host: VirtualHost; order: number }>();
+  private readonly membershipListeners = new Set<(host: VirtualHost, added: boolean) => void>();
   private readonly hostSubscriptions = new Map<VirtualHost, () => void>();
   private readonly getFallbackNotFoundHandler: () => NotFoundHandler | null;
 
@@ -25,6 +26,12 @@ export class VHostManager {
 
   constructor(options: VHostManagerOptions = {}) {
     this.getFallbackNotFoundHandler = options.getFallbackNotFoundHandler ?? (() => null);
+  }
+
+  /** @internal */
+  public onMembershipChange(listener: (host: VirtualHost, added: boolean) => void): () => void {
+    this.membershipListeners.add(listener);
+    return () => this.membershipListeners.delete(listener);
   }
 
   public add(vHost: VirtualHost) {
@@ -46,7 +53,7 @@ export class VHostManager {
   }
 
   public delete(vhostOrHost: VirtualHost | string): boolean {
-    const before = this.vhosts.length;
+    const removed = new Set<VirtualHost>();
     const hostname = typeof vhostOrHost === 'string' ? vhostOrHost.toLowerCase() : undefined;
 
     for (let i = this.vhosts.length - 1; i >= 0; i--) {
@@ -59,11 +66,15 @@ export class VHostManager {
           : current === vhostOrHost;
       if (!matches) continue;
       this.vhosts.splice(i, 1);
+      removed.add(current);
       this.hostSubscriptions.get(current)?.();
       this.hostSubscriptions.delete(current);
     }
-    if (this.vhosts.length === before) return false;
+    if (!removed.size) return false;
     this.rebuildIndex();
+    for (const host of removed) {
+      for (const listener of this.membershipListeners) listener(host, false);
+    }
     return true;
   }
 
@@ -72,10 +83,14 @@ export class VHostManager {
   }
 
   public clear(): void {
+    const removed = new Set(this.vhosts);
     this.vhosts.length = 0;
     for (const unsubscribe of this.hostSubscriptions.values()) unsubscribe();
     this.hostSubscriptions.clear();
     this.rebuildIndex();
+    for (const host of removed) {
+      for (const listener of this.membershipListeners) listener(host, false);
+    }
   }
 
   public resolve(hostname: string): VirtualHost | undefined {
@@ -98,6 +113,9 @@ export class VHostManager {
   }
 
   private register(host: VirtualHost): void {
+    if (!this.hostSubscriptions.has(host)) {
+      for (const listener of this.membershipListeners) listener(host, true);
+    }
     const order = this.vhosts.length;
     this.vhosts.push(host);
     if (!this.hostSubscriptions.has(host)) {

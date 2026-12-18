@@ -1,0 +1,30 @@
+{
+  "name": "minahasa-realtime-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "minahasa dev",
+    "build": "minahasa build",
+    "start": "minahasa start",
+    "generate:openapi": "minahasa generate openapi",
+    "generate:asyncapi": "minahasa generate asyncapi"
+  },
+  "dependencies": {
+    "@minahasa.js/socket.io": "file:../../../@minahasa.js/socket.io/minahasa.js-socket.io-0.0.0-staging.tgz",
+    "@minahasa.js/ws": "file:../../../@minahasa.js/ws/minahasa.js-ws-0.0.0-staging.tgz",
+    "minahasa": "file:../../minahasa-0.0.12-staging.tgz",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "@minahasa.js/ws": {
+      "minahasa": "$minahasa"
+    },
+    "@minahasa.js/socket.io": {
+      "minahasa": "$minahasa"
+    }
+  }
+}

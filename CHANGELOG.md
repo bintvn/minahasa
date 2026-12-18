@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Allow HTTP-only applications to share a virtual host manager with independent listener cleanup, while keeping realtime mounts exclusive to one application.
+
 - Reject CLI port zero during argument parsing and report the supported 1–65535 range consistently with listener validation. Direct server construction still supports OS-assigned ports.
 
 - Preserve imported and local `require` bindings in development source snapshots. Resolve free CommonJS references using parser-aware transformation without adding a conflicting declaration.
@@ -28,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compile production configuration into a separate `.minahasa/minahasa.config.js` module, preserving callbacks and evaluating environment reads at startup. Reject conflicting configuration output filenames. Rebuild and deploy the complete output directory when upgrading.
 
 ### Added
+
+- Mount WebSocket and Socket.IO adapters on virtual hosts and routers, with per-mount sessions, typed engine lookup, and lifecycle cleanup on shutdown and reload. Export per-host AsyncAPI 3.1.0 with `minahasa generate asyncapi` and include enabled HTTP transports in OpenAPI.
+
+- Add dedicated guides for the `@minahasa.js/ws` and `@minahasa.js/socket.io` plugins, including message contracts, transport options, and deployment considerations.
+
+- Allow `Schema.toJSONSchema()` callers to select a target JSON Schema dialect; the default remains `draft-2020-12`.
 
 - Complete the Next cluster documentation review with a required/optional migration checklist, production environment-file loading, resource-budget guidance, example cluster prerequisites, and discoverable production-start help. Keep benchmark platform and runtime limits explicit.
 

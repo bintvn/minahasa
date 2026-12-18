@@ -124,11 +124,15 @@ export class Schema {
     return (await standard.validate(value)) as StandardSchemaV1.Result<InferOutput<S>>;
   }
 
-  public static toJSONSchema(schema: StandardTypedV1, io: SchemaDirection): JSONSchema {
+  public static toJSONSchema(
+    schema: StandardTypedV1,
+    io: SchemaDirection,
+    target: StandardJSONSchemaV1.Target = 'draft-2020-12',
+  ): JSONSchema {
     const converter = standardOf(schema)?.jsonSchema;
     if (typeof converter?.[io] !== 'function') {
       throw new TypeError(`Expected a Standard JSON Schema v1 ${io} converter.`);
     }
-    return converter[io]({ target: 'draft-2020-12' });
+    return converter[io]({ target });
   }
 }

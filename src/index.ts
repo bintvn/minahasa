@@ -34,8 +34,11 @@ export { Schema } from './schema.js';
 export { defineApp, type AppDefinition } from './app-definition.js';
 export { defineConfig } from './config.js';
 export { Openapi } from './openapi.js';
+export { Asyncapi } from './asyncapi.js';
+export type * from './asyncapi-types.js';
 export { defineRoute } from './route-types.js';
 export type * from './schema.js';
+export type * from './realtime/types.js';
 export type {
   MethodSchemaRouteOptions,
   MethodSchemalessRouteOptions,

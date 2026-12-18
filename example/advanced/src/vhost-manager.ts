@@ -51,7 +51,7 @@ const localhost = new VirtualHost({
 });
 
 // localhost middleware
-const localPrefixes = ['/docs', '/openapi.json', '/files', '/users'];
+const localPrefixes = ['/docs', '/openapi.json', '/asyncapi.json', '/files', '/users'];
 const proxyFrontend = (request: MinahasaRequest) =>
   !localPrefixes.some((prefix) => request.path === prefix || request.path.startsWith(prefix + '/'));
 const localHelmet = helmet();

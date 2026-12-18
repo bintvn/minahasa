@@ -10,6 +10,7 @@ import {
   validateBodyLimit,
 } from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
+import type { AsyncapiDocument } from './asyncapi-types.js';
 import { observeRequest, ObservedServer } from './request-observation.js';
 import { VirtualHost } from './vhost.js';
 import type {
@@ -21,7 +22,14 @@ import type {
   TrustProxy,
 } from './types.js';
 import type { VHostManager } from './vhost-manager.js';
-import { isWebSocketUpgrade, setWebSocketHead } from './websocket-upgrade.js';
+import {
+  isWebSocketClaimed,
+  isWebSocketUpgrade,
+  offerWebSocket,
+  setWebSocketHead,
+} from './websocket-upgrade.js';
+import type { RealtimeRegistry } from './realtime/registry.js';
+import type { RealtimeCloseReason } from './realtime/types.js';
 import { MinahasaError } from './errors.js';
 
 const minahasaDefaultOptions = {
@@ -76,6 +84,10 @@ class Minahasa {
   private shuttingDown = false;
   private readonly sockets = new Set<Socket>();
   private readonly webSockets = new Set<Socket>();
+  private readonly realtime = new Map<VirtualHost, RealtimeRegistry>();
+  private readonly realtimeTasks = new Map<RealtimeRegistry, Promise<boolean>>();
+  private unsubscribeRealtimeManager?: () => void;
+  private realtimeStartup?: AbortController;
   private readonly activeHandlers = new Map<VirtualHost, Set<Promise<void>>>();
   private draining = false;
   private reloading = false;
@@ -286,6 +298,7 @@ class Minahasa {
 
   public beginDrain(): void {
     this.draining = true;
+    for (const registry of this.realtime.values()) registry.beginDrain();
   }
 
   public readonly readinessHandler: RequestHandler = async (_request, response) => {
@@ -347,12 +360,19 @@ class Minahasa {
     });
   }
 
+  public generateAsyncapiDocuments(): { host: VirtualHost; document: AsyncapiDocument }[] {
+    return this.vhostManager.list().flatMap((host) => {
+      const document = host.generateAsyncapiDocument();
+      return document === undefined ? [] : [{ host, document }];
+    });
+  }
+
   /** @internal */
   public prepareVirtualHosts(manager: VHostManager): void {
     let defaultVhost: VirtualHost | undefined;
 
     for (const host of manager.list()) {
-      if (host.isRunning) host.prepareOpenapi();
+      if (host.isRunning) host.prepareSpecifications();
       if (defaultVhost && host.isDefault)
         throw new MinahasaError(
           `Duplicate default host. ${defaultVhost.configuredHostname} is already registered as default host.`,
@@ -365,10 +385,43 @@ class Minahasa {
 
   /** @internal */
   public replaceVirtualHosts(manager: VHostManager): VHostManager {
+    if (this.draining || this.reloading || this.pendingListen)
+      throw new MinahasaError('Application is changing state.');
     this.prepareVirtualHosts(manager);
     const previous = this.vhostManager;
-    this.vhostManager = manager;
+    if (!this.server) this.vhostManager = manager;
+    else if (![...previous.list(), ...manager.list()].some((host) => host.hasRealtimeRoutes())) {
+      // Keep synchronous replacement for HTTP-only applications.
+      this.unsubscribeRealtimeManager?.();
+      for (const host of this.realtime.keys()) this.retireRealtime(host, 'reload');
+      this.vhostManager = manager;
+      void this.startRealtime(manager).catch(this.reportRealtimeError);
+    } else {
+      this.setReloading(true);
+      void this.pauseRealtime()
+        .then(() => this.activateVirtualHosts(manager))
+        .catch(async (error) => {
+          this.reportRealtimeError(error);
+          if (!this.draining) await this.activateVirtualHosts(previous);
+        })
+        .then(() => this.setReloading(false))
+        .catch(this.reportRealtimeError);
+    }
     return previous;
+  }
+
+  /** @internal */
+  public async activateVirtualHosts(manager: VHostManager): Promise<void> {
+    if (this.draining) throw new MinahasaError('Application is shutting down.');
+    this.prepareVirtualHosts(manager);
+    await this.startRealtime(manager);
+    if (this.draining) throw new MinahasaError('Application is shutting down.');
+    this.vhostManager = manager;
+  }
+
+  /** @internal */
+  public async pauseRealtime(): Promise<void> {
+    await this.closeRealtime('reload');
   }
 
   /** @internal */
@@ -387,6 +440,100 @@ class Minahasa {
     this.shutdownPromise = null;
     if (this._listeners.shutdown.size > 0) this.enableShutdownSignals();
     this.prepareVirtualHosts(this.vhostManager);
+    this.pendingListen = Promise.resolve()
+      .then(() => {
+        if (this.draining) throw new MinahasaError('Application is shutting down.');
+        return this.startServer();
+      })
+      .catch(async (error) => {
+        if (this.draining) throw error;
+        try {
+          await this.closeRealtime('startup-failed');
+        } catch (cleanupError) {
+          throw new AggregateError([error, cleanupError], 'Realtime startup and cleanup failed.');
+        }
+        throw error;
+      });
+    try {
+      this.server = await this.pendingListen;
+    } finally {
+      this.pendingListen = null;
+    }
+    await this.emit('ready', this.boundPort);
+    return this.server;
+  }
+
+  private readonly reportRealtimeError = (error: Error): void => {
+    if (!this._listeners.error.size) console.error(error);
+    else void this.emit('error', error).catch(console.error);
+  };
+
+  private retireRealtime(host: VirtualHost, reason: RealtimeCloseReason): void {
+    const registry = this.realtime.get(host);
+    if (!registry) return;
+    this.realtime.delete(host);
+    const task = registry.close(reason);
+    host.releaseRealtime(registry);
+    this.realtimeTasks.set(registry, task);
+    void task.then(() => this.realtimeTasks.delete(registry));
+  }
+
+  private async closeRealtime(reason: RealtimeCloseReason): Promise<boolean> {
+    this.realtimeStartup?.abort(new MinahasaError('Realtime startup was cancelled.'));
+    this.unsubscribeRealtimeManager?.();
+    delete this.unsubscribeRealtimeManager;
+    for (const host of this.realtime.keys()) this.retireRealtime(host, reason);
+    return (await Promise.all(this.realtimeTasks.values())).some(Boolean);
+  }
+
+  private async startRealtime(manager: VHostManager): Promise<void> {
+    const controller = new AbortController();
+    this.realtimeStartup = controller;
+    let abort!: () => void;
+    const cancelled = new Promise<never>((_resolve, reject) => {
+      abort = () => reject(controller.signal.reason);
+      controller.signal.addEventListener('abort', abort, { once: true });
+    });
+    // Preparation can throw before the activation race starts.
+    void cancelled.catch(() => {});
+    try {
+      for (const host of new Set(manager.list())) this.realtime.set(host, host.prepareRealtime());
+      this.unsubscribeRealtimeManager = manager.onMembershipChange((host, added) => {
+        if (!added) {
+          this.retireRealtime(host, 'removed');
+          return;
+        }
+        host.prepareSpecifications();
+        const registry = host.prepareRealtime();
+        this.realtime.set(host, registry);
+        if (this.draining) registry.beginDrain();
+        void registry.activate(this.reportRealtimeError).catch(this.reportRealtimeError);
+      });
+      await Promise.race([
+        Promise.all(
+          [...this.realtime.values()].map((registry) =>
+            registry.activate(this.reportRealtimeError),
+          ),
+        ),
+        cancelled,
+      ]);
+      await Promise.race([
+        Promise.all([...this.realtime.values()].map((registry) => registry.whenReady(true))),
+        cancelled,
+      ]);
+      controller.signal.throwIfAborted();
+    } catch (error) {
+      if (!controller.signal.aborted) await this.closeRealtime('startup-failed');
+      throw error;
+    } finally {
+      controller.signal.removeEventListener('abort', abort);
+      if (this.realtimeStartup === controller) delete this.realtimeStartup;
+    }
+  }
+
+  private async startServer(): Promise<Server> {
+    await this.startRealtime(this.vhostManager);
+    if (this.draining) throw new MinahasaError('Application is shutting down.');
 
     const { connectionsCheckingInterval, headersTimeout, requestTimeout } = this.config.http;
     const defaultCheckInterval = 30_000;
@@ -418,15 +565,27 @@ class Minahasa {
       // A caller that registers its own listener continues to own upgrades.
       if (server.listenerCount('upgrade') === 1) void this.dispatchWebSocket(req, head);
     });
+    server.on('newListener', (event) => {
+      if (
+        event === 'upgrade' &&
+        [...this.realtime.values()].some((registry) => registry.hasUpgrade)
+      )
+        process.emitWarning(
+          'An external upgrade listener takes ownership of upgrades on this server, including realtime mounts.',
+        );
+    });
     server.on('connection', (socket) => {
       this.sockets.add(socket);
       socket.once('close', () => this.sockets.delete(socket));
     });
     server.once('close', () => {
-      if (this.server === server) this.server = null;
+      if (this.server !== server) return;
+      this.server = null;
+      // A direct Node server.close() must release the application resources too.
+      if (!this.pendingClose) void this.close().catch(this.reportRealtimeError);
     });
 
-    this.pendingListen = new Promise<Server>((resolve, reject) => {
+    return new Promise<Server>((resolve, reject) => {
       server.once('error', reject);
       server.listen(this.listeningPort, this.listeningHost, () => {
         server.off('error', reject);
@@ -442,16 +601,6 @@ class Minahasa {
         resolve(server);
       });
     });
-
-    try {
-      this.server = await this.pendingListen;
-    } finally {
-      this.pendingListen = null;
-    }
-
-    await this.emit('ready', this.boundPort);
-
-    return server;
   }
 
   public close(): Promise<void>;
@@ -477,46 +626,55 @@ class Minahasa {
   }
 
   private async drain(timeout: number | undefined): Promise<CloseResult> {
-    if (this.pendingListen) {
-      try {
-        await this.pendingListen;
-      } catch {
-        return { forced: false };
-      }
-    }
-
-    if (!this.server) return { forced: false };
-
-    const activeServer = this.server;
     let timer: NodeJS.Timeout | undefined;
     let forced = this.disconnectWebSockets();
-
-    try {
+    const cleanup = this.closeRealtime('shutdown');
+    const closeServer = async () => {
+      if (this.pendingListen) await this.pendingListen.catch(() => {});
+      const activeServer = this.server;
+      if (!activeServer) return;
       await new Promise<void>((resolve, reject) => {
         activeServer.close((err) => {
           if (err) reject(err);
           else {
             console.log('HTTP Server closed.');
-
             resolve();
           }
         });
-
-        if (timeout === undefined) return;
-
-        timer = setTimeout(() => {
-          for (const socket of this.sockets) {
-            if (socket.destroyed) continue;
-            forced = true;
-            socket.destroy();
-          }
-        }, timeout);
       });
+    };
+    const closed = closeServer();
+    let finished = false;
+    try {
+      const completed = Promise.all([cleanup, closed]).then(([realtimeForced]) => {
+        finished = true;
+        forced ||= realtimeForced;
+      });
+      if (timeout === undefined) await completed;
+      else {
+        await Promise.race([
+          completed,
+          new Promise<void>((resolve) => {
+            timer = setTimeout(() => {
+              for (const socket of this.sockets) {
+                if (socket.destroyed) continue;
+                forced = true;
+                socket.destroy();
+              }
+              for (const registry of this.realtimeTasks.keys()) registry.forceClose();
+              resolve();
+            }, timeout);
+          }),
+        ]);
+        if (!finished) {
+          // Destroyed sockets still have to finish closing before the listener can be reused.
+          await closed;
+          if (!finished) forced = true;
+        }
+      }
     } finally {
       clearTimeout(timer);
-      this.server = null;
     }
-
     return { forced };
   }
 
@@ -540,8 +698,9 @@ class Minahasa {
     socket.once('close', () => this.webSockets.delete(socket));
     response.shouldKeepAlive = false;
     response.assignSocket(socket);
-    response.on('error', () => socket.destroy());
-    response.once('finish', () => {
+    const onResponseError = () => socket.destroy();
+    response.on('error', onResponseError);
+    const onFinish = () => {
       response.detachSocket(socket);
       if (response.statusCode !== 101) socket.destroySoon();
       // This response is detached from Node's normal HTTP server finish handler.
@@ -549,6 +708,13 @@ class Minahasa {
         response.destroyed = true;
         response.emit('close');
       });
+    };
+    response.once('finish', onFinish);
+    offerWebSocket(request, () => {
+      response.off('finish', onFinish);
+      response.off('error', onResponseError);
+      response.detachSocket(socket);
+      this.webSockets.delete(socket);
     });
 
     if (
@@ -564,7 +730,8 @@ class Minahasa {
     setWebSocketHead(request, head);
     try {
       await this.dispatchRequest(request, response, true);
-      if (!response.writableEnded && !response.destroyed) socket.destroy();
+      if (!isWebSocketClaimed(request) && !response.writableEnded && !response.destroyed)
+        socket.destroy();
     } catch {
       socket.destroy();
     }
@@ -651,7 +818,7 @@ class Minahasa {
         });
       }
 
-      if (response.writableEnded || response.destroyed) return;
+      if (isWebSocketClaimed(rawReq) || response.writableEnded || response.destroyed) return;
       if (response.headersSent) {
         response.destroy();
 

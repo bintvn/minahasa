@@ -11,7 +11,7 @@ Minahasa is a lightweight HTTP server and REST API framework built on `node:http
 - Node.js `>=24.15.0`
 - TypeScript 7 and Node.js types for this TypeScript example
 
-On Windows, use a patched Node.js runtime as described in the [migration verification notes](./migration-from-v0-0-11-to-next.md#migration-verification-coverage).
+On Windows, use a patched Node.js runtime as described in the [migration verification notes](./migration-from-v0-0-11-to-v0-0-12.md#migration-verification-coverage).
 
 Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript entry points](./minahasa-dev.md#javascript-entry-points) for their file layout.
 

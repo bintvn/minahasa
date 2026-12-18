@@ -1,9 +1,7 @@
 import { isRouteMethod } from './http-methods.js';
 import { findSchemaModels, promoteSchemaModels, schemaMatches } from './openapi-models.js';
 import { validateOpenapiMetadata, validateParameterStyle } from './openapi-validation.js';
-import { mkdir, mkdtempDisposable, rename, writeFile } from 'node:fs/promises';
 import { STATUS_CODES } from 'node:http';
-import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   componentReference,
@@ -23,6 +21,7 @@ import type {
 } from './openapi-types.js';
 import type { RouteDescriptor, RouteSchema } from './route-types.js';
 import type { Router } from './router.js';
+import type { RealtimeOpenapiProjection } from './realtime/documents.js';
 import type { JSONResponseStatus } from './types.js';
 import { Schema } from './schema.js';
 import {
@@ -34,6 +33,7 @@ import {
 import type { JSONSchema, SchemaDirection, StandardSchemaV1 } from './schema.js';
 import { isJSONMediaType, responseAllowsBody, snapshotSchema } from './route-schema.js';
 import { copyJSON, isRecord, resolvePointer } from './utils/json.js';
+import { writeJsonDocument } from './utils/write-json-document.js';
 import { compilePattern, joinPaths, normalizePath } from './utils/path.js';
 
 const methods = new Set([
@@ -637,6 +637,81 @@ class OperationBuilder {
   }
 }
 
+function wsResponse(document: OpenapiDocument, response: Response): OpenapiResponse {
+  const resolved = resolveObject<OpenapiResponse>(document, response);
+  if (!resolved || resolved.content !== undefined)
+    throw new Error('A WebSocket response 101 must resolve to a response without content.');
+  return resolved;
+}
+
+function mergeWebSocket(
+  document: OpenapiDocument,
+  principal: OpenapiOperation,
+  handshake: OpenapiOperation,
+  explicitParameters: readonly Parameter[],
+): void {
+  const {
+    operationId: _operationId,
+    responses: { 101: upgrade, ...otherResponses } = {},
+    parameters: _parameters,
+    'x-asyncapi': link,
+    ...metadata
+  } = handshake;
+  const existing = principal.responses?.[101];
+  if (existing && upgrade) {
+    const old = wsResponse(document, existing);
+    const added = wsResponse(document, upgrade);
+    for (const field of ['headers', 'links'] as const) {
+      if (added[field] !== undefined && !isDeepStrictEqual(old[field], added[field]))
+        throw new Error('Conflicting response 101 on the HTTP GET and WebSocket handshake.');
+    }
+  }
+  if (upgrade && !existing) principal.responses = { ...principal.responses, 101: upgrade };
+
+  const ordinaryParameters = principal.parameters?.map((entry) =>
+    resolveObject<OpenapiParameter>(document, entry),
+  );
+  for (const entry of explicitParameters) {
+    const parameter = resolveObject<OpenapiParameter>(document, entry);
+    if (parameter?.in !== 'path') continue;
+    const ordinary = ordinaryParameters?.find(
+      (item) => item?.in === 'path' && item.name === parameter.name,
+    );
+    if (
+      ordinary &&
+      (!isDeepStrictEqual(ordinary.schema, parameter.schema) ||
+        !isDeepStrictEqual(ordinary.content, parameter.content) ||
+        (ordinary.style ?? 'simple') !== (parameter.style ?? 'simple') ||
+        (ordinary.explode ?? false) !== (parameter.explode ?? false))
+    )
+      throw new Error(`Conflicting WebSocket path parameter "${parameter.name}".`);
+  }
+  if (link) {
+    const current = principal['x-asyncapi'];
+    if (
+      isRecord(current) &&
+      isRecord(link) &&
+      current['endpoint'] === link['endpoint'] &&
+      Array.isArray(current['channels']) &&
+      Array.isArray(link['channels'])
+    ) {
+      principal['x-asyncapi'] = {
+        ...link,
+        channels: [...new Set([...current['channels'], ...link['channels']])],
+      };
+    } else principal['x-asyncapi'] = link;
+  }
+  const detail = {
+    ...metadata,
+    ...(explicitParameters.length ? { parameters: explicitParameters } : {}),
+    ...(Object.keys(otherResponses).length ? { responses: otherResponses } : {}),
+  };
+  if (Object.keys(detail).length)
+    principal['x-websocket-handshake'] = copyJSON(
+      detail,
+    ) as OpenapiOperation['x-websocket-handshake'];
+}
+
 export class Openapi {
   constructor(
     private readonly routes: readonly RouteDescriptor[] = [],
@@ -649,14 +724,7 @@ export class Openapi {
 
   /** @internal */
   public static async writeDocument(document: OpenapiDocument, path: string): Promise<void> {
-    const destination = resolve(path);
-    const directory = dirname(destination);
-
-    await mkdir(directory, { recursive: true });
-    await using temporaryDirectory = await mkdtempDisposable(join(directory, '.openapi-'));
-    const temporaryFile = join(temporaryDirectory.path, 'document.json');
-    await writeFile(temporaryFile, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
-    await rename(temporaryFile, destination);
+    await writeJsonDocument(document, path);
   }
 
   public static snapshot(
@@ -669,6 +737,15 @@ export class Openapi {
   public static generate(
     routes: readonly RouteDescriptor[],
     options: OpenapiOptions = {},
+  ): OpenapiDocument {
+    return this.project(routes, options, []);
+  }
+
+  /** @internal */
+  public static project(
+    routes: readonly RouteDescriptor[],
+    options: OpenapiOptions,
+    realtime: readonly RealtimeOpenapiProjection[],
   ): OpenapiDocument {
     const { info, includeUndocumented = true, ...metadata } = copyJSON(options);
     const document: OpenapiDocument = {
@@ -692,7 +769,11 @@ export class Openapi {
     const builders: (() => void)[] = [];
     const earlierTemplates: { method: string; regex: RegExp; source: string }[] = [];
 
-    for (const route of routes) {
+    const sources = [
+      ...routes.map((route) => ({ route, projection: undefined })),
+      ...realtime.map((projection) => ({ route: projection.route, projection })),
+    ];
+    for (const { route, projection } of sources) {
       if (route.method === 'USE') continue;
 
       const pattern = route.prefix
@@ -700,7 +781,7 @@ export class Openapi {
         : normalizePath(route.pattern);
       const source = `${route.method} ${pattern}${route.prefix ? ` (mount "${route.prefix}", route "${route.pattern}")` : ''}`;
 
-      if (pattern.split('/').some((segment) => segment.startsWith(':')))
+      if (!projection && pattern.split('/').some((segment) => segment.startsWith(':')))
         earlierTemplates.push({
           method: route.method,
           regex: compilePattern(pattern, false).regex,
@@ -720,7 +801,7 @@ export class Openapi {
         }
 
         const { path, shape, names } = routePath(pattern);
-        if (names.length === 0) {
+        if (!projection && names.length === 0) {
           const pathname = normalizePath(path);
           const conflict = earlierTemplates.find(
             ({ method, regex }) =>
@@ -740,9 +821,23 @@ export class Openapi {
         const key = `${route.method} ${path}`;
         const existing = operations.get(key);
 
-        if (existing) throw new Error(`Duplicate operation conflicts with ${existing}.`);
-
         const operation = typeof route.openapi === 'object' ? copyJSON(route.openapi) : {};
+        if (existing) {
+          const ordinary = document.paths[path]?.get;
+          if (!projection?.upgradeOnly || route.method !== 'GET' || !ordinary)
+            throw new Error(`Duplicate operation conflicts with ${existing}.`);
+          builders.push(() => {
+            try {
+              const parameters = operation.parameters ?? [];
+              new OperationBuilder(document, key, names).build(route, operation);
+              wsResponse(document, operation.responses![101]!);
+              mergeWebSocket(document, ordinary, operation, parameters);
+            } catch (cause) {
+              throw operationError(source, cause);
+            }
+          });
+          continue;
+        }
 
         if (operation.operationId !== undefined) {
           if (typeof operation.operationId !== 'string' || !operation.operationId.trim())
@@ -772,6 +867,7 @@ export class Openapi {
         builders.push(() => {
           try {
             new OperationBuilder(document, key, names).build(route, operation);
+            if (projection?.upgrade) wsResponse(document, operation.responses![101]!);
           } catch (cause) {
             throw operationError(source, cause);
           }

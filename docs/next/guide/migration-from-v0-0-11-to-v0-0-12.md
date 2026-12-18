@@ -1,22 +1,35 @@
 ---
-description: Adopt defineConfig when upgrading Minahasa from v0.0.11 to the next release.
+description: Upgrade Minahasa from v0.0.11 to v0.0.12, including CLI, cluster, and realtime changes.
 ---
 
-# Migration from v0.0.11 to Next
+# Migration from v0.0.11 to v0.0.12
 
-This guide covers changes available in Next. The target release number will be updated when the release is assigned.
+This guide covers the changes planned for v0.0.12, currently available in the unreleased Next documentation.
 
 ## Upgrade checklist
 
-| Step                                                                                                            | Required or optional                                                 | Verification                                                                                         |
-| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Rebuild production output and deploy the complete `.minahasa/` directory with matching CLI/runtime dependencies | Required for the new CLI bootstrap                                   | Run `minahasa build`, then `minahasa start`, and request an existing route on the same port          |
-| Replace direct `node .minahasa/minahasa.server.js` deployment commands with `minahasa start`                    | Required if your deployment used the old launcher                    | Check the deployment command and confirm startup without a launcher file                             |
-| Wrap the existing configuration in `defineConfig()`                                                             | Optional; plain objects remain supported                             | Preserve option values and callbacks, then check `dev` and `build/start` before enabling cluster     |
-| Enable `cluster` or `--workers`                                                                                 | Optional; omission keeps single-process mode                         | Audit singleton jobs, pool limits, sessions, and schema setup first; verify serving PIDs and cleanup |
-| Adapt application log parsers                                                                                   | Required if they parse worker output as unprefixed lines or raw JSON | Check worker ID/PID prefixes on stdout and stderr                                                    |
+| Step                                                                                                            | Required or optional                                                     | Verification                                                                                         |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Rebuild production output and deploy the complete `.minahasa/` directory with matching CLI/runtime dependencies | Required for the new CLI bootstrap                                       | Run `minahasa build`, then `minahasa start`, and request an existing route on the same port          |
+| Replace direct `node .minahasa/minahasa.server.js` deployment commands with `minahasa start`                    | Required if your deployment used the old launcher                        | Check the deployment command and confirm startup without a launcher file                             |
+| Wrap the existing configuration in `defineConfig()`                                                             | Optional; plain objects remain supported                                 | Preserve option values and callbacks, then check `dev` and `build/start` before enabling cluster     |
+| Enable `cluster` or `--workers`                                                                                 | Optional; omission keeps single-process mode                             | Audit singleton jobs, pool limits, sessions, and schema setup first; verify serving PIDs and cleanup |
+| Adapt application log parsers                                                                                   | Required if they parse worker output as unprefixed lines or raw JSON     | Check worker ID/PID prefixes on stdout and stderr                                                    |
+| Review realtime routes, access checks, and specification generation                                             | Required when adopting realtime mounts or relying on generated filenames | Check middleware order, path conflicts, and generated OpenAPI output                                 |
 
 The walkthrough below separates these changes. Keep cluster disabled while verifying the configuration migration. To return from cluster to a single process, remove `--workers` and omit `cluster` or set it to `false`, then restart the CLI.
+
+## Realtime and generated specifications
+
+WebSocket and Socket.IO mounts are new in v0.0.12. Existing HTTP-only applications do not need to install an adapter or enable AsyncAPI. To add them, install the separate [ws](./plugins/ws.md) or [Socket.IO](./plugins/socket.io.md) plugin and register it with `host.realtime()` or `router.realtime()`.
+
+When adding a realtime mount to an existing path, move any access checks that must also protect WebSocket upgrades from an ordinary GET handler into middleware registered before the mount. Ordinary HTTP handlers are skipped for upgrades claimed by a realtime mount. Socket.IO polling also uses HTTP GET and POST: use a static transport path without overlapping HTTP routes, and place local mounts before catch-all proxies. If a proxy catches specification requests, exclude `/openapi.json` and `/asyncapi.json` or your configured endpoints from its filter.
+
+Existing OpenAPI generation still uses `minahasa generate openapi`. Realtime mounts can add transport operations and, when AsyncAPI is enabled, `x-asyncapi` links. Run `minahasa generate asyncapi` separately to create the companion files. Filenames are now allocated across running hosts with either specification enabled, so a colliding host that only enables AsyncAPI can change an OpenAPI file's numeric suffix. Check scripts that depend on generated filenames. A failed `generate` command now exits with status 1.
+
+If multiple application instances share a virtual host manager, give each listener its own manager and realtime mounts before adding realtime endpoints. HTTP-only applications can continue to share a manager. For polling across workers, route each session to its owning worker. See the [realtime guide](./realtime.md) for lifecycle and deployment details.
+
+`Schema.toJSONSchema(schema, direction)` remains compatible and still defaults to `draft-2020-12`. An optional third argument selects a different supported target.
 
 ## Adopt `defineConfig()` optionally
 
@@ -107,7 +120,7 @@ Development now prefers `src/minahasa.ts` when both TypeScript and JavaScript en
 
 Existing applications remain in single-process mode when `cluster` and `--workers` are omitted. To keep that mode explicitly, use `defineConfig({ cluster: false })`.
 
-Next accepts `cluster: { workers: 1 }`, `cluster: { workers: 4 }`, or `cluster: { workers: 'auto' }`. Both `dev` and `start` accept `--workers 1`, `--workers 4`, and `--workers auto`. CLI values override valid project settings. A count of one requests cluster mode, including when automatic detection returns one.
+v0.0.12 accepts `cluster: { workers: 1 }`, `cluster: { workers: 4 }`, or `cluster: { workers: 'auto' }`. Both `dev` and `start` accept `--workers 1`, `--workers 4`, and `--workers auto`. CLI values override valid project settings. A count of one requests cluster mode, including when automatic detection returns one.
 
 These options now start a primary and the selected number of workers on the same host and port. Unexpected worker exits are replaced within a fixed restart budget. Application startup runs per worker, so check database connection limits, scheduled jobs, and in-memory state before enabling cluster. Development cluster reload now runs through one watcher in the primary. Cluster shutdown now drains workers and awaits their cleanup before primary cleanup, with fixed deadlines. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for validation and precedence.
 

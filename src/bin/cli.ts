@@ -35,7 +35,7 @@ try {
       `[process PID ${process.pid}] ${cli.isInteractive() ? styleText('red', error.message) : error.message}`,
     );
   } else {
-    if (command === 'start' || command === 'dev') process.exitCode = 1;
+    if (command === 'start' || command === 'dev' || command === 'generate') process.exitCode = 1;
     logProcess('error', error);
   }
 }

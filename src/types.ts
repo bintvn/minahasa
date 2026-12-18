@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
 import type { OpenapiHttpOptions } from './openapi-types.js';
+import type { AsyncapiHttpOptions } from './asyncapi-types.js';
 
 /** Additional methods must be supported by the Node HTTP parser. CONNECT uses a separate transport. */
 export type HttpRouteMethod =
@@ -104,6 +105,7 @@ export type VHostOptions = {
   default?: boolean;
   /** Serve an OpenAPI document for this vhost. `true` serves `GET /openapi.json`. */
   openapi?: boolean | OpenapiHttpOptions;
+  asyncapi?: boolean | AsyncapiHttpOptions;
   /**
    * Auto start vHost
    * @type {boolean}

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { validateRouteMethod } from './http-methods.js';
-import { OpenapiEndpoint } from './openapi-endpoint.js';
+import { asyncapiEndpoint } from './asyncapi-endpoint.js';
+import type { AsyncapiDocument } from './asyncapi-types.js';
+import { openapiEndpoint } from './openapi-endpoint.js';
 import type { OpenapiDocument } from './openapi-types.js';
 import { setRequestMatch } from './request-observation.js';
 import { InternalRouteError } from './route-contract.js';
@@ -29,6 +31,15 @@ import type {
 } from './types.js';
 import { RouteNotFoundError } from './errors.js';
 import { minahasaDefaultOptions } from './client.js';
+import { joinPaths } from './utils/path.js';
+import { RealtimeRegistry, type MountSource, type RealtimeCleanups } from './realtime/registry.js';
+import type { RealtimeAdapter } from './realtime/types.js';
+import {
+  projectRealtimeOpenapi,
+  type RealtimeDocumentMount,
+  type RealtimeOpenapiProjection,
+} from './realtime/documents.js';
+import { getWebSocketHead, isWebSocketClaimed } from './websocket-upgrade.js';
 
 type MountedRouterEntry = {
   router: Router;
@@ -89,10 +100,17 @@ class VirtualHost {
 
   private _running: boolean;
   private readonly xPoweredBy: string | false;
-  private readonly openapi: OpenapiEndpoint | undefined;
+  private readonly openapi: ReturnType<typeof openapiEndpoint>;
+  private readonly asyncapi: ReturnType<typeof asyncapiEndpoint>;
   private readonly layers: PipelineLayer[] = [];
   private readonly directories: DirectoryMount[] = [];
   private layerVersion = 0;
+  private realtimeRegistry?: RealtimeRegistry;
+  private readonly realtimeRegistries = new Set<RealtimeRegistry>();
+  private readonly realtimeCleanups: RealtimeCleanups = new WeakMap();
+  private realtimeSnapshot?: { version: string; registry: RealtimeRegistry };
+  private realtimePreview?: RealtimeRegistry;
+  private readonly realtimeSubscriptions = new Map<Router, () => void>();
   private errorHandler: ErrorHandler | null = null;
   private notFoundHandler: NotFoundHandler | null = null;
   private readonly getFallbackNotFoundHandler: () => NotFoundHandler | null;
@@ -124,48 +142,41 @@ class VirtualHost {
     this.xPoweredBy =
       options.xPoweredBy !== undefined ? options.xPoweredBy : minahasaDefaultOptions.xPoweredBy;
     this._running = options.autoStart ?? true;
-    this.openapi = OpenapiEndpoint.from(options.openapi);
+    this.openapi = openapiEndpoint(options.openapi);
+    this.asyncapi = asyncapiEndpoint(options.asyncapi);
     this.getFallbackNotFoundHandler = getFallbackNotFoundHandler;
     this._id = randomUUID();
 
     this.router = new VirtualHostRouterManager({
       onAdd: (router, prefix) => {
-        this.layers.push({
-          kind: 'mounted',
-          entry: { router, prefix, enabled: true },
+        this.layers.push({ kind: 'mounted', entry: { router, prefix, enabled: true } });
+        this.changeLayers(() => {
+          this.layers.pop();
         });
-        this.layerVersion++;
       },
       onDelete: (target) => {
-        const before = this.layers.length;
-
-        for (let i = this.layers.length - 1; i >= 0; i--) {
-          const layer = this.layers[i];
-
-          if (layer?.kind === 'mounted' && layer.entry.router === target) this.layers.splice(i, 1);
-        }
-
-        if (this.layers.length === before) return false;
-
-        this.layerVersion++;
-
+        const deleted = this.layers.flatMap((layer, index) =>
+          layer.kind === 'mounted' && layer.entry.router === target ? [{ layer, index }] : [],
+        );
+        if (!deleted.length) return false;
+        for (const { index } of [...deleted].reverse()) this.layers.splice(index, 1);
+        this.changeLayers(() => {
+          for (const { layer, index } of deleted) this.layers.splice(index, 0, layer);
+        });
         return true;
       },
       onSetEnabled: (target, enabled) => {
-        let updated = false;
-
-        for (const layer of this.layers) {
-          if (layer.kind === 'mounted' && layer.entry.router === target) {
-            if (layer.entry.enabled !== enabled) {
-              layer.entry.enabled = enabled;
-              this.layerVersion++;
-            }
-
-            updated = true;
-          }
+        const entries = this.layers.flatMap((layer) =>
+          layer.kind === 'mounted' && layer.entry.router === target ? [layer.entry] : [],
+        );
+        const changed = entries.filter((entry) => entry.enabled !== enabled);
+        if (changed.length) {
+          for (const entry of changed) entry.enabled = enabled;
+          this.changeLayers(() => {
+            for (const entry of changed) entry.enabled = !enabled;
+          });
         }
-
-        return updated;
+        return entries.length > 0;
       },
     });
   }
@@ -183,12 +194,27 @@ class VirtualHost {
   }
 
   public start(): this {
-    this._running = true;
+    if (!this._running) {
+      this._running = true;
+      this.layerVersion++;
+      try {
+        if (this.realtimeRegistry) this.prepareSpecifications();
+      } catch (error) {
+        this._running = false;
+        this.layerVersion++;
+        throw error;
+      }
+      this.realtimeRegistry?.refresh();
+    }
     return this;
   }
 
   public stop(): this {
-    this._running = false;
+    if (this._running) {
+      this._running = false;
+      this.layerVersion++;
+      this.realtimeRegistry?.refresh();
+    }
     return this;
   }
 
@@ -455,6 +481,185 @@ class VirtualHost {
     return this;
   }
 
+  public realtime<T>(path: string, definition: RealtimeAdapter<T>): this {
+    this.getOrCreateTailDirectRouter().realtime(path, definition);
+    return this;
+  }
+
+  public getRealtime<T>(definition: RealtimeAdapter<T>, fullPattern?: string): T | undefined {
+    return this.realtimeRegistry?.lookup(definition, fullPattern);
+  }
+
+  /** @internal */
+  public prepareRealtime(): RealtimeRegistry {
+    if (this.realtimeRegistry?.hasMounts)
+      throw new Error('Realtime mounts already belong to a running application.');
+    // HTTP-only listeners keep independent lifecycle state on a shared virtual host.
+    const registry = this.realtimeRegistry
+      ? this.buildRealtimeSnapshot()
+      : this.getRealtimeSnapshot();
+    this.realtimeRegistries.add(registry);
+    this.realtimeRegistry ??= registry;
+    this.updateRealtimeSubscriptions();
+    return registry;
+  }
+
+  /** Wait for the current set of realtime activations and cleanups to settle. */
+  public async whenRealtimeReady(): Promise<void> {
+    await this.realtimeRegistry?.whenReady();
+  }
+
+  private getRealtimeSnapshot(): RealtimeRegistry {
+    if (this.realtimePreview) return this.realtimePreview;
+    if (this.realtimeRegistry) return this.realtimeRegistry;
+    const version = this.getRouteVersion();
+    if (this.realtimeSnapshot?.version === version) return this.realtimeSnapshot.registry;
+
+    const registry = this.buildRealtimeSnapshot();
+    this.realtimeSnapshot = { version, registry };
+    return registry;
+  }
+
+  private buildRealtimeSnapshot(): RealtimeRegistry {
+    if (this.openapi && this.asyncapi && this.openapi.endpoint === this.asyncapi.endpoint)
+      throw new Error(
+        `AsyncAPI endpoint GET ${this.asyncapi.endpoint} on host "${this.hosts.join(', ') || '(unnamed)'}" conflicts with the OpenAPI endpoint.`,
+      );
+
+    const sources: MountSource[] = [];
+    for (const layer of this.layers) {
+      const { router, prefix } =
+        layer.kind === 'direct' ? { router: layer.router, prefix: '' } : layer.entry;
+      for (const registration of router.getRealtimeRoutes()) {
+        sources.push({
+          layer,
+          router,
+          prefix,
+          registration,
+          pattern: joinPaths(prefix, registration.pattern),
+          present: () => this.layers.includes(layer),
+          enabled: () => layer.kind === 'direct' || layer.entry.enabled,
+        });
+      }
+    }
+    const http = sources.length
+      ? this.layers.flatMap((layer) => {
+          const { router, prefix } =
+            layer.kind === 'direct' ? { router: layer.router, prefix: '' } : layer.entry;
+          return router
+            .getRoutes()
+            .filter((route) => route.method !== 'USE')
+            .map((route) => ({
+              method: route.method,
+              pattern: joinPaths(prefix, route.pattern),
+            }));
+        })
+      : [];
+    const registry = new RealtimeRegistry(this, this.realtimeCleanups, sources, http, {
+      openapi: !!this.openapi,
+      asyncapi: !!this.asyncapi,
+    });
+    for (const spec of [this.openapi, this.asyncapi]) {
+      if (!spec) continue;
+      const conflict = registry.findSpecConflict(spec.endpoint);
+      if (conflict)
+        throw new Error(
+          `Realtime conflict on host "${this.configuredHostname ?? '(default)'}": ${conflict} conflicts with ${spec.name} endpoint GET ${spec.endpoint}.`,
+        );
+    }
+    return registry;
+  }
+
+  private readonly prepareRealtimeChange = () => {
+    const registry = this.realtimeRegistry!;
+    const candidate = this.buildRealtimeSnapshot();
+    if (candidate.hasMounts && this.realtimeRegistries.size > 1)
+      throw new Error('Realtime mounts require a virtual host owned by a single application.');
+    if (this.isRunning && (candidate.hasMounts || registry.hasMounts)) {
+      this.realtimePreview = candidate;
+      try {
+        this.prepareSpecifications();
+      } finally {
+        delete this.realtimePreview;
+        // Projections use descriptor object identity. The live registry retains unchanged mounts.
+        this.layerVersion++;
+      }
+    } else if (this.isRunning) {
+      this.asyncapi?.assertNoConflict(this);
+    }
+    return () => registry.update(candidate);
+  };
+
+  private changeLayers(rollback: () => void): void {
+    this.layerVersion++;
+    if (!this.realtimeRegistry) return;
+    try {
+      this.prepareRealtimeChange()();
+    } catch (error) {
+      rollback();
+      this.layerVersion++;
+      throw error;
+    }
+    this.updateRealtimeSubscriptions();
+  }
+
+  private updateRealtimeSubscriptions(): void {
+    const routers = new Set(
+      this.layers.map((layer) => (layer.kind === 'direct' ? layer.router : layer.entry.router)),
+    );
+    for (const [router, unsubscribe] of this.realtimeSubscriptions) {
+      if (routers.has(router)) continue;
+      unsubscribe();
+      this.realtimeSubscriptions.delete(router);
+    }
+    for (const router of routers) {
+      if (!this.realtimeSubscriptions.has(router))
+        this.realtimeSubscriptions.set(router, router.onRouteChange(this.prepareRealtimeChange));
+    }
+  }
+
+  /** @internal */
+  public invalidateRealtimeDocuments(): void {
+    this.layerVersion++;
+  }
+
+  /** @internal */
+  public releaseRealtime(registry: RealtimeRegistry): void {
+    if (!this.realtimeRegistries.delete(registry)) return;
+    if (this.realtimeRegistry === registry) {
+      const remaining = this.realtimeRegistries.values().next().value;
+      if (remaining) this.realtimeRegistry = remaining;
+      else delete this.realtimeRegistry;
+    }
+    if (!this.realtimeRegistry) {
+      for (const unsubscribe of this.realtimeSubscriptions.values()) unsubscribe();
+      this.realtimeSubscriptions.clear();
+    }
+    this.layerVersion++;
+  }
+
+  /** @internal */
+  public getRealtimeDocumentMounts(): RealtimeDocumentMount[] {
+    return this.getRealtimeSnapshot().documents();
+  }
+
+  /** @internal */
+  public getRealtimeOpenapiProjections(includeUndocumented: boolean): RealtimeOpenapiProjection[] {
+    const mounts = this.getRealtimeDocumentMounts();
+    if (!mounts.length) return [];
+    const asyncapi = this.asyncapi?.resultFor(this);
+    return mounts
+      .flatMap((mount) =>
+        projectRealtimeOpenapi(
+          mount,
+          includeUndocumented,
+          this.asyncapi?.endpoint,
+          asyncapi?.channelIds.get(mount),
+        ),
+      )
+      .sort((a, b) => Number(a.upgradeOnly) - Number(b.upgradeOnly));
+  }
+
   public getRouteDescriptors(): RouteDescriptor[] {
     return this.collectRouteDescriptors(false);
   }
@@ -484,8 +689,8 @@ class VirtualHost {
   public getRouteVersion(): string {
     return [
       this.layerVersion,
-      ...this.layers.map(
-        (layer) => (layer.kind === 'direct' ? layer.router : layer.entry.router).getRoutes().length,
+      ...this.layers.map((layer) =>
+        (layer.kind === 'direct' ? layer.router : layer.entry.router).getRouteVersion(),
       ),
     ].join(':');
   }
@@ -505,13 +710,29 @@ class VirtualHost {
   }
 
   /** @internal */
-  public prepareOpenapi(): void {
-    this.openapi?.prepare(this);
+  public prepareSpecifications(): void {
+    this.getRealtimeSnapshot();
+    this.asyncapi?.resultFor(this);
+    this.openapi?.resultFor(this);
+  }
+
+  /** @internal */
+  public hasRealtimeRoutes(): boolean {
+    return this.getRealtimeSnapshot().hasMounts;
+  }
+
+  /** @internal */
+  public hasSpecification(format: 'openapi' | 'asyncapi'): boolean {
+    return this[format] !== undefined;
   }
 
   /** @internal */
   public generateOpenapiDocument(): OpenapiDocument | undefined {
     return this.openapi?.generate(this);
+  }
+
+  public generateAsyncapiDocument(): AsyncapiDocument | undefined {
+    return this.isRunning ? this.asyncapi?.generate(this) : undefined;
   }
 
   public async handle(
@@ -539,16 +760,22 @@ class VirtualHost {
     }
 
     try {
+      const selection = this.realtimeRegistry?.select(request);
       for (const layer of this.layers) {
         if (layer.kind === 'direct') {
-          const handled = await layer.router.handle(request, response);
+          const handled = await layer.router.handle(request, response, '', selection);
 
           if (handled || response.writableEnded) return;
         } else if (layer.entry.enabled) {
-          const handled = await layer.entry.router.handle(request, response, layer.entry.prefix);
+          const handled = await layer.entry.router.handle(
+            request,
+            response,
+            layer.entry.prefix,
+            selection,
+          );
 
           if (handled || response.writableEnded) return;
-        } else if (layer.entry.router.matches(request, layer.entry.prefix)) {
+        } else if (layer.entry.router.matches(request, layer.entry.prefix, selection)) {
           setRequestMatch(request, 'router-disabled');
           const disabledHandler = layer.entry.router.getDisabledHandler();
 
@@ -575,6 +802,9 @@ class VirtualHost {
 
       await this.openapi?.handle(this, request, response);
 
+      if (!response.writableEnded && getWebSocketHead(request) === undefined)
+        await this.asyncapi?.handle(this, request, response);
+
       if (response.writableEnded) return;
       if (this.directories.length && (await serveDirectory(this.directories, request, response))) {
         return;
@@ -590,6 +820,7 @@ class VirtualHost {
 
       throw new RouteNotFoundError(undefined, request.path, request.host);
     } catch (error) {
+      if (isWebSocketClaimed(request)) throw error;
       if (response.writableEnded && !(error instanceof InternalRouteError)) return;
 
       if (error instanceof RouteNotFoundError) {
@@ -625,6 +856,7 @@ class VirtualHost {
     const router = new Router();
     this.layers.push({ kind: 'direct', router });
     this.layerVersion++;
+    if (this.realtimeRegistry) this.updateRealtimeSubscriptions();
 
     return router;
   }

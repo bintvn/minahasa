@@ -2,6 +2,8 @@ import { setBodyLimit, validateBodyLimit } from './http.js';
 import { validateRouteMethod } from './http-methods.js';
 import { setMatchedPrefix } from './request-mount.js';
 import { setRequestMatch } from './request-observation.js';
+import type { RealtimeRegistration, Selection } from './realtime/registry.js';
+import type { RealtimeAdapter } from './realtime/types.js';
 import { contractHandler } from './route-contract.js';
 import { repeatedQueryNames } from './parameter-schema.js';
 import { snapshotSchema } from './route-schema.js';
@@ -81,6 +83,9 @@ async function runHandlers(
 
 class Router {
   private readonly routes: CompiledRoute[] = [];
+  private readonly realtimeRoutes: RealtimeRegistration[] = [];
+  private routeVersion = 0;
+  private readonly routeChanges = new Set<() => () => void>();
   private disabledHandler: DisabledHandler | null = null;
 
   public onDisabled(handler: DisabledHandler): this {
@@ -92,9 +97,27 @@ class Router {
     return this.disabledHandler;
   }
 
-  public matches(request: MinahasaRequest, basePrefix = ''): boolean {
-    const found = this.matchRoutes(request.method, request.path, basePrefix, true).next().value;
-    if (!found) return false;
+  public matches(request: MinahasaRequest, basePrefix = '', selection?: Selection): boolean {
+    const local =
+      selection?.mount.router === this && selection.mount.prefix === basePrefix
+        ? selection
+        : undefined;
+    const found = this.matchRoutes(
+      request.method,
+      request.path,
+      basePrefix,
+      true,
+      local?.mount.registration.position,
+      selection?.upgrade,
+    ).next().value;
+    if (!found) {
+      if (!local) return false;
+      request.params = {
+        ...request.params,
+        ...extractParams(local.match, local.mount.paramNames, true).values,
+      };
+      return true;
+    }
 
     const params = extractParams(found.match, found.paramNames, Boolean(found.route.contract));
     request.params = { ...request.params, ...params.values };
@@ -123,11 +146,20 @@ class Router {
     return undefined;
   }
 
-  private *matchRoutes(method: string | undefined, path: string, prefix: string, disabled = false) {
+  private *matchRoutes(
+    method: string | undefined,
+    path: string,
+    prefix: string,
+    disabled = false,
+    limit = this.routes.length,
+    middlewareOnly = false,
+  ) {
     const requestMethod = (method ?? 'GET').toUpperCase();
     const pathname = normalizePath(path);
 
-    for (const route of this.routes) {
+    for (let index = 0; index < limit; index++) {
+      const route = this.routes[index]!;
+      if (middlewareOnly && route.method !== 'USE') continue;
       if (disabled && route.method === 'USE' && route.pattern === '/' && !prefix) continue;
 
       if (route.method !== 'USE' && route.method !== 'ALL' && route.method !== requestMethod)
@@ -358,6 +390,57 @@ class Router {
     return this.routes;
   }
 
+  public realtime<T>(path: string, adapter: RealtimeAdapter<T>): this {
+    if (
+      adapter?.apiVersion !== 1 ||
+      typeof adapter.name !== 'string' ||
+      !adapter.name ||
+      typeof adapter.describe !== 'function' ||
+      typeof adapter.create !== 'function'
+    )
+      throw new TypeError(
+        'Expected a realtime adapter with apiVersion 1, name, describe and create.',
+      );
+    if (typeof path !== 'string' || !path.startsWith('/') || /[?#*]/.test(path))
+      throw new TypeError(`Invalid realtime path: ${path}.`);
+    this.realtimeRoutes.push({
+      pattern: normalizePath(path),
+      adapter,
+      position: this.routes.length,
+    });
+    this.commitRouteChange(this.realtimeRoutes);
+    return this;
+  }
+
+  /** @internal */
+  public onRouteChange(prepare: () => () => void): () => void {
+    this.routeChanges.add(prepare);
+    return () => this.routeChanges.delete(prepare);
+  }
+
+  private commitRouteChange(routes: unknown[]): void {
+    this.routeVersion++;
+    let commit: Array<() => void>;
+    try {
+      commit = [...this.routeChanges].map((prepare) => prepare());
+    } catch (error) {
+      routes.pop();
+      this.routeVersion++;
+      throw error;
+    }
+    for (const apply of commit) apply();
+  }
+
+  /** @internal */
+  public getRealtimeRoutes(): readonly RealtimeRegistration[] {
+    return this.realtimeRoutes;
+  }
+
+  /** @internal */
+  public getRouteVersion(): number {
+    return this.routeVersion;
+  }
+
   public getRouteDescriptors(prefix?: string): RouteDescriptor[] {
     return this.routes.map(({ method, pattern, schema, openapi }) => ({
       method,
@@ -403,11 +486,19 @@ class Router {
     request: MinahasaRequest,
     response: MinahasaResponse,
     basePrefix = '',
+    selection?: Selection,
   ): Promise<boolean> {
+    const local =
+      selection?.mount.router === this && selection.mount.prefix === basePrefix
+        ? selection
+        : undefined;
     for (const { route, pattern, match, paramNames } of this.matchRoutes(
       request.method,
       request.path,
       basePrefix,
+      false,
+      local?.mount.registration.position,
+      selection?.upgrade,
     )) {
       setRequestMatch(request, route.method === 'USE' ? 'middleware' : 'route', pattern);
 
@@ -446,6 +537,16 @@ class Router {
       }
     }
 
+    if (local) {
+      const params = extractParams(local.match, local.mount.paramNames, true);
+      if (params.malformed) {
+        response.status(400).end();
+      } else {
+        request.params = { ...request.params, ...params.values };
+        await local.dispatch(response);
+      }
+      return true;
+    }
     setRequestMatch(request, 'unmatched');
 
     return false;
@@ -469,6 +570,7 @@ class Router {
       handlers,
       ...metadata,
     });
+    this.commitRouteChange(this.routes);
 
     return this;
   }

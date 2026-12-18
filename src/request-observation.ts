@@ -11,7 +11,15 @@ type RequestMatch = {
 
 // The application and router can load this module through different package entry points.
 const requestMatchKey = Symbol.for('minahasa.request.match');
-type ObservedRequest = IncomingMessage & { [requestMatchKey]?: RequestMatch };
+const upgradeReportKey = Symbol.for('minahasa.request.upgradeReport');
+type ObservedRequest = IncomingMessage & {
+  [requestMatchKey]?: RequestMatch;
+  [upgradeReportKey]?: (status: number | null) => void;
+};
+
+export function reportUpgrade(request: IncomingMessage, status: number | null): void {
+  (request as ObservedRequest)[upgradeReportKey]?.(status);
+}
 
 const receiving = new WeakMap<
   Socket,
@@ -65,17 +73,21 @@ export function observeRequest(
   const incoming = { request, response, timedOut: false };
   receiving.set(socket, incoming);
 
-  function report(reason: RequestEndEvent['reason']): void {
+  function report(
+    reason: RequestEndEvent['reason'],
+    statusCode = incoming.timedOut ? 408 : response.headersSent ? response.statusCode : null,
+  ): void {
     response.off('finish', onFinish);
     response.off('close', onClose);
     delete (request as ObservedRequest)[requestMatchKey];
+    delete (request as ObservedRequest)[upgradeReportKey];
     if (receiving.get(socket) === incoming) receiving.delete(socket);
 
     const event: RequestEndEvent = {
       ...match,
       requestId,
       method,
-      statusCode: incoming.timedOut ? 408 : response.headersSent ? response.statusCode : null,
+      statusCode,
       durationMs: performance.now() - started,
       reason,
     };
@@ -87,6 +99,8 @@ export function observeRequest(
 
   const onFinish = () => report('finished');
   const onClose = () => report('aborted');
+  (request as ObservedRequest)[upgradeReportKey] = (status) =>
+    report(status === null ? 'aborted' : 'finished', status);
   response.once('finish', onFinish);
   response.once('close', onClose);
   return match;

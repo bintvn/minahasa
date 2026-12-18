@@ -18,6 +18,7 @@ export class AppReloader {
   private previous: Generation | undefined;
   private paused = false;
   private previousStopped = false;
+  private previousCleanupStarted = false;
   private candidateActive = false;
 
   constructor(
@@ -64,8 +65,10 @@ export class AppReloader {
     this.app.setReloading(true);
     this.previous = this.current;
     this.current = undefined;
+    await this.app.pauseRealtime();
     if (this.previous) {
       await this.app.waitForHandlers(Object.values(this.previous.definition.vhosts));
+      this.previousCleanupStarted = true;
       await this.previous.definition.onShutdown?.();
     }
     this.previousStopped = true;
@@ -75,7 +78,7 @@ export class AppReloader {
     if (!this.paused || !this.candidate)
       throw new MinahasaError('No paused development reload is prepared.');
     await this.candidate.definition.onStartup?.();
-    this.app.replaceVirtualHosts(this.candidate.manager);
+    await this.app.activateVirtualHosts(this.candidate.manager);
     this.current = this.candidate;
     this.candidateActive = true;
   }
@@ -92,6 +95,7 @@ export class AppReloader {
     this.candidate = undefined;
     this.paused = false;
     this.previousStopped = false;
+    this.previousCleanupStarted = false;
     this.candidateActive = false;
   }
 
@@ -108,6 +112,7 @@ export class AppReloader {
     }
     this.app.setReloading(true);
     if (this.candidateActive && this.current) {
+      await this.app.pauseRealtime();
       await this.app.waitForHandlers(Object.values(this.current.definition.vhosts));
       this.current = undefined;
     }
@@ -118,9 +123,9 @@ export class AppReloader {
       this.previous &&
       (!this.previous.definition.onShutdown || this.previous.definition.onStartup)
     ) {
-      this.app.replaceVirtualHosts(this.previous.manager);
       try {
         if (this.previous.definition.onShutdown) await this.previous.definition.onStartup?.();
+        await this.app.activateVirtualHosts(this.previous.manager);
         this.current = this.previous;
       } catch (error) {
         await this.cleanup(this.previous);
@@ -130,8 +135,10 @@ export class AppReloader {
         throw error;
       }
     }
+    if (this.previous !== this.current) releaseAppSnapshot(this.previous?.snapshot);
     this.previous = undefined;
     this.previousStopped = false;
+    this.previousCleanupStarted = false;
     this.paused = false;
   }
 
@@ -163,7 +170,8 @@ export class AppReloader {
   async shutdown(signal?: NodeJS.Signals): Promise<void> {
     if (this.candidate && this.candidate !== this.current) await this.discard();
     try {
-      await this.current?.definition.onShutdown?.(signal);
+      const generation = this.current ?? (this.previousCleanupStarted ? undefined : this.previous);
+      await generation?.definition.onShutdown?.(signal);
     } finally {
       releaseAppSnapshot(this.current?.snapshot);
       releaseAppSnapshot(this.previous?.snapshot);
