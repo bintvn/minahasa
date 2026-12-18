@@ -1,0 +1,93 @@
+---
+description: Upgrade Minahasa from v0.0.12 to v0.0.13 and migrate virtual hosts to the plugin.
+---
+
+# Migration from v0.0.12 to v0.0.13
+
+This guide describes the unreleased Next API. For the earlier upgrade, see [Migration from v0.0.11 to v0.0.12](/v0.0.12/guide/migration-from-v0-0-11-to-v0-0-12.md).
+
+## Upgrade checklist
+
+- Replace the default server-class import with the named `Minahasa` export. The default export is now an application factory.
+- Install `@minahasa.js/virtual-host` if you use virtual hosts, and move host and manager imports and types to that package.
+- For a single application, consider removing the host and exporting `defineApp({ app })` instead. Check hostname aliases, default-host behavior, response headers, and observability before doing so.
+- Rebuild and verify routes, lifecycle hooks, generated specifications, and deployment dependencies. Check companion plugin peer dependencies before upgrading.
+
+## Server imports
+
+Before, the default export was the server class:
+
+```ts
+import Minahasa from 'minahasa';
+const server = new Minahasa({ port: 3000 });
+```
+
+After, import the class by name. This standalone server accepts routes directly when no manager is supplied:
+
+```ts
+import { Minahasa } from 'minahasa';
+const server = new Minahasa({ port: 3000 });
+server.get('/', (_request, response) => response.json({ message: 'Hello World' }));
+await server.listen();
+```
+
+For CommonJS, replace `require('minahasa').default` as a constructor with `const { Minahasa } = require('minahasa')`. The new `require('minahasa').default` is the application factory, just like the ESM default import.
+
+## CLI with one application
+
+Previously a single host could hold the routes:
+
+```ts
+import { defineApp, VirtualHost } from 'minahasa';
+const localhost = new VirtualHost({ host: 'localhost', default: true, openapi: true });
+localhost.get('/', (_request, response) => response.json({ message: 'Hello World' }));
+export default defineApp({ vhosts: { localhost } });
+```
+
+After, a single application needs only `minahasa`. The CLI owns the listener:
+
+```ts
+import minahasa, { defineApp } from 'minahasa';
+const app = minahasa({ openapi: true });
+app.get('/', (_request, response) => response.json({ message: 'Hello World' }));
+export default defineApp({ app });
+```
+
+The factory returns an `Application` and does not open a listener. Use `ApplicationOptions` for its options. In CommonJS use `const minahasa = require('minahasa').default` and obtain `defineApp` from the same package.
+
+## CLI with virtual hosts
+
+Install `@minahasa.js/virtual-host` alongside a compatible `minahasa` version. Replace the former core import of `VirtualHost` with the plugin import; the CLI entry retains `defineApp({ vhosts })`:
+
+```ts
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+const localhost = new VirtualHost({ host: 'localhost', default: true });
+const api = new VirtualHost({ host: 'api.example.com' });
+localhost.get('/', (_request, response) => response.json({ message: 'Hello World' }));
+api.get('/', (_request, response) => response.json({ message: 'Hello API' }));
+export default defineApp({ vhosts: { localhost, api } });
+```
+
+## Standalone with virtual hosts
+
+Previously `VHostManager` and `VirtualHost` were imported from `minahasa`. Import them from the plugin and use the named server class:
+
+```ts
+import { Minahasa } from 'minahasa';
+import { VirtualHost, VHostManager } from '@minahasa.js/virtual-host';
+const localhost = new VirtualHost({ host: 'localhost', default: true });
+localhost.get('/', (_request, response) => response.json({ message: 'Hello World' }));
+const manager = new VHostManager();
+manager.add(localhost);
+const server = new Minahasa({ port: 3000 }, manager);
+await server.listen();
+```
+
+In CommonJS, use `require('@minahasa.js/virtual-host')` for the host and manager. TypeScript consumers also import `VHostOptions` and `VHostManagerOptions` from the plugin. `VirtualHostRouterManager` is no longer exported; `app.router` remains available. See [Virtual Host Management](./virtual-host-management.md).
+
+## Migration verification coverage
+
+The final API was exercised locally on Windows with TypeScript, ESM and CommonJS examples, including CLI and standalone applications with and without virtual hosts. Distribution archives and cross-package peer compatibility still require verification. Test your own configuration, routes, hooks, specifications and deployment before upgrading.
+
+For historical v0.0.11 to v0.0.12 cluster checks and the Windows runtime note, see [Cluster Integration & Performance](./cluster-performance.md#integration-coverage).

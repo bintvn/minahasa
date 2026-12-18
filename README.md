@@ -11,21 +11,21 @@ Public APIs may change between `0.x` releases.
 
 ## What Minahasa provides
 
-- Serve multiple [virtual hosts](./docs/guide/virtual-hosts-and-routing.md) on one listener and compose routes with [middleware](./docs/guide/middleware.md).
+- Serve a single application or multiple [virtual hosts](./docs/guide/virtual-hosts-and-routing.md) on one listener and compose routes with [middleware](./docs/guide/middleware.md).
 - Validate requests and JSON responses with Standard Schema providers such as Zod, infer handler types, and generate [OpenAPI 3.2.1](./docs/guide/validation-and-openapi.md) per virtual host.
 - Run and reload apps with the [development CLI](./docs/guide/minahasa-dev.md), then [build and start](./docs/guide/minahasa-build.md) a production launcher.
 - Manage resources with [startup and shutdown hooks](./docs/guide/server-lifecycle.md) and let active requests finish during graceful shutdown.
-- Serve static files and single-page apps with [`VirtualHost.serveDir()`](./docs/guide/virtual-hosts-and-routing.md#serving-directories-and-spas). Add HTTP and WebSocket reverse proxying with [`@minahasa.js/http-proxy`](./docs/guide/plugins/http-proxy.md).
+- Serve static files and single-page apps with [`app.serveDir()`](./docs/guide/virtual-hosts-and-routing.md#serving-directories-and-spas). Add HTTP and WebSocket reverse proxying with [`@minahasa.js/http-proxy`](./docs/guide/plugins/http-proxy.md).
 
 ## Quick start
 
 Minahasa requires Node.js `>=24.15.0` and supports ESM and CommonJS. This example uses TypeScript 7 and ESM.
 
-In an empty application directory, initialize the project and install the dependencies.
+This quick start describes the unreleased Next API. Build a local checkout first, then initialize an empty application directory and install the dependencies, replacing the path below with the checkout's actual path.
 
 ```sh
 npm init -y
-npm install minahasa
+npm install /absolute/path/to/minahasa
 npm install --save-dev typescript @types/node
 npm pkg set type=module 'scripts.dev=minahasa dev'
 ```
@@ -53,25 +53,25 @@ const config: MinahasaConfig = { port: 3000 };
 export default config;
 ```
 
-Create `src/minahasa.ts` with a router, a default virtual host, and the application definition.
+Create `src/minahasa.ts` with a router and the application definition.
 
 ```ts
-import { defineApp, Router, VirtualHost } from 'minahasa';
+import minahasa, { defineApp, Router } from 'minahasa';
 
 const router = new Router();
 router.get('/', (_request, response) => {
   response.json({ message: 'Hello world!' });
 });
 
-const localhost = new VirtualHost({ host: 'localhost', default: true, openapi: true });
-localhost.router.add(router);
+const app = minahasa({ openapi: true });
+app.router.add(router);
 
-export default defineApp({ vhosts: { localhost } });
+export default defineApp({ app });
 ```
 
 Run `npm run dev`. Open `http://localhost:3000/` for the JSON response and `http://localhost:3000/openapi.json` for the generated OpenAPI document. If port 3000 is already in use, set a free port in `minahasa.config.ts` and use it in both URLs.
 
-The [Getting Started guide](./docs/guide/getting-started.md) walks through a modular app and the build and start commands. The [repository examples](./docs/guide/examples.md) include TypeScript, JavaScript ESM, CommonJS, and standalone setups.
+For multiple domains, install `@minahasa.js/virtual-host` and register hosts through the plugin. The [Next Getting Started guide](./docs/next/guide/getting-started.md) walks through a modular app and the build and start commands. The [repository examples](./docs/next/guide/examples.md) include TypeScript, JavaScript ESM, CommonJS, and standalone setups.
 
 ## Learn more
 

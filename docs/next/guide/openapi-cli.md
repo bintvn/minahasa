@@ -19,7 +19,7 @@ The CLI detects `.minahasa/minahasa.js` or `app/minahasa.js`. If both exist, it 
 
 ## Output
 
-With the minimal example, the command writes `openapi/default-localhost.json` under the application root.
+With the single-application minimal example, the command writes `openapi/default.json` under the application root.
 
 | Virtual host                              | Output file                     |
 | ----------------------------------------- | ------------------------------- |

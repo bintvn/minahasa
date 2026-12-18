@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** The default export is now the `minahasa(options?)` application factory. Import the standalone server class as named `Minahasa` instead.
+- **Breaking:** `VirtualHost`, `VHostManager`, and host option types move to `@minahasa.js/virtual-host`. `VirtualHostRouterManager` is no longer exported; `app.router` remains available.
+
 - Support CLI entries with either a single `Application` or a virtual host map. Development reload validates replacements before pausing traffic and can restore the previous generation after an activation failure. OpenAPI and AsyncAPI generation support both entry forms without opening a listener.
 
 - Support standalone `Minahasa` with a single application or an application manager, including constructor forms with or without server configuration. In single-application mode, routes can be registered directly on the server and port `0` reports the allocated port.

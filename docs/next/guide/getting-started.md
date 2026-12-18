@@ -1,23 +1,23 @@
 ---
-description: Install Minahasa, define your first virtual host and router, and run the application in development or production.
+description: Install Minahasa, define your first application and router, and run the application in development or production.
 ---
 
 # Getting Started
 
-Minahasa is a lightweight HTTP server and REST API framework built on `node:http`. In this guide, you'll create a TypeScript app, serve a JSON route from a virtual host, and run the app with the Minahasa CLI.
+Minahasa is a lightweight HTTP server and REST API framework built on `node:http`. In this guide, you'll create a TypeScript app, serve a JSON route from an application, and run the app with the Minahasa CLI.
 
 ## Requirements
 
 - Node.js `>=24.15.0`
 - TypeScript 7 and Node.js types for this TypeScript example
 
-On Windows, use a patched Node.js runtime as described in the [migration verification notes](./migration-from-v0-0-11-to-v0-0-12.md#migration-verification-coverage).
+On Windows, use a patched Node.js runtime as described in the [migration verification notes](./cluster-performance.md#integration-coverage).
 
 Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript entry points](./minahasa-dev.md#javascript-entry-points) for their file layout.
 
 ## Installation
 
-This is the unreleased Next guide. Build a local Minahasa checkout with `npm ci` and `npm run build` first. In the commands below, replace `/absolute/path/to/minahasa` with that checkout's actual path. Run the commands in a separate, empty application directory. For the published v0.0.11 package, use the [v0.0.11 guide](/v0.0.11/guide/getting-started.md); its API and build output differ from Next.
+This is the unreleased Next guide. Build a local Minahasa checkout with `npm ci` and `npm run build` first. In the commands below, replace `/absolute/path/to/minahasa` with that checkout's actual path. Run the commands in a separate, empty application directory. For the published v0.0.12 package, use the [v0.0.12 guide](/v0.0.12/guide/getting-started.md); its API and build output differ from Next.
 
 ```sh
 npm init -y
@@ -73,31 +73,15 @@ localhostRouter.get('/', (request, response) => {
 export default localhostRouter;
 ```
 
-Mount the router on the default virtual host. Set `openapi: true` to publish that host's OpenAPI document at `GET /openapi.json`.
-
-```ts [src/localhost.host.ts]
-import { VirtualHost } from 'minahasa';
-import localhostRouter from './localhost.router.js';
-
-const localhost = new VirtualHost({
-  host: 'localhost',
-  default: true,
-  openapi: true,
-});
-
-localhost.router.add(localhostRouter);
-export default localhost;
-```
-
-Export the application definition from `src/minahasa.ts`, the TypeScript entry point the CLI looks for. Mark one host as the default when your app defines multiple virtual hosts.
+Create an application and mount the router. Set `openapi: true` to publish its OpenAPI document at `GET /openapi.json`. Export the definition from `src/minahasa.ts`, the TypeScript entry point the CLI looks for.
 
 ```ts [src/minahasa.ts]
-import { defineApp } from 'minahasa';
-import localhost from './localhost.host.js';
+import minahasa, { defineApp } from 'minahasa';
+import localhostRouter from './localhost.router.js';
 
-export default defineApp({
-  vhosts: { localhost },
-});
+const app = minahasa({ openapi: true });
+app.router.add(localhostRouter);
+export default defineApp({ app });
 ```
 
 Add `minahasa.config.ts` in the application root. This example uses port 3001. The framework defaults to port 3000 when `port` is omitted.
@@ -148,7 +132,7 @@ The build writes the application and compiled configuration to `.minahasa/`. The
 
 Both commands remain single-process by default. After checking your resource lifecycle, try `npm run dev -- --workers 2` or `npm start -- --workers 2`. Even `--workers 1` enables cluster. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
-After building, run `npm run generate:openapi` in the application root to write `openapi/default-localhost.json`. This command can run with the server stopped. See the [OpenAPI CLI guide](./openapi-cli.md) for file naming and entry point discovery.
+After building, run `npm run generate:openapi` in the application root to write `openapi/default.json`. This command can run with the server stopped. See the [OpenAPI CLI guide](./openapi-cli.md) for file naming and entry point discovery.
 
 ## Repository Examples
 
