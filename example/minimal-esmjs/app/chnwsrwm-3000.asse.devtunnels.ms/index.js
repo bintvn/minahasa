@@ -1,4 +1,4 @@
-import { VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 import { devTunnelRouter } from './router.js';
 
 const devTunnelHost = new VirtualHost({

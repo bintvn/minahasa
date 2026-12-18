@@ -4,11 +4,10 @@ import {
   type MinahasaEventListener,
   type HostList,
 } from './client.js';
-import { VHostManager } from './vhost-manager.js';
+import { createApplication, type Application, type ApplicationOptions } from './application.js';
 import { cors } from './middlewares/cors.js';
 import { helmet } from './middlewares/helmet.js';
 import { Router } from './router.js';
-import { VirtualHost, VirtualHostRouterManager } from './vhost.js';
 import { printBanner } from './bin/utils/print-banner.util.js';
 
 export {
@@ -17,9 +16,6 @@ export {
   type MinahasaEventListener,
   type HostList,
   Router,
-  VHostManager,
-  VirtualHost,
-  VirtualHostRouterManager,
   cors,
   helmet,
   printBanner,
@@ -89,8 +85,10 @@ export type {
   RequestEndHook,
   RequestHandler,
   TrustProxy,
-  VHostOptions,
 } from './types.js';
 export { portChecker } from './bin/utils/port-checker.util.js';
 export * from './utils/env-loader.js';
-export default Minahasa;
+
+export default function minahasa(options?: ApplicationOptions): Application {
+  return createApplication(options);
+}

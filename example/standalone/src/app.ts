@@ -1,7 +1,7 @@
-import Minahasa, { envLoader } from 'minahasa';
-envLoader();
-
+import { Minahasa, envLoader } from 'minahasa';
 import vhostManager from './vhost-manager.js';
+
+envLoader();
 
 const app = new Minahasa(
   {

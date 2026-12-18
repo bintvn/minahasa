@@ -10,21 +10,14 @@
     "generate:asyncapi": "minahasa generate asyncapi"
   },
   "dependencies": {
-    "@minahasa.js/socket.io": "file:../../../@minahasa.js/socket.io/minahasa.js-socket.io-0.0.0-staging.tgz",
-    "@minahasa.js/ws": "file:../../../@minahasa.js/ws/minahasa.js-ws-0.0.0-staging.tgz",
-    "minahasa": "file:../../minahasa-0.0.12-staging.tgz",
+    "@minahasa.js/socket.io": "file:../../../socket.io",
+    "@minahasa.js/virtual-host": "file:../../../virtual-host",
+    "@minahasa.js/ws": "file:../../../ws",
+    "minahasa": "file:../..",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
-  },
-  "overrides": {
-    "@minahasa.js/ws": {
-      "minahasa": "$minahasa"
-    },
-    "@minahasa.js/socket.io": {
-      "minahasa": "$minahasa"
-    }
   }
 }

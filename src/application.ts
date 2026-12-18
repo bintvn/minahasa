@@ -64,7 +64,7 @@ type MountedRouterEntry = {
 type PipelineLayer =
   { kind: 'direct'; router: Router } | { kind: 'mounted'; entry: MountedRouterEntry };
 
-class VirtualHostRouterManager {
+class ApplicationRouterManager {
   private readonly onAdd: (router: Router, prefix: string) => void;
   private readonly onDelete: (router: Router) => boolean;
   private readonly onSetEnabled: (router: Router, enabled: boolean) => boolean;
@@ -118,7 +118,7 @@ class Application {
     return true;
   }
 
-  public readonly router: VirtualHostRouterManager;
+  public readonly router: ApplicationRouterManager;
 
   private _running = true;
   private readonly xPoweredBy: string | false;
@@ -142,7 +142,7 @@ class Application {
     this.openapi = openapiEndpoint(options.openapi);
     this.asyncapi = asyncapiEndpoint(options.asyncapi);
 
-    this.router = new VirtualHostRouterManager({
+    this.router = new ApplicationRouterManager({
       onAdd: (router, prefix) => {
         this.layers.push({ kind: 'mounted', entry: { router, prefix, enabled: true } });
         this.changeLayers(() => {
@@ -858,4 +858,4 @@ export function createApplication(options?: ApplicationOptions): Application {
   return new Application(options);
 }
 
-export { Application, VirtualHostRouterManager };
+export { Application };

@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
-import type { ApplicationOptions } from './application.js';
 
 /** Additional methods must be supported by the Node HTTP parser. CONNECT uses a separate transport. */
 export type HttpRouteMethod =
@@ -89,25 +88,6 @@ export type CloseOptions = {
 
 export type CloseResult = {
   forced: boolean;
-};
-
-export type VHostOptions = ApplicationOptions & {
-  /**
-   * Array of domain/alias (support '*.example.com' or '*')
-   */
-  host?: string | string[];
-  /**
-   * Fallback to default vhost
-   * @type {boolean}
-   * @default false
-   */
-  default?: boolean;
-  /**
-   * Auto start vHost
-   * @type {boolean}
-   * @default true
-   */
-  autoStart?: boolean;
 };
 
 type RequestPart<Shape, Key extends PropertyKey, Default> = Key extends keyof Shape

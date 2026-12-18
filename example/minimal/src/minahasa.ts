@@ -1,6 +1,13 @@
-import { defineApp } from 'minahasa';
-import localhost from './localhost.host.js';
+import minahasa, { defineApp } from 'minahasa';
+import localhostRouter from './localhost.router.js';
 
-export default defineApp({
-  vhosts: { localhost },
+const app = minahasa({
+  openapi: {
+    enabled: true,
+    includeUndocumented: true,
+  },
 });
+
+app.router.add(localhostRouter);
+
+export default defineApp({ app });

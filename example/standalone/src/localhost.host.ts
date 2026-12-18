@@ -1,4 +1,5 @@
-import { Router, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { Router } from 'minahasa';
 import { users } from './user.data.js';
 import { generateHtml } from 'porterman';
 import { registerRouter } from 'porterman/minahasa';

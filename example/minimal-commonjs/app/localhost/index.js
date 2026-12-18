@@ -1,4 +1,4 @@
-const { VirtualHost } = require('minahasa');
+const { VirtualHost } = require('@minahasa.js/virtual-host');
 const localhostRouter = require('./router');
 
 const localhost = new VirtualHost({

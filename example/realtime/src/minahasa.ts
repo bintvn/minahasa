@@ -1,6 +1,7 @@
 import { socketIO } from '@minahasa.js/socket.io';
 import { ws } from '@minahasa.js/ws';
-import { defineApp, Router, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { defineApp, Router } from 'minahasa';
 import { z } from 'zod';
 
 const message = z.object({ text: z.string().min(1) });
