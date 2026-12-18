@@ -29,6 +29,8 @@ With the minimal example, the command writes `openapi/default-localhost.json` un
 
 The advanced example uses an unnamed default host and writes `default.json`. Aliases on one virtual host share its document. Hostnames are encoded for filenames, and a numeric suffix distinguishes names that resolve to the same file stem.
 
+When AsyncAPI is enabled on the same host, realtime operations can include an `x-asyncapi` link to the endpoint and a companion file under `../asyncapi/`. Run `npx minahasa generate asyncapi` separately to write that file. See the [realtime guide](./realtime.md#openapi-and-asyncapi).
+
 ## Troubleshooting
 
 | Problem                                                   | Check                                                                                                                                         |

@@ -4,29 +4,38 @@ description: Receive multipart uploads, enforce body limits, and serve inline fi
 
 # File Uploads & Responses
 
-Register these routes on a router and mount it on an exported virtual host as shown in [Getting Started](./getting-started.md). The snippets use `host` for the router or virtual host that receives the routes. The curl commands assume port `3000` and run from your project directory.
+Register these routes on a router and mount it on an exported virtual host as shown in [Getting Started](./getting-started.md). Combine the router snippets below in `src/uploads.router.ts`; they share the imports and router declared first. Keep the separately labeled `src/minahasa.ts` entry in its own file. The curl commands assume port `3000` and run from your project directory.
 
-For example, define the routes in `src/uploads.router.ts` and export the router. The snippets below use `host` as the router variable:
+For example, define the routes in `src/uploads.router.ts` and export the router. Register the routes on `uploadsRouter`:
 
 ```ts [src/uploads.router.ts]
-import { Router } from 'minahasa';
+import { Router, type RequestHandler } from 'minahasa';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 
-const host = new Router();
-// Register the routes shown below on host.
-export default host;
+const uploadsRouter = new Router();
+// Add the route blocks below to this file.
+export default uploadsRouter;
 ```
 
-Mount the exported router on the virtual host before exporting that host from `src/minahasa.ts`.
+Mount the exported router on a virtual host in a separate entry file. Use port 3000 in your configuration (or omit the port for the default).
+
+```ts [src/minahasa.ts]
+import { defineApp, VirtualHost } from 'minahasa';
+import uploadsRouter from './uploads.router.js';
+
+const localhost = new VirtualHost({ default: true, openapi: true });
+localhost.router.add(uploadsRouter);
+export default defineApp({ vhosts: { localhost } });
+```
 
 ## Receive and store one file
 
 `request.file('file')` returns the first uploaded file in the `file` field and skips text values. When the field contains no file, it returns `undefined` and this route responds with `400`. Use an application-generated ID as the storage name and preserve the original filename as metadata.
 
 ```ts
-import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-
 const uploadDir = resolve('storage', 'uploads');
 await mkdir(uploadDir, { recursive: true });
 
@@ -37,7 +46,7 @@ async function storeUpload(file: File) {
   return { id, originalName: file.name, size: file.size };
 }
 
-host.post('/uploads', {
+uploadsRouter.post('/uploads', {
   maxBodyBytes: 10 * 1024 * 1024,
   async handler(request, response) {
     const file = await request.file('file');
@@ -51,10 +60,10 @@ host.post('/uploads', {
 });
 ```
 
-With a `foto.jpg` file in the current directory, send it as multipart form data. A successful response has status `201` and includes `id`, `originalName`, and `size` in bytes.
+With a `photo.jpg` file in the current directory, send it as multipart form data. A successful response has status `201` and includes `id`, `originalName`, and `size` in bytes.
 
 ```powershell
-curl.exe -i -F "file=@./foto.jpg" http://localhost:3000/uploads
+curl.exe -i -F "file=@./photo.jpg" http://localhost:3000/uploads
 ```
 
 ## Receive multiple files and text fields
@@ -62,7 +71,7 @@ curl.exe -i -F "file=@./foto.jpg" http://localhost:3000/uploads
 Repeat the `attachments` field in one multipart form. `request.files('attachments')` preserves file order and returns `[]` if the field contains no files. Use `request.formData()` to read text fields from the same parsed form. This route reuses `storeUpload()` from the single-file example.
 
 ```ts
-host.post('/attachments', {
+uploadsRouter.post('/attachments', {
   maxBodyBytes: 10 * 1024 * 1024,
   async handler(request, response) {
     const attachments = await request.files('attachments');
@@ -82,7 +91,7 @@ host.post('/attachments', {
 ```
 
 ```powershell
-curl.exe -i -F "title=Trip photos" -F "attachments=@./foto.jpg" -F "attachments=@./second.jpg" http://localhost:3000/attachments
+curl.exe -i -F "title=Trip photos" -F "attachments=@./photo.jpg" -F "attachments=@./second.jpg" http://localhost:3000/attachments
 ```
 
 ## Upload limits and errors
@@ -102,32 +111,28 @@ curl.exe -i -F "title=Trip photos" -F "attachments=@./foto.jpg" -F "attachments=
 Place `photo.jpg` and `intro.mp4` in `media/` and a sample `monthly.pdf` in `reports/`. The PDF example reads a fixture into `pdfBuffer`, which you can substitute with the buffer returned by a report generator. Register both `GET` and `HEAD` to let clients read the video or fetch just its headers.
 
 ```ts
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import type { RequestHandler } from 'minahasa';
-
 const mediaRoot = resolve('media');
 const pdfBuffer = await readFile(resolve('reports', 'monthly.pdf'));
 
-host.get('/image', (_request, response) => response.sendFile('photo.jpg', { root: mediaRoot }));
+uploadsRouter.get('/image', (_request, response) =>
+  response.sendFile('photo.jpg', { root: mediaRoot }),
+);
 
 const serveVideo: RequestHandler = (_request, response) =>
   response.sendFile('intro.mp4', { root: mediaRoot });
 
-host.get('/video', serveVideo);
-host.head('/video', serveVideo);
+uploadsRouter.get('/video', serveVideo);
+uploadsRouter.head('/video', serveVideo);
 
-host.get('/laporan', (_request, response) =>
-  response.download(pdfBuffer, { filename: 'Laporan bulanan.pdf' }),
+uploadsRouter.get('/report', (_request, response) =>
+  response.download(pdfBuffer, { filename: 'Monthly report.pdf' }),
 );
 ```
 
 You can also send a Node.js `Readable`, such as a stream that produces rows on demand. Document binary and other non-JSON media using `openapi.responses` when [OpenAPI](./validation-and-openapi.md) is enabled for the host.
 
 ```ts
-import { Readable } from 'node:stream';
-
-host.get('/export.csv', {
+uploadsRouter.get('/export.csv', {
   openapi: {
     responses: {
       200: { description: 'CSV export', content: { 'text/csv': {} } },

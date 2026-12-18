@@ -16,25 +16,37 @@ Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://a
 
 Use `/` to proxy the whole virtual host. Register local endpoints before it so they have a chance to respond first.
 
-```ts
+```ts [src/minahasa.ts]
 import { proxy } from '@minahasa.js/http-proxy';
-import { VirtualHost } from 'minahasa';
+import { defineApp, VirtualHost } from 'minahasa';
 
-const web = new VirtualHost({ host: 'web.example.test' });
+const web = new VirtualHost({ host: 'web.example.test', default: true });
 web.get('/health', (_request, response) => response.send('OK'));
 web.use('/', proxy('http://127.0.0.1:4100'));
 
 const api = new VirtualHost({ host: 'api.example.test' });
 api.use('/billing', proxy('https://billing.example.com', { stripPrefix: true }));
+
+export default defineApp({ vhosts: { web, api } });
 ```
 
 The `/billing` mount matches `/billing` and `/billing/invoices`. A request for `/billing/invoices?paid=true` goes to `/invoices?paid=true` with `stripPrefix: true`. Omit that option to send `/billing/invoices?paid=true`.
 
 ## Compose with a router or middleware
 
+Extend the entry above and merge its imports. The sample token check below only illustrates middleware order; replace it with your application's authorization.
+
 ```ts
 import { proxy } from '@minahasa.js/http-proxy';
-import { Router } from 'minahasa';
+import { Router, type RequestHandler } from 'minahasa';
+
+const requireAdmin: RequestHandler = (request, response, next) => {
+  if (request.headers.authorization !== 'Bearer example-token') {
+    response.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  next();
+};
 
 const services = new Router();
 services.use('/reports', proxy('http://127.0.0.1:4200', { stripPrefix: true }));
@@ -48,6 +60,8 @@ The reports proxy strips both `/services` and `/reports`, so `/services/reports/
 Place authentication, rate limits, and header middleware before the proxy. Keep middleware that consumes the body, such as calls to `request.json()` or `request.formData()`, off the proxied request path so the upstream can receive the original bytes.
 
 ## Filter and rewrite requests
+
+This alternative creates another named host. Add `legacy` to the entry's exported `vhosts` to serve it alongside the default host.
 
 ```ts
 import { proxy } from '@minahasa.js/http-proxy';
@@ -79,7 +93,7 @@ Minahasa processes proxy middleware in registration order, before the built-in O
 
 ## Limit upstream connections
 
-Pass a shared Node.js agent to proxy mounts to control upstream connection pools. Use an `https.Agent` for HTTPS targets.
+Replace the earlier proxy registrations with the mounts below to share a Node.js agent across two HTTP upstreams. Replace the original `export default` with the cleanup-aware export below. Use an `https.Agent` for HTTPS targets. Do not append another `/` proxy after an existing catch-all proxy, because the earlier one already handles those requests.
 
 ```ts
 import { Agent } from 'node:http';
@@ -92,6 +106,13 @@ const agent = new Agent({
 });
 web.use('/', proxy('http://127.0.0.1:4100', { agent }));
 api.use('/', proxy('http://127.0.0.1:4200', { agent }));
+
+export default defineApp({
+  vhosts: { web, api },
+  onShutdown() {
+    agent.destroy();
+  },
+});
 ```
 
 `maxSockets` applies per upstream origin and `maxTotalSockets` applies across origins using the same agent. Requests wait for an available socket and the proxy's `timeoutMs` includes that wait. Destroy an application-owned agent after shutting down its proxy mounts. Established WebSocket connections are detached from the HTTP agent pool after upgrade.
@@ -99,6 +120,8 @@ api.use('/', proxy('http://127.0.0.1:4200', { agent }));
 An upload starts streaming into the proxy after the agent assigns an upstream socket. While the request waits, backpressure limits how much of the upload the proxy reads from the client.
 
 ## WebSocket upgrades
+
+To forward a Vite server, replace the earlier `web.use('/', ...)` mount with this one. Keep any local routes before it.
 
 ```ts
 web.use('/', proxy('http://localhost:5173', { ws: true }));

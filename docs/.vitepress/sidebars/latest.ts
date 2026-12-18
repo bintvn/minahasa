@@ -6,8 +6,8 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Getting Started', link: '/guide/getting-started' },
       {
-        text: 'Migration from v0.0.9 to v0.0.10',
-        link: '/guide/migration-from-v0-0-9-to-v0-0-10',
+        text: 'Migration from v0.0.11 to v0.0.12',
+        link: '/guide/migration-from-v0-0-11-to-v0-0-12',
       },
       { text: 'Repository Examples', link: '/guide/examples' },
     ],
@@ -29,6 +29,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Schema & TypeScript', link: '/guide/schema-and-types' },
       { text: 'Validation & OpenAPI', link: '/guide/validation-and-openapi' },
       { text: 'OpenAPI CLI', link: '/guide/openapi-cli' },
+      { text: 'WebSocket, Socket.IO & AsyncAPI', link: '/guide/realtime' },
     ],
   },
   {
@@ -37,6 +38,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Environment Variables', link: '/guide/environment-variables' },
       { text: 'minahasa dev', link: '/guide/minahasa-dev' },
       { text: 'minahasa build', link: '/guide/minahasa-build' },
+      { text: 'minahasa start', link: '/guide/minahasa-build#build-and-start-the-server' },
     ],
   },
   {
@@ -51,12 +53,17 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Server & Host Options', link: '/guide/configuration' },
       { text: 'Server Lifecycle & Events', link: '/guide/server-lifecycle' },
+      { text: 'Cluster Integration & Performance', link: '/guide/cluster-performance' },
       { text: 'Proxies, Health & Limits', link: '/guide/production-and-operations' },
     ],
   },
   {
     text: 'Plugins',
-    items: [{ text: 'http-proxy', link: '/guide/plugins/http-proxy' }],
+    items: [
+      { text: 'http-proxy', link: '/guide/plugins/http-proxy' },
+      { text: 'ws', link: '/guide/plugins/ws' },
+      { text: 'socket.io', link: '/guide/plugins/socket.io' },
+    ],
   },
   {
     text: 'Project',

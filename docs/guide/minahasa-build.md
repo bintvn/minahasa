@@ -1,5 +1,5 @@
 ---
-description: Build a TypeScript or JavaScript Minahasa application and run the generated production launcher.
+description: Build a TypeScript or JavaScript Minahasa application and run the compiled application through the CLI.
 ---
 
 # minahasa build
@@ -11,8 +11,10 @@ Prepare a Minahasa application for production from TypeScript or JavaScript.
 Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
+This Next page describes unreleased behavior. Build a local checkout first, then replace `/absolute/path/to/minahasa` below with its actual path. Run this install from the consumer application's root. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-v0-0-12.md) before upgrading existing output.
+
 ```sh
-npm install minahasa@0.0.11
+npm install /absolute/path/to/minahasa
 ```
 
 For a TypeScript project, also install the compiler and Node.js types.
@@ -50,17 +52,34 @@ For JavaScript, the build detects `app/minahasa.js` and copies the contents of
 `src/minahasa.ts`. Use explicit relative import paths such as `./routes/index.js`
 in JavaScript ESM projects so Node can resolve them at runtime.
 
-Both builds generate `.minahasa/minahasa.server.js` with the settings from
-`minahasa.config.ts`, or from `minahasa.config.js` if the TypeScript file is absent.
+Both builds generate separate application and configuration modules.
+
+- `.minahasa/minahasa.js` contains the application entry point.
+- `.minahasa/minahasa.config.js` contains the compiled configuration.
+
+`minahasa start` loads both modules and creates the server through the same internal bootstrap used by `minahasa dev`. No launcher is generated.
+
 Export the host collection as the default export for ESM or via `module.exports` for CommonJS.
-The build embeds configuration values in the launcher. Use plain data in build configuration.
-Use the server API directly when production configuration needs callbacks.
+The build compiles `minahasa.config.ts`, or `minahasa.config.js` if the TypeScript file is absent.
+If neither exists, it generates an empty configuration and the server uses framework defaults.
+The name `minahasa.config.js` is reserved at the root of the application output.
+
+Configuration is compiled as a module, preserving callbacks such as `onRequestEnd`, `readinessCheck`, and `trustProxy` predicates.
+Static local imports are bundled into that module. Package imports remain external and must be installed at runtime.
+Configuration is evaluated when starting the server. Values read from `process.env` therefore use the runtime environment instead of being captured during the build.
+The CLI loads production environment files before importing the configuration and application.
+A configuration must export an object. An invalid export fails startup.
+esbuild compiles configuration TypeScript without type checking, so include the source configuration in your project's separate type check.
+
+Bundling does not copy files accessed through filesystem calls or computed imports. Deploy any required runtime files explicitly, and use paths valid from the compiled output for paths based on `import.meta.url` or `__dirname`.
 The build minifies JavaScript files in `.minahasa/` and preserves their module format.
-Deploy `.minahasa/` with the project's `package.json` and runtime dependencies.
-`minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before
-running the generated entry point.
+Deploy the entire `.minahasa/` directory with the project's `package.json` and runtime dependencies.
+`minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before importing the configuration and application.
+See [Migration from v0.0.11 to v0.0.12](./migration-from-v0-0-11-to-v0-0-12.md) before upgrading existing deployment artifacts.
 
 Use `-p, --port` and `-h, --host` to override the listener address.
+
+CLI listener ports must be integers from 1 through 65535. `minahasa start --help` lists production options. Production does not watch source files.
 
 ```sh
 npm start -- -p 8080 -h 127.0.0.1
@@ -72,9 +91,11 @@ If PowerShell runs `npm.ps1`, quote the separator.
 npm start '--' -p 8080 -h 127.0.0.1
 ```
 
-For each omitted flag, the server uses the value embedded at build time, then the
+For each omitted flag, the server uses the value in the compiled configuration, then the
 framework default (`localhost` for the host or `3000` for the port). Rebuild existing
 artifacts once to enable the listener overrides.
+
+Production also accepts `minahasa start --workers <count>`. Worker selection and validation match development and use the compiled configuration. Cluster mode starts a primary and the requested worker count on one shared listener address. The primary monitors workers and replaces unexpected exits within a bounded restart budget. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
 ## Build errors
 

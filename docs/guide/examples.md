@@ -24,6 +24,8 @@ Use the same install and dev commands with another example directory. Pass the p
 
 All examples provide `dev`, `build`, `start`, and `generate:openapi` scripts. TypeScript examples also provide `typecheck`. The minimal TypeScript example serves `GET /` and `GET /openapi.json`:
 
+Their configuration files use `defineConfig()` and keep cluster disabled by default. To try multiple workers, stop the current server and run `npm run dev -- --workers 2`, or build and run `npm start -- --workers 2`. CLI overrides do not require editing the example configuration. Review [primary jobs and worker resources](./server-lifecycle.md#primary-and-worker-hooks) first.
+
 ```sh
 curl http://localhost:3001/
 curl http://localhost:3001/openapi.json
@@ -45,6 +47,8 @@ The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost` 
 
 Create the MySQL database configured in `example/advanced/src/core/db.ts` before starting the example. The app collects entities from the module registry with `registerModuleEntities()`. Its `onStartup()` callback initializes TypeORM and synchronizes tables before the CLI constructs Minahasa. Its `onShutdown()` callback closes the pool once active request handlers finish. During a dev reload, the previous version keeps its pool until its handlers finish. See [Server Lifecycle & Events](./server-lifecycle.md#cli-applications).
 
+Keep the advanced example single-process until you move its startup `dataSource.synchronize()` call to a separately coordinated deployment step. Before enabling cluster, set a per-worker `poolSize` in its data source and budget the total across workers and deployments. Each worker runs the app startup callback and owns its own pool. The default example has no explicit pool cap. See [Database pool per worker](./server-lifecycle.md#database-pool-per-worker).
+
 | Method | Route           | Behavior                                                |
 | ------ | --------------- | ------------------------------------------------------- |
 | GET    | `/`             | Host response.                                          |
@@ -65,3 +69,7 @@ curl -X POST http://localhost:3000/users -H "Content-Type: application/json" -d 
 ```
 
 The example's 404 response schema currently declares `message`, while the custom error payload uses `success`, `code`, `error`, and `status`. Account for this difference when using the example as a reference.
+
+## Realtime application
+
+The combined example in `example/realtime` serves WebSocket and Socket.IO on two virtual hosts alongside a Vite proxy. Follow the [realtime guide](./realtime.md) for setup, single-adapter examples, and per-host OpenAPI and AsyncAPI documents.

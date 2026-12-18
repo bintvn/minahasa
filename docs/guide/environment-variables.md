@@ -4,7 +4,7 @@ description: Configure environment variables for Minahasa, including env file pr
 
 # Environment Variables
 
-`minahasa dev` sets `NODE_ENV=development` and loads `.env` files into `process.env` before evaluating the server configuration and application entry point. Put the files in the application root alongside `package.json` and run the command from that directory.
+`minahasa dev` sets `NODE_ENV=development`; `minahasa start` sets `NODE_ENV=production`. Both commands load `.env` files into `process.env` before evaluating the server configuration and application entry point. Put the files in the application root alongside `package.json` and run the command from that directory.
 
 ## Load order
 
@@ -17,6 +17,8 @@ The CLI checks these sources in order and uses the first value it finds for each
 5. `.env`
 
 Each file is optional. The `Env` line in the startup banner lists the filenames loaded. Restart `minahasa dev` after editing a `.env` file to apply the new values.
+
+For `start`, the equivalent file order is `.env.production.local`, `.env.local`, `.env.production`, then `.env`, after existing process variables. Restart the CLI after changing these files. Production configuration environment reads run at startup, so changing a runtime variable does not require rebuilding the configuration module. In cluster mode, workers inherit the primary's resolved environment. Source reload does not reload environment files.
 
 ## Configure a development server
 
@@ -34,13 +36,11 @@ APP_PORT=3201
 Read the port from `process.env` in your server configuration. Environment variable values are strings, so convert `APP_PORT` to a number for the listener.
 
 ```ts [minahasa.config.ts]
-import type { MinahasaConfig } from 'minahasa';
+import { defineConfig } from 'minahasa';
 
-const config: MinahasaConfig = {
+export default defineConfig({
   port: Number(process.env['APP_PORT'] ?? '3000'),
-};
-
-export default config;
+});
 ```
 
 Replace the `GET /` handler in `src/localhost.router.ts` to return the resolved origin.
@@ -80,4 +80,4 @@ If `LOCAL_APP_LABEL` is unset or empty, `APP_LABEL` becomes `Minahasa Dev`. `LIT
 
 Copy the contents of `.env` from the example into a committed `.env.example` file. Contributors can then copy `.env.example` to `.env` and adjust the values locally. Use safe defaults or placeholders in `.env.example` and keep files containing secrets out of version control.
 
-Supply required variables in the process environment when running `minahasa build`, `minahasa start`, or `minahasa generate openapi`.
+`minahasa build` does not load environment files or evaluate the configuration. Supply any variables required by build tools in the process environment. `minahasa generate openapi` does not automatically load environment files; supply its required variables in the process environment. `minahasa start` loads production files as described above.

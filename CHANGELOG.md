@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.12] - 2026-12-18
+
 ### Fixed
 
 - Allow HTTP-only applications to share a virtual host manager with independent listener cleanup, while keeping realtime mounts exclusive to one application.

@@ -4,7 +4,7 @@ description: Define virtual hosts, mount routers, and register HTTP routes with 
 
 # Virtual Hosts & Routing
 
-Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and composable **Routers** (`Router`).
+Minahasa organizes HTTP traffic around **Virtual Hosts** (`VirtualHost`) and composable **Routers** (`Router`). Snippets using `apiHost`, `defaultHost`, or `users` extend the declarations in the first two sections. Merge their imports in the same module. Examples that declare a new `host` are independent alternatives; export that host from your CLI entry point when trying one.
 
 ## Creating Virtual Hosts
 

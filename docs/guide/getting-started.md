@@ -11,15 +11,17 @@ Minahasa is a lightweight HTTP server and REST API framework built on `node:http
 - Node.js `>=24.15.0`
 - TypeScript 7 and Node.js types for this TypeScript example
 
+On Windows, use a patched Node.js runtime as described in the [migration verification notes](./migration-from-v0-0-11-to-v0-0-12.md#migration-verification-coverage).
+
 Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript entry points](./minahasa-dev.md#javascript-entry-points) for their file layout.
 
 ## Installation
 
-Run these commands in an empty application directory. The install command uses the released npm package. See the [changelog](./changelog.md) for changes in development and between `0.x` releases.
+This is the unreleased Next guide. Build a local Minahasa checkout with `npm ci` and `npm run build` first. In the commands below, replace `/absolute/path/to/minahasa` with that checkout's actual path. Run the commands in a separate, empty application directory. For the published v0.0.11 package, use the [v0.0.11 guide](/v0.0.11/guide/getting-started.md); its API and build output differ from Next.
 
 ```sh
 npm init -y
-npm install minahasa@0.0.11
+npm install /absolute/path/to/minahasa
 npm install --save-dev typescript @types/node
 ```
 
@@ -101,10 +103,9 @@ export default defineApp({
 Add `minahasa.config.ts` in the application root. This example uses port 3001. The framework defaults to port 3000 when `port` is omitted.
 
 ```ts [minahasa.config.ts]
-import type { MinahasaConfig } from 'minahasa';
+import { defineConfig } from 'minahasa';
 
-const config: MinahasaConfig = { port: 3001 };
-export default config;
+export default defineConfig({ port: 3001 });
 ```
 
 ## Run in development
@@ -143,7 +144,9 @@ npm run build
 npm start
 ```
 
-The build writes the application and launcher to `.minahasa/`. The production server uses the port from the build configuration. Request the same two URLs to check the running build. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
+The build writes the application and compiled configuration to `.minahasa/`. The CLI creates the server when you run `minahasa start`. The production server uses the port from the build configuration. Request the same two URLs to check the running build. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
+
+Both commands remain single-process by default. After checking your resource lifecycle, try `npm run dev -- --workers 2` or `npm start -- --workers 2`. Even `--workers 1` enables cluster. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
 After building, run `npm run generate:openapi` in the application root to write `openapi/default-localhost.json`. This command can run with the server stopped. See the [OpenAPI CLI guide](./openapi-cli.md) for file naming and entry point discovery.
 

@@ -12,7 +12,7 @@ For constructor options and their defaults, see [Server & Host Options](./config
 
 The server and CLI default to `trustProxy: false`, using the direct socket peer and HTTP `Host` header. Set `trustProxy` in the server configuration if the listener runs behind a proxy.
 
-Use a `trustProxy(address, hop)` predicate to select trusted peers. The development CLI can load the predicate from the configuration. Use the server API directly to configure a predicate in production.
+Use a `trustProxy(address, hop)` predicate to select trusted peers. Both `minahasa dev` and the compiled configuration used by `minahasa start` support the predicate.
 
 ### How Proxy Resolution Works
 
@@ -38,13 +38,13 @@ To stop HTTP and release application resources, call `app.shutdown()` in standal
 
 ### Body Size & Socket Timeouts
 
-- **`maxBodyBytes`:** Defaults to `1 MiB`. Override it per route via route options. The limit applies to JSON, text, forms, and uploads. The underlying server also accepts a global nonnegative safe integer limit; the CLI does not expose it.
-- **Node.js Listener Timeouts:** The underlying server accepts `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds; the CLI does not expose these options.
+- **`maxBodyBytes`:** Defaults to `1 MiB`. Override it per route via route options or set a global nonnegative safe integer in the CLI configuration. The limit applies to JSON, text, forms, and uploads.
+- **Node.js Listener Timeouts:** Set `http.headersTimeout`, `http.requestTimeout`, and `http.keepAliveTimeout` in milliseconds through the CLI configuration or the server constructor. Both `dev` and `start` load these options. See [Server & Host Options](./configuration.md).
 
 ### Request IDs & Completion Hooks
 
 - Every incoming request receives a generated `request.id`, which is also emitted in the `X-Request-Id` response header.
-- The underlying server accepts an `onRequestEnd` hook to observe request metadata; the CLI does not expose this hook:
+- The underlying server accepts an `onRequestEnd` hook to observe request metadata; the CLI can load this hook from `minahasa.config.ts` or `minahasa.config.js`:
   - Request ID, HTTP method, virtual host, route match, duration, status code, and completion reason.
   - `statusCode` is `null` if the client closes the connection before a response is sent, or `408` if a native request timeout occurs after dispatch.
 
@@ -64,3 +64,13 @@ For example, a completed route may produce this `RequestEndEvent`:
 ```
 
 `match` can be `route`, `middleware`, `unmatched`, `router-disabled`, or `virtual-host-stopped`. `reason` is `finished` or `aborted`. Hook failures are isolated from request handling.
+
+## CLI process logs
+
+`minahasa start` prints a single banner after startup. A cluster banner appears only after all requested workers finish bootstrap. Worker failures, replacement attempts, reloads in development, and shutdown events carry process identifiers. See [Startup banner and worker logs](./minahasa-dev.md#startup-banner-and-worker-logs) for output labels.
+
+All worker stdout and stderr lines receive a worker ID and PID prefix. Update log collectors that previously expected raw JSON lines from worker application logs to account for this prefix. The CLI keeps stdout and stderr separate.
+
+## Measuring cluster performance
+
+Measure single-process mode and several worker counts with the same workload and upstream. Record throughput, p95 latency, errors, aggregate CPU, total process memory, and serving-worker distribution. See [Cluster Integration & Performance](./cluster-performance.md) for the repeated Windows comparison, its limits, and a procedure to repeat it. More workers increase resource use and do not guarantee higher throughput.
