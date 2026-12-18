@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Support CLI entries with either a single `Application` or a virtual host map. Development reload validates replacements before pausing traffic and can restore the previous generation after an activation failure. OpenAPI and AsyncAPI generation support both entry forms without opening a listener.
+
 - Support standalone `Minahasa` with a single application or an application manager, including constructor forms with or without server configuration. In single-application mode, routes can be registered directly on the server and port `0` reports the allocated port.
 
 ### Added

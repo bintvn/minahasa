@@ -258,7 +258,7 @@ await new Openapi(routes, { info: { title: 'Echo API' } }).generateFile('./docs/
 
 ## Generating OpenAPI from the CLI
 
-Export the configured hosts from the entry point and compile TypeScript before running the CLI. The CLI detects the entry point without an argument.
+Export the application or configured hosts from the entry point and compile TypeScript before running the CLI. The CLI detects the entry point without an argument.
 
 ```bash
 npx minahasa generate openapi
@@ -266,7 +266,7 @@ npx minahasa generate openapi
 
 ### Output File Naming
 
-The CLI writes one JSON document per active virtual host with OpenAPI enabled. An unnamed default host writes to `default.json`. See the [OpenAPI CLI guide](./openapi-cli.md#output) for the full output and naming rules.
+The CLI writes `default.json` for a single application with OpenAPI enabled, or one JSON document per active virtual host. An unnamed default host also writes to `default.json`. See the [OpenAPI CLI guide](./openapi-cli.md#output) for the full output and naming rules.
 
 ## API Reference Viewer Integration
 

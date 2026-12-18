@@ -133,9 +133,11 @@ export default defineApp({
 });
 ```
 
-During dev reload, Minahasa waits for the previous hosts' handlers to finish before calling their `onShutdown()`. It awaits the replacement's `onStartup()` before reporting a successful reload. New requests receive HTTP 503 during the transition. If startup fails, Minahasa calls `onShutdown()` on the rejected replacement and tries to restore the previous hosts if they can be restarted. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds.
+The entry can instead use `defineApp({ app })` with a single `Application`; see [the development entry point](./minahasa-dev.md#set-up-the-entry-point). Supply exactly one of `app` or `vhosts`.
 
-`minahasa generate openapi` runs `onStartup()` before constructing Minahasa and calls `onShutdown()` when generation ends. Write `onShutdown()` so it can release resources after a partial startup. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and OpenAPI generation.
+During dev reload, Minahasa validates the candidate before pausing traffic. It waits for previous handlers to finish and runs cleanup before activating the replacement. New requests and upgrades receive HTTP 503 during the transition. If activation fails, Minahasa cleans up the rejected replacement and tries to restart the previous application. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds. In cluster mode the primary coordinates the workers without importing the application entry.
+
+Both `minahasa generate openapi` and `minahasa generate asyncapi` run application startup and shutdown hooks without opening a listener or running process hooks. Write `onShutdown()` so it can safely run after partial startup or for a rejected reload candidate whose startup has not run. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and generation.
 
 ## Standalone applications
 

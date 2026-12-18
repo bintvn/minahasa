@@ -107,7 +107,7 @@ npx minahasa generate openapi
 npx minahasa generate asyncapi
 ```
 
-The CLI exports documents per enabled host without creating realtime engines. Undeclared message contracts are omitted by default. Set `asyncapi.includeUndocumented: true` to include a minimal channel for an otherwise undocumented mount.
+The CLI exports documents for an enabled single application or per enabled host without creating realtime engines. Both generators use `default.json` for a single application and the host-based naming rules described in the [OpenAPI CLI guide](./openapi-cli.md#output) for virtual hosts. Undeclared message contracts are omitted by default. Set `asyncapi.includeUndocumented: true` to include a minimal channel for an otherwise undocumented mount.
 
 ## Authorization and lifecycle
 

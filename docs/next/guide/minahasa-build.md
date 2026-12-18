@@ -59,7 +59,7 @@ Both builds generate separate application and configuration modules.
 
 `minahasa start` loads both modules and creates the server through the same internal bootstrap used by `minahasa dev`. No launcher is generated.
 
-Export the host collection as the default export for ESM or via `module.exports` for CommonJS.
+Export a `defineApp({ app })` or `defineApp({ vhosts })` definition as the default export for ESM or via `module.exports` for CommonJS. See [the development entry point](./minahasa-dev.md#set-up-the-entry-point) for both modes.
 The build compiles `minahasa.config.ts`, or `minahasa.config.js` if the TypeScript file is absent.
 If neither exists, it generates an empty configuration and the server uses framework defaults.
 The name `minahasa.config.js` is reserved at the root of the application output.
