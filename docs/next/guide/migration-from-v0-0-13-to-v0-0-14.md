@@ -55,7 +55,7 @@ The CLI supports a single `defineApp({ app })` application or `defineApp({ vhost
 If production invokes `minahasa start`, the CLI must remain installed after production dependency pruning. Install it as a regular dependency instead of a dev dependency:
 
 ```sh
-npm install --save-exact @minahasa.js/cli@0.0.0
+npm install --save-prod --save-exact @minahasa.js/cli@0.0.0
 npm ci --omit=dev
 npm start
 ```

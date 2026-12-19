@@ -25,7 +25,7 @@ npm install --strict-peer-deps --save-exact minahasa@0.0.14
 npm install --save-dev --save-exact @minahasa.js/cli@0.0.0
 ```
 
-The core package works without the CLI. If production runs `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-exact @minahasa.js/cli@0.0.0`. See the [migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
+The core package works without the CLI. If production runs `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-prod --save-exact @minahasa.js/cli@0.0.0`. See the [migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
 
 For this TypeScript example, install the compiler and Node.js types as development dependencies.
 
