@@ -90,5 +90,8 @@ export { portChecker } from './bin/utils/port-checker.util.js';
 export * from './utils/env-loader.js';
 
 export default function minahasa(options?: ApplicationOptions): Application {
+  if (new.target) {
+    throw new TypeError('Use the named Minahasa export to construct a server.');
+  }
   return createApplication(options);
 }
