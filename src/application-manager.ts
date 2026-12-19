@@ -19,7 +19,6 @@ export type HostedApplication = Application & {
   readonly [applicationProviderKey]: ApplicationProvider;
 };
 
-/** @internal */
 export class SingleApplicationManager implements IApplicationManager {
   constructor(readonly application: Application) {}
 

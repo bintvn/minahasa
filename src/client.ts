@@ -248,7 +248,6 @@ class Minahasa {
     return typeof address === 'object' && address !== null ? address.port : this.listeningPort;
   }
 
-  /** @internal */
   public get boundHost(): string {
     const address = this.server?.address();
     return typeof address === 'object' && address !== null ? address.address : this.listeningHost;
@@ -449,7 +448,6 @@ class Minahasa {
     }
   }
 
-  /** @internal */
   public enableShutdownSignals(beforeShutdown?: () => void): void {
     if (this._signalHandler !== undefined) return;
 
@@ -505,7 +503,6 @@ class Minahasa {
     return this.shutdownPromise;
   }
 
-  /** @internal */
   public async waitForHandlers(applications = [...this.activeHandlers.keys()]): Promise<void> {
     await Promise.allSettled(
       applications.flatMap((application) => [...(this.activeHandlers.get(application) ?? [])]),
@@ -565,7 +562,6 @@ class Minahasa {
     }
   }
 
-  /** @internal */
   public generateOpenapiDocuments(): { host: Application; document: OpenapiDocument }[] {
     return this.applicationManager.list().flatMap((host) => {
       if (!host.isRunning) return [];
@@ -583,7 +579,6 @@ class Minahasa {
     });
   }
 
-  /** @internal */
   public prepareVirtualHosts(manager: IApplicationManager): void {
     manager.validate?.();
     for (const application of manager.list()) {
@@ -618,7 +613,6 @@ class Minahasa {
     return previous;
   }
 
-  /** @internal */
   public async activateVirtualHosts(manager: IApplicationManager): Promise<void> {
     if (this.draining) throw new MinahasaError('Application is shutting down.');
     this.prepareVirtualHosts(manager);
@@ -627,12 +621,10 @@ class Minahasa {
     this.applicationManager = manager;
   }
 
-  /** @internal */
   public async pauseRealtime(): Promise<void> {
     await this.closeRealtime('reload');
   }
 
-  /** @internal */
   public setReloading(reloading: boolean): void {
     this.reloading = reloading;
     if (reloading) this.disconnectWebSockets();

@@ -1,8 +1,8 @@
+import { clearScreenDown, cursorTo } from 'node:readline';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import { BOLD, CYAN, DIM, RED, RESET, WHITE } from './colors.js';
 import { getSelfVersion } from './package-info.js';
-import { cli } from '../utils/cli.utils.js';
-import type { HostList } from '../../client.js';
+import type { HostList } from '../client.js';
 
 export function printBanner(
   hosts: HostList | undefined,
@@ -12,8 +12,16 @@ export function printBanner(
   loadedFiles: readonly string[] | undefined,
   details?: { host?: string; workers?: number },
 ): void {
-  const isTTY = cli.isInteractive();
-  if (clearScreen && isTTY) cli.clearScreen();
+  const isTTY = Boolean(
+    process.stdout.isTTY &&
+    process.stderr.isTTY &&
+    process.env['TERM'] !== 'dumb' &&
+    !('CI' in process.env),
+  );
+  if (clearScreen && isTTY) {
+    cursorTo(process.stdout, 0, 0);
+    clearScreenDown(process.stdout);
+  }
 
   const paint = (format: Parameters<typeof styleText>[0], text: string): string =>
     isTTY ? styleText(format, text) : text;

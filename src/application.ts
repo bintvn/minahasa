@@ -198,7 +198,6 @@ class Application {
     return undefined;
   }
 
-  /** @internal */
   public get hostMetadata(): HostMetadata | undefined {
     return this.getHostMetadata();
   }
@@ -710,7 +709,6 @@ class Application {
     return this.getRealtimeSnapshot().hasMounts;
   }
 
-  /** @internal */
   public hasSpecification(format: 'openapi' | 'asyncapi'): boolean {
     return this[format] !== undefined;
   }

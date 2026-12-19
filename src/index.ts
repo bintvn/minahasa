@@ -8,7 +8,7 @@ import { createApplication, type Application, type ApplicationOptions } from './
 import { cors } from './middlewares/cors.js';
 import { helmet } from './middlewares/helmet.js';
 import { Router } from './router.js';
-import { printBanner } from './bin/utils/print-banner.util.js';
+import { printBanner } from './utils/print-banner.util.js';
 
 export {
   Minahasa,
@@ -24,6 +24,7 @@ export {
 export { Application, type ApplicationOptions, type HostMetadata } from './application.js';
 export {
   applicationProviderKey,
+  SingleApplicationManager,
   type ApplicationProvider,
   type HostedApplication,
   type IApplicationManager,
@@ -36,6 +37,8 @@ export { getWebSocketHead, isWebSocketUpgrade } from './websocket-upgrade.js';
 export { Schema } from './schema.js';
 export { defineApp, type AppDefinition } from './app-definition.js';
 export { defineConfig } from './config.js';
+export { minahasaDefaultOptions } from './defaults.js';
+export { MinahasaError } from './errors.js';
 export { Openapi } from './openapi.js';
 export { Asyncapi } from './asyncapi.js';
 export type * from './asyncapi-types.js';
@@ -86,7 +89,7 @@ export type {
   RequestHandler,
   TrustProxy,
 } from './types.js';
-export { portChecker } from './bin/utils/port-checker.util.js';
+export { portChecker } from './utils/port-checker.util.js';
 export * from './utils/env-loader.js';
 
 export default function minahasa(options?: ApplicationOptions): Application {

@@ -16,11 +16,12 @@
   "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
   "type": "module",
   "dependencies": {
-    "@minahasa.js/virtual-host": "file:../../../virtual-host",
-    "minahasa": "file:../..",
+    "@minahasa.js/virtual-host": "0.0.1",
+    "minahasa": "0.0.14",
     "porterman": "^0.0.8"
   },
   "devDependencies": {
+    "@minahasa.js/cli": "0.0.0",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { MinahasaError } from '../../errors.js';
+import { MinahasaError } from '../errors.js';
 
 function canListenOnHost(port: number, host: string): Promise<boolean> {
   return new Promise((resolve, reject) => {

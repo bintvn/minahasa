@@ -12,7 +12,8 @@
   "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
   "type": "module",
   "dependencies": {
-    "@minahasa.js/virtual-host": "file:../../../virtual-host",
-    "minahasa": "file:../../"
+    "@minahasa.js/cli": "0.0.0",
+    "@minahasa.js/virtual-host": "0.0.1",
+    "minahasa": "0.0.14"
   }
 }

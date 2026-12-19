@@ -62,36 +62,3 @@ export function getSelfPackageDirectory(): string | undefined {
 export function getSelfVersion(fallback = '0.0.0'): string {
   return getSelfPackageInfo()?.version ?? fallback;
 }
-
-export function getConsumerPackageInfo(startDir: string = process.cwd()): PackageInfo | null {
-  let currentDir = path.resolve(startDir);
-
-  while (true) {
-    if (!currentDir.split(path.sep).includes('node_modules')) {
-      const info = readValidPackageJson(path.join(currentDir, 'package.json'));
-      if (info !== null) {
-        return info;
-      }
-    }
-
-    const parentDir = path.dirname(currentDir);
-
-    if (parentDir === currentDir) break;
-
-    currentDir = parentDir;
-  }
-
-  const envVersion = process.env['npm_package_version'];
-
-  if (typeof envVersion === 'string' && envVersion.length > 0)
-    return {
-      name: process.env['npm_package_name'] ?? 'unknown',
-      version: envVersion,
-    };
-
-  return null;
-}
-
-export function getConsumerVersion(fallback = '0.0.0'): string {
-  return getConsumerPackageInfo()?.version ?? fallback;
-}
