@@ -9,7 +9,7 @@ The adapter mounts Socket.IO on an application, virtual host, or router. Install
 Run the following command once these versions are available on npm. See [Repository Examples](../examples.md#installation-from-package-archives) for local verification.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/socket.io@0.0.1" socket.io@4.8.4 engine.io@6.6.13
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1" "@minahasa.js/socket.io@0.0.2" socket.io@4.8.4 engine.io@6.6.13
 ```
 
 ## Mount a Socket.IO endpoint

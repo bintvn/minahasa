@@ -4,10 +4,10 @@ description: Configure virtual hosts and manage when they start, stop, and recei
 
 # Virtual Host Management
 
-A `VirtualHost` groups routes and middleware for one or more hostnames. The plugin requires `minahasa` `^0.0.13`. Once both versions are on npm, install them together. For local archives, see [Repository Examples](./examples.md#installation-from-package-archives).
+A `VirtualHost` groups routes and middleware for one or more hostnames. Plugin `0.0.1` supports Minahasa `^0.0.13 || 0.0.14`. Once both versions are on npm, install them together. For local archives, see [Repository Examples](./examples.md#installation-from-package-archives).
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0"
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1"
 ```
 
 In a standalone server, register hosts with a `VHostManager` and pass it to `Minahasa`:

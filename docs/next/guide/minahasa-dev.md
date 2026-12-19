@@ -4,6 +4,8 @@ description: Set up the Minahasa development server, configure the listener, and
 
 # minahasa dev
 
+CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+
 Start a development server and reload its virtual hosts when source files change. Startup errors exit with status 1.
 
 ## Set up the entry point

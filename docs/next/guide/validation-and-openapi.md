@@ -4,6 +4,8 @@ description: Validate route requests and responses with Standard Schema and gene
 
 # Validation & OpenAPI
 
+CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+
 Minahasa integrates with [Standard Schema v1](https://standardschema.dev/schema) providers (such as Zod) to validate requests and responses at runtime and generate [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html) specifications.
 
 ## Route Validation & Host OpenAPI Setup

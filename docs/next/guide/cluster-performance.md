@@ -4,6 +4,8 @@ description: Cluster integration coverage, migration verification, and a repeate
 
 # Cluster integration and performance
 
+CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+
 Choose a worker count using measurements of your application. Cluster adds a primary process and a separate application, connection pool, and memory footprint per worker. More workers can improve CPU throughput, while I/O, upstream capacity, client capacity, and connection distribution can limit gains.
 
 ## Integration coverage

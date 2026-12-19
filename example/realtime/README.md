@@ -1,9 +1,9 @@
 # Realtime example
 
-Install dependencies and build the Minahasa 0.0.13 checkout and the sibling `@minahasa.js/virtual-host`, `@minahasa.js/ws`, and `@minahasa.js/socket.io` checkouts first. From this directory, install the built `file:` packages as copies so both adapters resolve the example's core and transport dependencies.
+The example uses Minahasa 0.0.14, the separate CLI 0.0.0, and compatible plugins from the registry. Before those versions are available, use matching candidate archives in an isolated copy. Once available, install dependencies from this directory:
 
 ```sh
-npm ci --install-links --strict-peer-deps --ignore-scripts
+npm ci --strict-peer-deps
 npm run dev -- --host 127.0.0.1 --port 3004
 ```
 
