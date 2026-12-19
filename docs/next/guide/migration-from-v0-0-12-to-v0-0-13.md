@@ -18,8 +18,9 @@ This guide describes the unreleased Next API. For the earlier upgrade, see [Migr
 Before, the default export was the server class:
 
 ```ts
-import Minahasa from 'minahasa';
-const server = new Minahasa({ port: 3000 });
+import Minahasa, { VHostManager } from 'minahasa';
+const manager = new VHostManager();
+const server = new Minahasa({ port: 3000 }, manager);
 ```
 
 After, import the class by name. This standalone server accepts routes directly when no manager is supplied:
@@ -31,7 +32,7 @@ server.get('/', (_request, response) => response.json({ message: 'Hello World' }
 await server.listen();
 ```
 
-For CommonJS, replace `require('minahasa').default` as a constructor with `const { Minahasa } = require('minahasa')`. The new `require('minahasa').default` is the application factory, just like the ESM default import.
+For CommonJS, replace `require('minahasa').default` as a constructor with `const { Minahasa } = require('minahasa')`. The new `require('minahasa').default` is the application factory, just like the ESM default import. Calling either default factory with `new` throws a `TypeError`; use the named `Minahasa` class to construct a server.
 
 ## CLI with one application
 
@@ -68,6 +69,8 @@ localhost.get('/', (_request, response) => response.json({ message: 'Hello World
 api.get('/', (_request, response) => response.json({ message: 'Hello API' }));
 export default defineApp({ vhosts: { localhost, api } });
 ```
+
+Legacy direct maps of virtual hosts remain supported, including maps with host keys named `app` or `vhosts`. For new entries, use the explicit `defineApp({ vhosts })` form shown above.
 
 ## Standalone with virtual hosts
 
