@@ -15,6 +15,8 @@ npm --prefix example/minimal run dev -- --port 3001
 
 Use the same install and dev commands with another example directory. Pass the port shown below to match the requests in this guide. Each example configures port `3000` by default. Run `npm run build` followed by `npm start` from an example directory to test its production build.
 
+The JavaScript, advanced, standalone and realtime examples use the sibling `virtual-host` checkout. Build it before installing those examples: from the Minahasa repository root, run `npm ci --prefix ../virtual-host` and `npm run build --prefix ../virtual-host`. The plugin requires a compatible core version; the checkout's package version must satisfy its peer requirement.
+
 | Directory                  | Format              | Dev port | Entry point       |
 | -------------------------- | ------------------- | -------: | ----------------- |
 | `example/minimal`          | TypeScript ESM      |     3001 | `src/minahasa.ts` |
@@ -41,7 +43,7 @@ Use port `3003` for the equivalent ESM request.
 
 ## Advanced application
 
-The advanced example uses the local `@minahasa.js/http-proxy` package. From the Minahasa repository root, build the framework, then run `npm ci --prefix ../@minahasa.js/http-proxy` and `npm run build --prefix ../@minahasa.js/http-proxy` before installing `example/advanced`.
+The advanced example also uses the sibling `@minahasa.js/http-proxy` checkout. From the Minahasa repository root, run `npm ci --prefix ../http-proxy` and `npm run build --prefix ../http-proxy` before installing `example/advanced`.
 
 The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost` through `defineApp()`. It uses a container and module registry to wire user schemas, controller, service, and a router shared between hosts. Middleware adds logging, Helmet, and CORS. Host error handlers format custom errors. The catch-all host returns 502 for unknown names. The localhost route `/` is registered directly before the shared router. `includeUndocumented: false` omits routes without OpenAPI metadata from the specification.
 

@@ -88,6 +88,6 @@ In CommonJS, use `require('@minahasa.js/virtual-host')` for the host and manager
 
 ## Migration verification coverage
 
-The final API was exercised locally on Windows with TypeScript, ESM and CommonJS examples, including CLI and standalone applications with and without virtual hosts. Distribution archives and cross-package peer compatibility still require verification. Test your own configuration, routes, hooks, specifications and deployment before upgrading.
+The Next API and candidate distribution archives were exercised locally on Windows with TypeScript, ESM and CommonJS examples, including CLI and standalone applications with and without virtual hosts. A strict installation of the candidate core, virtual-host, HTTP proxy, WS and Socket.IO packages was also tested together. These are local candidates, not a published release; check the peer requirements of the packages you install. Test your own configuration, routes, hooks, specifications and deployment before upgrading.
 
 For historical v0.0.11 to v0.0.12 cluster checks and the Windows runtime note, see [Cluster Integration & Performance](./cluster-performance.md#integration-coverage).
