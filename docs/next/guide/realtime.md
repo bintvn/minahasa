@@ -6,7 +6,7 @@ description: Mount WebSocket and Socket.IO adapters on virtual hosts, document t
 
 Use `VirtualHost.realtime(path, adapter)` or `Router.realtime(path, adapter)` to mount realtime endpoints on the HTTP listener. Each enabled mount has its own engine. Two virtual hosts can use the same path with different adapters or mount the same router with separate connection state. Aliases of one virtual host share its mounts.
 
-The realtime adapters are separate packages. Use local builds of the Minahasa and adapter packages while working with the unreleased version. For an HTTP-only app, install Minahasa and leave both adapters out.
+The realtime adapters are separate packages. Use local builds of the Minahasa and adapter packages while working with the unreleased version. For an HTTP-only app, install Minahasa and the virtual-host plugin, and leave both realtime adapters out.
 
 For plugin-specific options and examples, see the [ws plugin guide](./plugins/ws.md) and [Socket.IO plugin guide](./plugins/socket.io.md).
 
@@ -15,7 +15,8 @@ For plugin-specific options and examples, see the [ws plugin guide](./plugins/ws
 Save this as `src/minahasa.ts` for a TypeScript project.
 
 ```ts
-import { defineApp, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { defineApp } from 'minahasa';
 
 const host = new VirtualHost({ default: true, openapi: true });
 host.get('/', (_request, response) => {
@@ -31,7 +32,8 @@ Add `@minahasa.js/ws` to the consumer. The callback receives the native WebSocke
 
 ```ts
 import { ws } from '@minahasa.js/ws';
-import { defineApp, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { defineApp } from 'minahasa';
 
 const host = new VirtualHost({
   default: true,
@@ -62,7 +64,8 @@ Add `@minahasa.js/socket.io` to the server and use `socket.io-client` in client 
 
 ```ts
 import { socketIO } from '@minahasa.js/socket.io';
-import { defineApp, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { defineApp } from 'minahasa';
 
 const host = new VirtualHost({
   default: true,
