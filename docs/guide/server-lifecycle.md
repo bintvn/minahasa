@@ -10,6 +10,8 @@ In single-process mode, on `SIGINT` or `SIGTERM`, `minahasa dev` stops the watch
 
 The `shutdown` event moved from before HTTP close to after HTTP close and handler completion. If an existing listener must run before draining, move that work into the code that initiates shutdown. Database cleanup belongs in the shutdown listener so active requests can finish their queries and transactions.
 
+In standalone use, constructing or importing `Minahasa` does not open a listener. The caller starts it with `listen()` and manages shutdown. This applies both to the single-application mode and to a server supplied with a manager. The CLI owns the listener for CLI applications.
+
 ## Cluster applications
 
 In cluster mode, application startup runs in each worker. The CLI primary manages worker creation, readiness, and bounded automatic replacement without importing the application entry point. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for restart limits and current restrictions.
@@ -131,9 +133,11 @@ export default defineApp({
 });
 ```
 
-During dev reload, Minahasa waits for the previous hosts' handlers to finish before calling their `onShutdown()`. It awaits the replacement's `onStartup()` before reporting a successful reload. New requests receive HTTP 503 during the transition. If startup fails, Minahasa calls `onShutdown()` on the rejected replacement and tries to restore the previous hosts if they can be restarted. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds.
+The entry can instead use `defineApp({ app })` with a single `Application`; see [the development entry point](./minahasa-dev.md#set-up-the-entry-point). Supply exactly one of `app` or `vhosts`.
 
-`minahasa generate openapi` runs `onStartup()` before constructing Minahasa and calls `onShutdown()` when generation ends. Write `onShutdown()` so it can release resources after a partial startup. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and OpenAPI generation.
+During dev reload, Minahasa validates the candidate before pausing traffic. It waits for previous handlers to finish and runs cleanup before activating the replacement. New requests and upgrades receive HTTP 503 during the transition. If activation fails, Minahasa cleans up the rejected replacement and tries to restart the previous application. If restoration fails, the listener continues to return HTTP 503 until a later reload succeeds. In cluster mode the primary coordinates the workers without importing the application entry.
+
+Both `minahasa generate openapi` and `minahasa generate asyncapi` run application startup and shutdown hooks without opening a listener or running process hooks. Write `onShutdown()` so it can safely run after partial startup or for a rejected reload candidate whose startup has not run. Its optional `signal` argument contains the signal on signal-driven shutdown and is `undefined` during reload and generation.
 
 ## Standalone applications
 
@@ -158,4 +162,4 @@ Registering a `shutdown` listener also enables signal handling. Repeated calls t
 
 The server has `ready(port)`, `shutdown(signal?)`, and `error(error)` events. Listeners can be synchronous or asynchronous. `on()` and `once()` return an unsubscribe function. Use `off()` and `removeAllListeners()` to remove listeners. Minahasa logs shutdown listener failures and continues running the remaining listeners.
 
-The server also reports `listening`, `listeningPort`, `listeningHost`, and `hosts`. `listen()` returns the underlying Node server. When the configured port is `0`, `listeningPort` and `ready` report that configured value, not the allocated port. In technical tests inspect `address()` on the returned Node server for the effective port.
+The server also reports `listening`, `listeningPort`, `listeningHost`, and `hosts`. `listen()` returns the underlying Node server. When the configured port is `0`, `listeningPort` and `ready` report the actual allocated port.

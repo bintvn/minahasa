@@ -4,34 +4,49 @@ description: Mount WebSocket and Socket.IO adapters on virtual hosts, document t
 
 # WebSocket, Socket.IO, and AsyncAPI
 
-Use `VirtualHost.realtime(path, adapter)` or `Router.realtime(path, adapter)` to mount realtime endpoints on the HTTP listener. Each enabled mount has its own engine. Two virtual hosts can use the same path with different adapters or mount the same router with separate connection state. Aliases of one virtual host share its mounts.
+Use `app.realtime(path, adapter)`, `VirtualHost.realtime(path, adapter)`, or `Router.realtime(path, adapter)` to mount realtime endpoints on the HTTP listener. Each enabled mount has its own engine. Two virtual hosts can use the same path with different adapters or mount the same router with separate connection state. Aliases of one virtual host share its mounts.
 
-The realtime adapters are separate packages. Use local builds of the Minahasa and adapter packages while working with the unreleased version. For an HTTP-only app, install Minahasa and leave both adapters out.
+The realtime adapters are separate packages. The commands below use exact versions from npm once available. See [Repository Examples](./examples.md) for checkout and package archive setup.
 
 For plugin-specific options and examples, see the [ws plugin guide](./plugins/ws.md) and [Socket.IO plugin guide](./plugins/socket.io.md).
 
 ## HTTP only
 
-Save this as `src/minahasa.ts` for a TypeScript project.
+A single HTTP application needs only Minahasa. Save the entry as `src/minahasa.ts` and use the [Getting Started](./getting-started.md) setup.
+
+```sh
+npm install --strict-peer-deps --save-exact minahasa@0.0.13
+```
 
 ```ts
-import { defineApp, VirtualHost } from 'minahasa';
+import minahasa, { defineApp } from 'minahasa';
 
-const host = new VirtualHost({ default: true, openapi: true });
-host.get('/', (_request, response) => {
+const app = minahasa({ openapi: true });
+app.get('/', (_request, response) => {
   response.json({ status: 'ok' });
 });
 
-export default defineApp({ vhosts: { host } });
+export default defineApp({ app });
 ```
 
 ## WebSocket
 
-Add `@minahasa.js/ws` to the consumer. The callback receives the native WebSocket, the original Minahasa request, and the server for that mount. Register a route parameter in the path when the handler needs to identify a room or resource.
+For the virtual host below, install the host plugin, the adapter, and `ws`. The callback receives the native WebSocket, the original Minahasa request, and the server for that mount. Register a route parameter when the handler needs to identify a room or resource.
+
+```sh
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/ws@0.0.1" ws@8.23.3
+```
+
+For TypeScript projects, install the type declarations for the native WebSocket callbacks.
+
+```sh
+npm install --save-dev --save-exact @types/ws@8.18.2
+```
 
 ```ts
 import { ws } from '@minahasa.js/ws';
-import { defineApp, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { defineApp } from 'minahasa';
 
 const host = new VirtualHost({
   default: true,
@@ -58,11 +73,16 @@ For JSON messages, use `ws({ schema: { incoming, outgoing }, onMessage })`. Inco
 
 ## Socket.IO
 
-Add `@minahasa.js/socket.io` to the server and use `socket.io-client` in client applications.
+For the virtual host below, install the host plugin, the adapter, and its Socket.IO and Engine.IO peers. Install `socket.io-client` separately in client applications.
+
+```sh
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/socket.io@0.0.1" socket.io@4.8.4 engine.io@6.6.13
+```
 
 ```ts
 import { socketIO } from '@minahasa.js/socket.io';
-import { defineApp, VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
+import { defineApp } from 'minahasa';
 
 const host = new VirtualHost({
   default: true,
@@ -89,7 +109,7 @@ Connect with `io('http://localhost:3000/chat', { path: '/live' })`. The URL sele
 
 ## Shared router and two virtual hosts
 
-The [realtime example](https://github.com/bintvn/minahasa/tree/main/example/realtime) mounts a single router on two virtual hosts at `/v1`. Each host serves a managed JSON WebSocket at `/v1/echo/:room` and Socket.IO at `/v1/socket.io`. It also places a Vite proxy after the local mounts. A Socket.IO session or room on `one.test` stays on that host and its aliases.
+The [realtime example](https://github.com/bintvn/minahasa/tree/main/example/realtime) mounts a single router on two virtual hosts at `/v1`. Each host serves a managed JSON WebSocket at `/v1/echo/:room` and Socket.IO at `/v1/socket.io`. If you add a catch-all Vite proxy, register it after the realtime mounts. A Socket.IO session or room on `one.test` stays on that host and its aliases.
 
 Use `host.getRealtime(adapter, fullPattern)` when a service needs the engine for a mounted definition. Pass the effective pattern if the same definition is mounted more than once. Look it up again after a reload.
 
@@ -107,7 +127,7 @@ npx minahasa generate openapi
 npx minahasa generate asyncapi
 ```
 
-The CLI exports documents per enabled host without creating realtime engines. Undeclared message contracts are omitted by default. Set `asyncapi.includeUndocumented: true` to include a minimal channel for an otherwise undocumented mount.
+The CLI exports documents for an enabled single application or per enabled host without creating realtime engines. Both generators use `default.json` for a single application and the host-based naming rules described in the [OpenAPI CLI guide](./openapi-cli.md#output) for virtual hosts. Undeclared message contracts are omitted by default. Set `asyncapi.includeUndocumented: true` to include a minimal channel for an otherwise undocumented mount.
 
 ## Authorization and lifecycle
 

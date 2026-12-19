@@ -4,7 +4,7 @@ description: Upgrade Minahasa from v0.0.12 to v0.0.13 and migrate virtual hosts 
 
 # Migration from v0.0.12 to v0.0.13
 
-This guide describes the unreleased Next API. For the earlier upgrade, see [Migration from v0.0.11 to v0.0.12](/v0.0.12/guide/migration-from-v0-0-11-to-v0-0-12.md).
+This guide covers the v0.0.13 API. For the earlier upgrade, see [Migration from v0.0.11 to v0.0.12](/v0.0.12/guide/migration-from-v0-0-11-to-v0-0-12.md).
 
 ## Upgrade checklist
 
@@ -12,6 +12,23 @@ This guide describes the unreleased Next API. For the earlier upgrade, see [Migr
 - Install `@minahasa.js/virtual-host` if you use virtual hosts, and move host and manager imports and types to that package.
 - For a single application, consider removing the host and exporting `defineApp({ app })` instead. Check hostname aliases, default-host behavior, response headers, and observability before doing so.
 - Rebuild and verify routes, lifecycle hooks, generated specifications, and deployment dependencies. Check companion plugin peer dependencies before upgrading.
+
+## Install compatible versions
+
+Run the commands once the exact versions are available in the npm registry. Install only the plugins your application uses.
+
+```sh
+# Core only
+npm install --strict-peer-deps --save-exact minahasa@0.0.13
+
+# Core with virtual hosts
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0"
+
+# Core with all companion plugins and their transports
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/http-proxy@0.0.1" "@minahasa.js/ws@0.0.1" "@minahasa.js/socket.io@0.0.1" ws@8.23.3 socket.io@4.8.4 engine.io@6.6.13
+```
+
+The existing `^0.0.12` range does not select core 0.0.13. Update the core and plugins together. HTTP proxy 0.0.1 accepts core 0.0.11 or 0.0.13. WS and Socket.IO 0.0.1 accept core 0.0.12 or 0.0.13. Virtual Host 0.0.0 requires core 0.0.13. See [Repository Examples](./examples.md#installation-from-package-archives) for a package archive install.
 
 ## Server imports
 
@@ -91,6 +108,6 @@ In CommonJS, use `require('@minahasa.js/virtual-host')` for the host and manager
 
 ## Migration verification coverage
 
-The Next API and candidate distribution archives were exercised locally on Windows with TypeScript, ESM and CommonJS examples, including CLI and standalone applications with and without virtual hosts. A strict installation of the candidate core, virtual-host, HTTP proxy, WS and Socket.IO packages was also tested together. These are local candidates, not a published release; check the peer requirements of the packages you install. Test your own configuration, routes, hooks, specifications and deployment before upgrading.
+The migration was verified locally on Windows with candidate archives, using TypeScript, ESM, and CommonJS examples across CLI and standalone applications with and without virtual hosts. The candidate core and all four plugins also passed a strict installation together. This verification covered local archives. Check the exact versions in your registry and test your configuration, routes, hooks, specifications, and deployment before upgrading.
 
 For historical v0.0.11 to v0.0.12 cluster checks and the Windows runtime note, see [Cluster Integration & Performance](./cluster-performance.md#integration-coverage).

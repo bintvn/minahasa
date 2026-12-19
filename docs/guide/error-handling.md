@@ -4,10 +4,11 @@ description: Handle errors and unmatched routes with per-host error and not-foun
 
 # Error Handling
 
-Register error and not-found handlers on each exported virtual host. Throw an error or call `next(error)` to reach `onError()`; use `onNotFound()` to customize unmatched routes.
+Install the dependencies in [Virtual Host Management](./virtual-host-management.md) before running this example. Register error and not-found handlers on each exported virtual host. Throw an error or call `next(error)` to reach `onError()`; use `onNotFound()` to customize unmatched routes.
 
 ```ts
-import { Router, VirtualHost } from 'minahasa';
+import { Router } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const host = new VirtualHost({ default: true });
 const router = new Router();

@@ -10,11 +10,24 @@ Start a development server and reload its virtual hosts when source files change
 
 Run the command from the application root. Create `src/minahasa.ts` for a TypeScript project or `app/minahasa.js` for a JavaScript project. If both files exist, the CLI uses `src/minahasa.ts`, matching the build command.
 
-Export your `VirtualHost` instances as a default object or as named exports. The CLI starts the HTTP listener using the same internal bootstrap as `minahasa start`. Only development starts a file watcher.
+Export a definition containing either one `Application` as `app` or a non-empty `vhosts` map of virtual hosts. The CLI starts the HTTP listener; only development starts a file watcher. Existing direct host maps and named host exports are also supported.
 
-Use [`defineApp()`](./server-lifecycle.md#cli-applications) to export virtual hosts together with a cleanup callback.
+Use [`defineApp()`](./server-lifecycle.md#cli-applications) to export the application or hosts together with lifecycle callbacks. Do not supply both `app` and `vhosts`.
 
 Follow the [minimal setup](./getting-started.md#minimal-setup) to register routes on a `Router`, mount it on a `VirtualHost`, and export the host collection. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
+
+For a single application without virtual hosts:
+
+```ts [src/minahasa.ts]
+import { Application, defineApp } from 'minahasa';
+
+const app = new Application();
+app.get('/', (_request, response) => response.json({ message: 'Hello world!' }));
+
+export default defineApp({ app });
+```
+
+For multiple hosts, install `@minahasa.js/virtual-host` and use its `VirtualHost` in the `vhosts` map. The CLI manages the listener in both forms.
 
 ## JavaScript entry points
 
@@ -23,7 +36,8 @@ Create one of these self-contained entry points. Both serve `GET /` and export a
 ::: code-group
 
 ```js [CommonJS: app/minahasa.js]
-const { defineApp, VirtualHost } = require('minahasa');
+const { defineApp } = require('minahasa');
+const { VirtualHost } = require('@minahasa.js/virtual-host');
 
 const localhost = new VirtualHost({ default: true });
 localhost.get('/', (_request, response) => response.json({ message: 'Hello world!' }));
@@ -32,7 +46,8 @@ module.exports = defineApp({ vhosts: { localhost } });
 ```
 
 ```js [ESM: app/minahasa.js]
-import { defineApp, VirtualHost } from 'minahasa';
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const localhost = new VirtualHost({ default: true });
 localhost.get('/', (_request, response) => response.json({ message: 'Hello world!' }));
@@ -94,7 +109,7 @@ The CLI sets `NODE_ENV=development`, `MINAHASA_DEV=true`, `MINAHASA_LISTEN_PORT`
 
 The watcher monitors the entry point directory recursively. It debounces changes for 150 ms and accepts `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, and `.json`. It ignores declaration files, backup files ending in `~`, and the `node_modules`, `.git`, `dist`, `build`, `.turbo`, and `coverage` directories. A successful reload replaces the host collection on the same listener; it does not restart the process. A load or validation failure leaves the current collection active. A failed startup attempts to restore the previous collection. If restoration fails, requests receive HTTP 503 until a corrected reload succeeds. Shutdown closes the watcher.
 
-If startup reports a missing entry point, create `src/minahasa.ts` or `app/minahasa.js` in the application root. If the export is empty or invalid, export configured `VirtualHost` instances. If the port is in use, stop the conflicting process or choose another port. For a failed reload, correct the reported source error and save again.
+If startup reports a missing entry point, create `src/minahasa.ts` or `app/minahasa.js` in the application root. If the export is empty or invalid, export an application definition or configured virtual hosts. If the port is in use, stop the conflicting process or choose another port. For a failed reload, correct the reported source error and save again.
 
 ## Cluster development reload
 

@@ -7,7 +7,7 @@ layout: home
 <div class="minahasa-intro">
 <h1 id="minahasa-title">MinahasaJS</h1>
 <p class="minahasa-headline">Build HTTP APIs on Node.js</p>
-<p class="minahasa-lead">A lightweight TypeScript framework built on <code>node:http</code>. Route by hostname, validate requests and responses, and generate an OpenAPI document from your routes.</p>
+<p class="minahasa-lead">A lightweight TypeScript framework built on <code>node:http</code>. Validate requests and responses, generate OpenAPI from your routes, and add the virtual-host plugin to serve multiple hostnames.</p>
 <div class="minahasa-actions">
 
 [Get Started](./guide/getting-started.md) [Validation & OpenAPI](./guide/validation-and-openapi.md)
@@ -29,19 +29,19 @@ npm --prefix example/minimal run dev -- --port 3001
 <div class="minahasa-demo-title">src/minahasa.ts</div>
 
 ```ts
-import { defineApp, VirtualHost } from 'minahasa';
+import minahasa, { defineApp } from 'minahasa';
 
-const localhost = new VirtualHost({ default: true });
-localhost.get('/', (_request, response) => {
+const app = minahasa();
+app.get('/', (_request, response) => {
   response.json({ message: 'Hello world!' });
 });
 
-export default defineApp({ vhosts: { localhost } });
+export default defineApp({ app });
 ```
 
 <div class="minahasa-demo-run">
 
-The entry point above can run on its own. To run the repository example with the command on this page, first run `npm ci`, `npm run build`, and `npm ci --prefix example/minimal` from the repository root. That command explicitly selects port 3001 for the request below. The [Getting Started guide](./guide/getting-started.md) shows how to split routes and hosts into files.
+The entry point above can run on its own. To run the repository example with the command on this page, first run `npm ci`, `npm run build`, and `npm ci --prefix example/minimal` from the repository root. That command explicitly selects port 3001 for the request below. The [Getting Started guide](./guide/getting-started.md) shows how to split routes and application setup into files.
 
 ```sh
 curl http://localhost:3001/
@@ -60,15 +60,15 @@ The response includes `"message":"Hello world!"`.
 <ol class="minahasa-flow">
 <li>
 <strong>Accept the request</strong>
-<p>One <code>node:http</code> listener receives traffic for all your hosts.</p>
+<p>One <code>node:http</code> listener receives traffic for the application.</p>
 </li>
 <li>
-<strong><a href="./guide/virtual-hosts-and-routing#creating-virtual-hosts">Select a virtual host</a></strong>
-<p>Minahasa matches the hostname or uses the configured fallback host.</p>
+<strong><a href="./guide/virtual-hosts-and-routing#creating-virtual-hosts">Route by hostname when configured</a></strong>
+<p>With the virtual-host plugin, Minahasa matches the hostname or uses the configured fallback host.</p>
 </li>
 <li>
 <strong><a href="./guide/middleware">Run middleware and handle the route</a></strong>
-<p>The host runs its registered pipeline and dispatches to a direct route or a mounted router.</p>
+<p>The application runs its registered pipeline and dispatches to a direct route or a mounted router.</p>
 </li>
 </ol>
 </section>

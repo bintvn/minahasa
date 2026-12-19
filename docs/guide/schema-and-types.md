@@ -32,10 +32,11 @@ users.post('/users', createUser);
 export default users;
 ```
 
-Place these three files together under `src/`. Mount the router in a separate entry point:
+Install `zod` for the schema and use the dependencies in [Virtual Host Management](./virtual-host-management.md). Place the three files together under `src/` and mount the router in a separate entry point.
 
 ```ts [src/minahasa.ts]
-import { defineApp, VirtualHost } from 'minahasa';
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 import users from './user.router.js';
 
 const localhost = new VirtualHost({ default: true });
@@ -44,6 +45,8 @@ export default defineApp({ vhosts: { localhost } });
 ```
 
 Run with the [Getting Started](./getting-started.md) configuration and scripts. `defineRoute()` preserves inference when route options are defined before registration.
+
+The named `Application` export supports the same schema-backed routes and router mounts as `VirtualHost`. Its named TypeScript type, `ApplicationOptions`, covers `openapi`, `asyncapi`, and `xPoweredBy`. `VHostOptions` includes these application options along with host-specific settings.
 
 ## Schema utilities
 

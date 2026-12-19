@@ -4,17 +4,26 @@ description: Mount native WebSocket connections and validated JSON messages on M
 
 # Minahasa.js WebSocket (ws) Plugin
 
-Install `@minahasa.js/ws` to mount a [ws](https://www.npmjs.com/package/ws) server on a virtual host or router. The adapter requires Minahasa `^0.0.12`; use local builds while this version is unreleased.
+The adapter mounts a native WebSocket server on an application, virtual host, or router. Install `ws@8.23.3` alongside the adapter. For a single application, omit the host plugin and mount with `app.realtime()`. For Minahasa 0.0.12 use the [archived guide](/v0.0.12/guide/plugins/ws.md).
+
+Run the following command once these versions are available on npm. See [Repository Examples](../examples.md#installation-from-package-archives) for local verification.
 
 ```sh
-npm install @minahasa.js/ws
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/ws@0.0.1" ws@8.23.3
+```
+
+For TypeScript projects, install the type declarations for the native WebSocket callbacks.
+
+```sh
+npm install --save-dev --save-exact @types/ws@8.18.2
 ```
 
 ## Mount a WebSocket endpoint
 
 ```ts [src/minahasa.ts]
 import { ws } from '@minahasa.js/ws';
-import { defineApp, VirtualHost } from 'minahasa';
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const host = new VirtualHost({ default: true, openapi: true });
 const echo = ws((socket, request, server) => {

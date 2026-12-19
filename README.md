@@ -21,11 +21,11 @@ Public APIs may change between `0.x` releases.
 
 Minahasa requires Node.js `>=24.15.0` and supports ESM and CommonJS. This example uses TypeScript 7 and ESM.
 
-This quick start describes the unreleased Next API. Build a local checkout first, then initialize an empty application directory and install the dependencies, replacing the path below with the checkout's actual path.
+This quick start targets Minahasa v0.0.13. Run the registry command once that version is available on npm. While preparing the release locally, use a compatible package archive or a built checkout as described in the [Repository Examples guide](https://minahasajs.bintvn.com/guide/examples#installation-from-package-archives).
 
 ```sh
 npm init -y
-npm install /absolute/path/to/minahasa
+npm install --strict-peer-deps --save-exact minahasa@0.0.13
 npm install --save-dev typescript @types/node
 npm pkg set type=module 'scripts.dev=minahasa dev'
 ```
@@ -71,7 +71,7 @@ export default defineApp({ app });
 
 Run `npm run dev`. Open `http://localhost:3000/` for the JSON response and `http://localhost:3000/openapi.json` for the generated OpenAPI document. If port 3000 is already in use, set a free port in `minahasa.config.ts` and use it in both URLs.
 
-For multiple domains, install `@minahasa.js/virtual-host` and register hosts through the plugin. The [Next Getting Started guide](./docs/next/guide/getting-started.md) walks through a modular app and the build and start commands. The [repository examples](./docs/next/guide/examples.md) include TypeScript, JavaScript ESM, CommonJS, and standalone setups.
+For multiple domains, follow the [Virtual Host Management guide](./docs/guide/virtual-host-management.md) to install the plugin and register hosts. The [Getting Started guide](./docs/guide/getting-started.md) covers the build and start commands. See the [repository examples](./docs/guide/examples.md) for TypeScript, JavaScript ESM, CommonJS, and standalone setups. If you are upgrading, read the [v0.0.12 to v0.0.13 migration guide](./docs/guide/migration-from-v0-0-12-to-v0-0-13.md).
 
 ## Learn more
 

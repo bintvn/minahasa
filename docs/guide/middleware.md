@@ -6,6 +6,8 @@ description: Register middleware on virtual hosts and routers, control handler o
 
 Register middleware on a virtual host with `host.use()` or on a mounted `Router` with `router.use()`. Add an optional path prefix to limit which requests reach the middleware. Both virtual hosts and routers also accept a list of handlers when you register an endpoint.
 
+The named `Application` export also supports `use()` and route middleware. `VirtualHost` extends `Application`, so the same registration and handler ordering apply to both.
+
 Use the [`@minahasa.js/http-proxy` middleware](./plugins/http-proxy.md) to send matching requests to an upstream service.
 
 ## Handler order
@@ -29,10 +31,11 @@ For middleware that handles WebSockets, `getWebSocketHead(request)` returns the 
 
 ## CORS and security headers
 
-Minahasa exports `cors()` and `helmet()` as request handlers. This example allows browser requests from one frontend origin and sets security headers on the default host.
+Minahasa exports `cors()` and `helmet()` as request handlers. Install the dependencies in [Virtual Host Management](./virtual-host-management.md) for the default host below. This example allows browser requests from one frontend origin and sets security headers on the default host.
 
 ```ts
-import { Router, VirtualHost, cors, helmet } from 'minahasa';
+import { Router, cors, helmet } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const host = new VirtualHost({ default: true });
 const router = new Router();

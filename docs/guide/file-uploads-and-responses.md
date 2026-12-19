@@ -4,7 +4,7 @@ description: Receive multipart uploads, enforce body limits, and serve inline fi
 
 # File Uploads & Responses
 
-Register these routes on a router and mount it on an exported virtual host as shown in [Getting Started](./getting-started.md). Combine the router snippets below in `src/uploads.router.ts`; they share the imports and router declared first. Keep the separately labeled `src/minahasa.ts` entry in its own file. The curl commands assume port `3000` and run from your project directory.
+Register these routes on a router and mount it on an exported virtual host after installing the dependencies in [Virtual Host Management](./virtual-host-management.md). Use the CLI project setup from [Getting Started](./getting-started.md). Combine the router snippets below in `src/uploads.router.ts`; they share the imports and router declared first. Keep the separately labeled `src/minahasa.ts` entry in its own file. The curl commands assume port `3000` and run from your project directory.
 
 For example, define the routes in `src/uploads.router.ts` and export the router. Register the routes on `uploadsRouter`:
 
@@ -23,7 +23,8 @@ export default uploadsRouter;
 Mount the exported router on a virtual host in a separate entry file. Use port 3000 in your configuration (or omit the port for the default).
 
 ```ts [src/minahasa.ts]
-import { defineApp, VirtualHost } from 'minahasa';
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 import uploadsRouter from './uploads.router.js';
 
 const localhost = new VirtualHost({ default: true, openapi: true });

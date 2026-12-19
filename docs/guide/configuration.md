@@ -4,7 +4,7 @@ description: Configure Minahasa listeners, HTTP limits, trusted proxies, hostnam
 
 # Server & Host Options
 
-Set server options in `minahasa.config.ts` or `minahasa.config.js`. The `dev` and `start` commands accept flags that override the listening host and port. Configure each exported host with `new VirtualHost(options)`.
+Set server options in `minahasa.config.ts` or `minahasa.config.js`. The `dev` and `start` commands accept flags that override the listening host and port. Configure a single application with the default `minahasa(options)` factory, or install `@minahasa.js/virtual-host` and configure each host with `new VirtualHost(options)`.
 
 ## Define configuration
 
@@ -19,7 +19,22 @@ export default defineConfig({
 });
 ```
 
-The helper returns the same object without adding defaults or performing runtime validation. Existing plain object exports remain supported. See [Migration from v0.0.11 to v0.0.12](./migration-from-v0-0-11-to-v0-0-12.md) for TypeScript, JavaScript ESM, and CommonJS examples.
+The helper returns the same object without adding defaults or performing runtime validation. Existing plain object exports remain supported. See [Migration from v0.0.12 to v0.0.13](./migration-from-v0-0-12-to-v0-0-13.md) for the current upgrade, or the [v0.0.12 migration guide](/v0.0.12/guide/migration-from-v0-0-11-to-v0-0-12.md) for `defineConfig()` examples.
+
+## Standalone server modes
+
+The named `Minahasa` class supports four constructor forms:
+
+```ts
+new Minahasa();
+new Minahasa(config);
+new Minahasa(manager);
+new Minahasa(config, manager);
+```
+
+Without a manager, the server uses one application and accepts routes, routers, handlers, static files, and realtime registrations directly. With a manager, register these on the target application or virtual host instead. Configure `openapi` and `asyncapi` on each application or host in manager mode; they are rejected in the server configuration for that mode.
+
+Constructing the server does not open a listener. A standalone caller owns the listener and calls `listen()`; the CLI manages its own listener. See [Server Lifecycle & Events](./server-lifecycle.md).
 
 ## Server options
 

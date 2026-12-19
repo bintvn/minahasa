@@ -4,17 +4,20 @@ description: Mount Socket.IO namespaces and document event contracts on Minahasa
 
 # Minahasa.js Socket.IO Plugin
 
-Install `@minahasa.js/socket.io` to mount [Socket.IO](https://socket.io/) on a virtual host or router. The adapter requires Minahasa `^0.0.12`; use local builds while this version is unreleased. Install `socket.io-client` in the client application.
+The adapter mounts Socket.IO on an application, virtual host, or router. Install both `socket.io@4.8.4` and `engine.io@6.6.13` in the server application. For a single application, omit the host plugin and mount with `app.realtime()`. Install `socket.io-client` in the client application. For Minahasa 0.0.12 use the [archived guide](/v0.0.12/guide/plugins/socket.io.md).
+
+Run the following command once these versions are available on npm. See [Repository Examples](../examples.md#installation-from-package-archives) for local verification.
 
 ```sh
-npm install @minahasa.js/socket.io
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/socket.io@0.0.1" socket.io@4.8.4 engine.io@6.6.13
 ```
 
 ## Mount a Socket.IO endpoint
 
 ```ts [src/minahasa.ts]
 import { socketIO } from '@minahasa.js/socket.io';
-import { defineApp, VirtualHost } from 'minahasa';
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const host = new VirtualHost({ default: true, openapi: true });
 const chat = socketIO((io) => {

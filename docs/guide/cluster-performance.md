@@ -8,11 +8,11 @@ Choose a worker count using measurements of your application. Cluster adds a pri
 
 ## Integration coverage
 
-The Next cluster implementation was exercised on Windows with Node.js v24.15.0. Regression coverage includes single-process and cluster startup, configuration precedence, primary and worker hooks, worker replacement, restart limits, draining, cleanup failures, development reload, rollback, queued edits, and startup diagnostics. TypeScript, JavaScript ESM, and CommonJS fixtures run through development and built production paths.
+The v0.0.12 cluster implementation was exercised on Windows with Node.js v24.15.0. Regression coverage includes single-process and cluster startup, configuration precedence, primary and worker hooks, worker replacement, restart limits, draining, cleanup failures, development reload, rollback, queued edits, and startup diagnostics. TypeScript, JavaScript ESM, and CommonJS fixtures run through development and built production paths.
 
 Additional CLI integration cases run `dev` and `build` followed by `start` with cluster disabled, one worker, and four workers. Each case serves two named virtual hosts and a fallback host on one port. Ninety-six fresh client connections verify host selection and observe serving PIDs. The local `@minahasa.js/http-proxy` plugin handles HTTP uploads, duplicate and encoded query values, authentication middleware, and WebSocket upgrades through both named hosts. WebSocket checks cover subprotocol negotiation, initial upstream bytes, and client frames reaching the upstream. Temporary clients, listeners, and worker processes are closed after testing.
 
-Migration verification starts with the local v0.0.11 package archive and an existing plain configuration. The same TypeScript, ESM, and CommonJS applications then run against Next with that object, followed by `defineConfig()` with identical options. Each stage verifies the same configured port, route response, trusted forwarded address, and single serving process through `dev` and `build/start`. Cluster remains disabled throughout this migration check. See [Migration from v0.0.11 to v0.0.12](./migration-from-v0-0-11-to-v0-0-12.md).
+Migration verification starts with the local v0.0.11 package archive and an existing plain configuration. The same TypeScript, ESM, and CommonJS applications then ran against the v0.0.12 implementation with that object, followed by `defineConfig()` with identical options. Each stage verifies the same configured port, route response, trusted forwarded address, and single serving process through `dev` and `build/start`. Cluster remains disabled throughout this migration check. See [Migration from v0.0.11 to v0.0.12](/v0.0.12/guide/migration-from-v0-0-11-to-v0-0-12.md).
 
 The baseline archive SHA-256 is `b59f60b0227cff235c174f1a7757adba49aa342ddedede09e3f48e4103f783753e`. It was a local package artifact, without an independent registry provenance check. The proxy plugin was the local version `0.0.0` checkout used by the repository example.
 
@@ -47,7 +47,7 @@ Report successful requests divided by actual client elapsed seconds, p95 over co
 
 ## Results
 
-Measured on 17 December 2026 using the Next runtime at commit `9755395`. The default comparison contains 36 samples and the separate round-robin CPU experiment contains 12. Each table entry is the median of three runs, including the median of the three per-run p95 values and the median of the sampled RSS peaks. Throughput ranges show the minimum and maximum across those runs. All completed samples have zero request errors.
+Measured on 17 December 2026 using the pre-release v0.0.12 runtime at commit `9755395`. The default comparison contains 36 samples and the separate round-robin CPU experiment contains 12. Each table entry is the median of three runs, including the median of the three per-run p95 values and the median of the sampled RSS peaks. Throughput ranges show the minimum and maximum across those runs. All completed samples have zero request errors.
 
 ### Default Windows scheduling
 

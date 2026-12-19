@@ -11,10 +11,10 @@ Prepare a Minahasa application for production from TypeScript or JavaScript.
 Install Minahasa in the application package. npm installs esbuild with Minahasa
 for build-time minification.
 
-This Next page describes unreleased behavior. Build a local checkout first, then replace `/absolute/path/to/minahasa` below with its actual path. Run this install from the consumer application's root. See [Repository Examples](./examples.md) for checkout commands and the [migration guide](./migration-from-v0-0-11-to-v0-0-12.md) before upgrading existing output.
+Run this command from the consumer application's root once Minahasa v0.0.13 is available on npm. See [Repository Examples](./examples.md) for local setup and the [migration guide](./migration-from-v0-0-12-to-v0-0-13.md) before upgrading existing output.
 
 ```sh
-npm install /absolute/path/to/minahasa
+npm install --strict-peer-deps --save-exact minahasa@0.0.13
 ```
 
 For a TypeScript project, also install the compiler and Node.js types.
@@ -59,7 +59,7 @@ Both builds generate separate application and configuration modules.
 
 `minahasa start` loads both modules and creates the server through the same internal bootstrap used by `minahasa dev`. No launcher is generated.
 
-Export the host collection as the default export for ESM or via `module.exports` for CommonJS.
+Export a `defineApp({ app })` or `defineApp({ vhosts })` definition as the default export for ESM or via `module.exports` for CommonJS. See [the development entry point](./minahasa-dev.md#set-up-the-entry-point) for both modes.
 The build compiles `minahasa.config.ts`, or `minahasa.config.js` if the TypeScript file is absent.
 If neither exists, it generates an empty configuration and the server uses framework defaults.
 The name `minahasa.config.js` is reserved at the root of the application output.
@@ -75,7 +75,7 @@ Bundling does not copy files accessed through filesystem calls or computed impor
 The build minifies JavaScript files in `.minahasa/` and preserves their module format.
 Deploy the entire `.minahasa/` directory with the project's `package.json` and runtime dependencies.
 `minahasa start` sets `NODE_ENV=production` and `MINAHASA_PRODUCTION=true` before importing the configuration and application.
-See [Migration from v0.0.11 to v0.0.12](./migration-from-v0-0-11-to-v0-0-12.md) before upgrading existing deployment artifacts.
+See [Migration from v0.0.12 to v0.0.13](./migration-from-v0-0-12-to-v0-0-13.md) before upgrading existing deployment artifacts.
 
 Use `-p, --port` and `-h, --host` to override the listener address.
 

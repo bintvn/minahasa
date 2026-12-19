@@ -4,10 +4,12 @@ description: Configure HTTP, HTTPS, and WebSocket reverse proxies by host or pat
 
 # Minahasa.js HTTP Proxy Plugin
 
-Install `@minahasa.js/http-proxy` and register its `proxy()` middleware with `host.use(path, proxy(target, options))` to stream matching requests to an HTTP or HTTPS service. For existing proxy mounts, see [Migration from v0.0.9 to v0.0.10](../../v0.0.11/guide/migration-from-v0-0-9-to-v0-0-10.md).
+Install the proxy with core and the virtual-host plugin for the example below. In a single application, mount the same middleware with `app.use(path, proxy(target, options))` and omit the host plugin. For earlier proxy upgrades, see [Migration from v0.0.9 to v0.0.10](/v0.0.11/guide/migration-from-v0-0-9-to-v0-0-10.md).
+
+Run the following command once these versions are available on npm. See [Repository Examples](../examples.md#installation-from-package-archives) for local verification.
 
 ```sh
-npm install @minahasa.js/http-proxy
+npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/http-proxy@0.0.1"
 ```
 
 Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://api.example.com`. Configure the origin in your application and use `rewritePath` to change the upstream pathname.
@@ -18,7 +20,8 @@ Use `/` to proxy the whole virtual host. Register local endpoints before it so t
 
 ```ts [src/minahasa.ts]
 import { proxy } from '@minahasa.js/http-proxy';
-import { defineApp, VirtualHost } from 'minahasa';
+import { defineApp } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const web = new VirtualHost({ host: 'web.example.test', default: true });
 web.get('/health', (_request, response) => response.send('OK'));
@@ -65,7 +68,7 @@ This alternative creates another named host. Add `legacy` to the entry's exporte
 
 ```ts
 import { proxy } from '@minahasa.js/http-proxy';
-import { VirtualHost } from 'minahasa';
+import { VirtualHost } from '@minahasa.js/virtual-host';
 
 const legacy = new VirtualHost({ host: 'legacy.example.test', openapi: true });
 

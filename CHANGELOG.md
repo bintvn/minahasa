@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.13] - 2026-12-19
+
 ### Changed
 
 - **Breaking:** The default export is now the `minahasa(options?)` application factory. Import the standalone server class as named `Minahasa` instead.
 - **Breaking:** `VirtualHost`, `VHostManager`, and host option types move to `@minahasa.js/virtual-host`. `VirtualHostRouterManager` is no longer exported; `app.router` remains available.
-
+- See the [migration guide](https://minahasajs.bintvn.com/guide/migration-from-v0-0-12-to-v0-0-13) for upgrade steps. The companion releases for core v0.0.13 are `@minahasa.js/virtual-host@0.0.0`, `@minahasa.js/http-proxy@0.0.1`, `@minahasa.js/ws@0.0.1`, and `@minahasa.js/socket.io@0.0.1`.
 - Support CLI entries with either a single `Application` or a virtual host map. Development reload validates replacements before pausing traffic and can restore the previous generation after an activation failure. OpenAPI and AsyncAPI generation support both entry forms without opening a listener.
 
 - Support standalone `Minahasa` with a single application or an application manager, including constructor forms with or without server configuration. In single-application mode, routes can be registered directly on the server and port `0` reports the allocated port.
