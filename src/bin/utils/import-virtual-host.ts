@@ -475,22 +475,27 @@ function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefi
     }
   }
 
-  // CommonJS namespaces can repeat module.exports members as named exports.
   const entries = new Map<string, unknown>();
-  const seen = new Set<unknown>();
   function collect(source: Record<string, unknown>, named: boolean) {
     for (const [key, value] of Object.entries(source)) {
-      if (key === '__esModule' || key === 'module.exports' || (named && key === 'default'))
-        continue;
-      if ((named && !hasProvider(value)) || seen.has(value)) continue;
+      const interop = key === '__esModule' || key === 'module.exports';
+      if (named) {
+        if (interop || key === 'default' || !hasProvider(value)) continue;
+      } else if (interop && !hasProvider(value)) continue;
       entries.set(key, value);
-      seen.add(value);
     }
   }
   if (isPlainObject(inner) && !hasProvider(inner)) collect(inner, false);
   else if (isPlainObject(outer)) collect(outer, false);
   collect(mod, true);
   if (!entries.size) return undefined;
+
+  // Named exports override map keys. Only the final values can be aliases.
+  const seen = new Set<unknown>();
+  for (const [key, value] of entries) {
+    if (seen.has(value)) entries.delete(key);
+    else seen.add(value);
+  }
   return defineApp({ vhosts: Object.fromEntries(entries) } as AppDefinition);
 }
 
