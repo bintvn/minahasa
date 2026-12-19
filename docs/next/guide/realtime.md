@@ -89,7 +89,7 @@ Connect with `io('http://localhost:3000/chat', { path: '/live' })`. The URL sele
 
 ## Shared router and two virtual hosts
 
-The [realtime example](https://github.com/bintvn/minahasa/tree/main/example/realtime) mounts a single router on two virtual hosts at `/v1`. Each host serves a managed JSON WebSocket at `/v1/echo/:room` and Socket.IO at `/v1/socket.io`. It also places a Vite proxy after the local mounts. A Socket.IO session or room on `one.test` stays on that host and its aliases.
+The [realtime example](https://github.com/bintvn/minahasa/tree/main/example/realtime) mounts a single router on two virtual hosts at `/v1`. Each host serves a managed JSON WebSocket at `/v1/echo/:room` and Socket.IO at `/v1/socket.io`. If you add a catch-all Vite proxy, register it after the realtime mounts. A Socket.IO session or room on `one.test` stays on that host and its aliases.
 
 Use `host.getRealtime(adapter, fullPattern)` when a service needs the engine for a mounted definition. Pass the effective pattern if the same definition is mounted more than once. Look it up again after a reload.
 

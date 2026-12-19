@@ -74,4 +74,4 @@ The example's 404 response schema currently declares `message`, while the custom
 
 ## Realtime application
 
-The combined example in `example/realtime` serves WebSocket and Socket.IO on two virtual hosts alongside a Vite proxy. Follow the [realtime guide](./realtime.md) for setup, single-adapter examples, and per-host OpenAPI and AsyncAPI documents.
+The combined example in `example/realtime` serves WebSocket and Socket.IO on two virtual hosts. Follow the [realtime guide](./realtime.md) for setup, single-adapter examples, and per-host OpenAPI and AsyncAPI documents.
