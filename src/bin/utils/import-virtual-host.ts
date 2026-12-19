@@ -467,7 +467,12 @@ function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefi
   const inner = isPlainObject(outer) ? outer['default'] : undefined;
   for (const candidate of [outer, inner]) {
     if (!isPlainObject(candidate)) continue;
-    if ('vhosts' in candidate || 'app' in candidate) return defineApp(candidate as AppDefinition);
+    if ('vhosts' in candidate || 'app' in candidate) {
+      // Legacy maps can use either key as a host name. Collect and validate them below.
+      const values = Object.values(candidate);
+      if (values.length && values.every(hasProvider)) break;
+      return defineApp(candidate as AppDefinition);
+    }
   }
 
   // CommonJS namespaces can repeat module.exports members as named exports.
