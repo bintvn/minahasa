@@ -10,10 +10,10 @@ The core exports `Application` and the `ApplicationOptions` type. An `Applicatio
 
 ## Creating Virtual Hosts
 
-The plugin requires `minahasa` `^0.0.13`. Once both versions are on npm, install them together. For local archives, see [Repository Examples](./examples.md#installation-from-package-archives).
+Plugin `0.0.1` supports Minahasa `^0.0.13 || 0.0.14`. Once both versions are on npm, install them together. For local archives, see [Repository Examples](./examples.md#installation-from-package-archives).
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0"
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1"
 ```
 
 For a standalone server, register hosts with a manager and pass it to `Minahasa`:

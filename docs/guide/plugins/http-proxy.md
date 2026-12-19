@@ -9,7 +9,7 @@ Install the proxy with core and the virtual-host plugin for the example below. I
 Run the following command once these versions are available on npm. See [Repository Examples](../examples.md#installation-from-package-archives) for local verification.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/http-proxy@0.0.1"
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1" "@minahasa.js/http-proxy@0.0.2"
 ```
 
 Set `target` to an absolute origin such as `http://127.0.0.1:4100` or `https://api.example.com`. Configure the origin in your application and use `rewritePath` to change the upstream pathname.

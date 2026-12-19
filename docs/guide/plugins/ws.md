@@ -9,7 +9,7 @@ The adapter mounts a native WebSocket server on an application, virtual host, or
 Run the following command once these versions are available on npm. See [Repository Examples](../examples.md#installation-from-package-archives) for local verification.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/ws@0.0.1" ws@8.23.3
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1" "@minahasa.js/ws@0.0.2" ws@8.23.3
 ```
 
 For TypeScript projects, install the type declarations for the native WebSocket callbacks.

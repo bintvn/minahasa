@@ -8,14 +8,16 @@ Prepare a Minahasa application for production from TypeScript or JavaScript.
 
 ## Set up the build
 
-Install Minahasa in the application package. npm installs esbuild with Minahasa
-for build-time minification.
+Install Minahasa and the separate CLI in the application package. The CLI includes esbuild for build-time minification.
 
-Run this command from the consumer application's root once Minahasa v0.0.13 is available on npm. See [Repository Examples](./examples.md) for local setup and the [migration guide](./migration-from-v0-0-12-to-v0-0-13.md) before upgrading existing output.
+Run this command from the consumer application's root once the target versions are available on npm. See [Repository Examples](./examples.md) for local setup and the [migration guide](./migration-from-v0-0-13-to-v0-0-14.md) before upgrading existing output.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13
+npm install --strict-peer-deps --save-exact minahasa@0.0.14
+npm install --save-dev --save-exact @minahasa.js/cli@0.0.0
 ```
+
+If production uses `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-prod --save-exact @minahasa.js/cli@0.0.0`.
 
 For a TypeScript project, also install the compiler and Node.js types.
 

@@ -4,6 +4,8 @@ description: Configure trusted proxies, readiness checks, graceful connection dr
 
 # Proxies, Health & HTTP Limits
 
+CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+
 Minahasa provides built-in primitives for running behind reverse proxies, exposing Kubernetes/load-balancer health checks, draining connections cleanly, and bounding HTTP payloads and timeouts.
 
 For constructor options and their defaults, see [Server & Host Options](./configuration.md).

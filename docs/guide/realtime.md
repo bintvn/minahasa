@@ -4,6 +4,8 @@ description: Mount WebSocket and Socket.IO adapters on virtual hosts, document t
 
 # WebSocket, Socket.IO, and AsyncAPI
 
+CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+
 Use `app.realtime(path, adapter)`, `VirtualHost.realtime(path, adapter)`, or `Router.realtime(path, adapter)` to mount realtime endpoints on the HTTP listener. Each enabled mount has its own engine. Two virtual hosts can use the same path with different adapters or mount the same router with separate connection state. Aliases of one virtual host share its mounts.
 
 The realtime adapters are separate packages. The commands below use exact versions from npm once available. See [Repository Examples](./examples.md) for checkout and package archive setup.
@@ -15,7 +17,7 @@ For plugin-specific options and examples, see the [ws plugin guide](./plugins/ws
 A single HTTP application needs only Minahasa. Save the entry as `src/minahasa.ts` and use the [Getting Started](./getting-started.md) setup.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13
+npm install --strict-peer-deps --save-exact minahasa@0.0.14
 ```
 
 ```ts
@@ -34,7 +36,7 @@ export default defineApp({ app });
 For the virtual host below, install the host plugin, the adapter, and `ws`. The callback receives the native WebSocket, the original Minahasa request, and the server for that mount. Register a route parameter when the handler needs to identify a room or resource.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/ws@0.0.1" ws@8.23.3
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1" "@minahasa.js/ws@0.0.2" ws@8.23.3
 ```
 
 For TypeScript projects, install the type declarations for the native WebSocket callbacks.
@@ -76,7 +78,7 @@ For JSON messages, use `ws({ schema: { incoming, outgoing }, onMessage })`. Inco
 For the virtual host below, install the host plugin, the adapter, and its Socket.IO and Engine.IO peers. Install `socket.io-client` separately in client applications.
 
 ```sh
-npm install --strict-peer-deps --save-exact minahasa@0.0.13 "@minahasa.js/virtual-host@0.0.0" "@minahasa.js/socket.io@0.0.1" socket.io@4.8.4 engine.io@6.6.13
+npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1" "@minahasa.js/socket.io@0.0.2" socket.io@4.8.4 engine.io@6.6.13
 ```
 
 ```ts

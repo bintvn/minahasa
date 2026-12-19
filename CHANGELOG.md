@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.14] - 2026-12-20
+
 ### Changed
 
 - **Breaking:** Move the `minahasa` executable to `@minahasa.js/cli`. Install it separately; production deployments using `minahasa start` need it as a runtime dependency. Core remains usable without the CLI.

@@ -6,18 +6,16 @@ description: Run the repository examples, from minimal TypeScript and JavaScript
 
 ## Run from a checkout
 
-Each example has its own package and uses local `file:` dependencies. From the repository root, build the framework and install an example before running it:
+Each example has its own package and uses registry dependencies, including the separate CLI. Once the target versions are available on npm, install an example from the repository root:
 
 ```sh
-npm ci
-npm run build
 npm ci --prefix example/minimal
 npm --prefix example/minimal run dev -- --port 3001
 ```
 
 Use the same install and dev commands with another example directory. Pass the port shown below to match the requests in this guide. Each example configures port `3000` by default. Run `npm run build` followed by `npm start` from an example directory to test its production build.
 
-The JavaScript, advanced, standalone, and realtime examples use the sibling `virtual-host` checkout. Build it before installing those examples. From the Minahasa repository root, run `npm ci --prefix ../virtual-host` and `npm run build --prefix ../virtual-host`. Use the matching 0.0.13 core checkout.
+Before registry publication, install matching candidate archives in an isolated copy instead; see below.
 
 | Directory                  | Format              | Dev port | Entry point       |
 | -------------------------- | ------------------- | -------: | ----------------- |
@@ -48,20 +46,20 @@ Use port `3003` for the equivalent ESM request.
 To check a candidate before it appears in the registry, start in an empty application and use the compatible tarballs from the same release set. Replace these paths with the paths to your archives.
 
 ```sh
-npm install --strict-peer-deps --save-exact "/absolute/path/to/minahasa-0.0.13.tgz" "/absolute/path/to/minahasa.js-virtual-host-0.0.0.tgz"
+npm install --strict-peer-deps --save-exact "/absolute/path/to/minahasa-0.0.14.tgz" "/absolute/path/to/minahasa.js-virtual-host-0.0.1.tgz"
 ```
 
-For a single application, install just the core archive. Include the corresponding plugin archives and their transport peers when testing adapters. For registry installs, use the exact versions listed in the [migration guide](./migration-from-v0-0-12-to-v0-0-13.md).
+For a standalone single application, the core archive is sufficient. Add the compatible CLI archive for CLI commands. Include the corresponding plugin archives and their transport peers when testing adapters. For registry installs, use the exact versions listed in the [migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
 
 ## Advanced application
 
-The advanced example also uses the sibling `@minahasa.js/http-proxy` checkout. From the Minahasa repository root, run `npm ci --prefix ../http-proxy` and `npm run build --prefix ../http-proxy` before installing `example/advanced`.
+The advanced example uses `@minahasa.js/http-proxy` and `@minahasa.js/virtual-host` as registry dependencies.
 
 ```sh
-npm ci --prefix example/advanced --install-links --strict-peer-deps --ignore-scripts
+npm ci --prefix example/advanced --strict-peer-deps
 ```
 
-`--install-links` installs copies of the built `file:` packages inside the example. This lets the HTTP proxy resolve the example's core instead of the older core in its own checkout. Rebuild the affected checkouts and rerun the install after changing them.
+Install matching candidate archives in an isolated copy when the target versions are not yet in the registry.
 
 The advanced entry point exports `localhost`, `tunnelVhost`, and `unknownVhost` through `defineApp()`. It uses a container and module registry to wire user schemas, controller, service, and a router shared between hosts. Middleware adds logging, Helmet, and CORS. Host error handlers format custom errors. The catch-all host returns 502 for unknown names. The localhost route `/` is registered directly before the shared router. `includeUndocumented: false` omits routes without OpenAPI metadata from the specification.
 
@@ -92,10 +90,10 @@ The example's 404 response schema currently declares `message`, while the custom
 
 ## Realtime application
 
-The combined example in `example/realtime` serves WebSocket and Socket.IO on two virtual hosts. In addition to `virtual-host`, install dependencies and build the sibling `ws` and `socket.io` checkouts. Install the example with the command below. The lockfile includes the required transport versions directly and installs local packages as copies, as in the advanced example.
+The combined example in `example/realtime` serves WebSocket and Socket.IO on two virtual hosts. The lockfile includes the required plugin and transport versions.
 
 ```sh
-npm ci --prefix example/realtime --install-links --strict-peer-deps --ignore-scripts
+npm ci --prefix example/realtime --strict-peer-deps
 ```
 
 See the [realtime example README](https://github.com/bintvn/minahasa/tree/main/example/realtime#readme) for run commands and the [realtime guide](./realtime.md) for single-adapter examples and per-host OpenAPI and AsyncAPI documents.

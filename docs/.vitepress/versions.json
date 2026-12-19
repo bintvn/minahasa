@@ -1,34 +1,4 @@
 {
-  "latest": "v0.0.13",
-  "next": "v0.0.14",
-  "nextBase": {
-    "guide/changelog.md": "4771a1f8a99836f19a556335b1fc313df6a265ff3d95c1f22fa82f1bbb6142d2",
-    "guide/cluster-performance.md": "a63dd2c3e9d714597aa81b7593ccb2f4e8afe669b0423eed838e8821d5f78374",
-    "guide/configuration.md": "14fc5d148f78053131142f19b99c0d1c5d7f61e1ccaa271f9e3d9de0bcd12cbf",
-    "guide/contributing-and-releases.md": "fb868209be38aefbc6eeaf54413f017d65d8c688812cc4faccd342db94544010",
-    "guide/environment-variables.md": "37ad006ef949ebbdf1dc6ad87713aab7b863b9d9c16ba5f7968c6effd8aa2f80",
-    "guide/error-handling.md": "568c0c5da65def1ad99ab2ee3b46cfdc76c79ee11f0657f7d1482d1ad2fb079f",
-    "guide/examples.md": "f6b8bb0fbc6e292730f7df2fd3ba74285300b85f161a434062f47945aab34adb",
-    "guide/file-uploads-and-responses.md": "1daa1368fc9bcc3e06d7ace6314630e89c4f732433bfeca606fa6e490f68ec59",
-    "guide/getting-started.md": "5561007d9d4d8a7108182ab08dcd047ebd215a5c1dec36bb736fc59f48f2ca89",
-    "guide/middleware.md": "09259a7bb89a65d88707eb37224d1dd683ed4fd43b84875c13f1b6d657fed426",
-    "guide/migration-from-v0-0-12-to-v0-0-13.md": "6501c2775c67fedcf0decb0cc00fc70b77178049cc79a9a7a3be714c2bb95ad0",
-    "guide/minahasa-build.md": "43a7e31ebc9c1045e358d014407ffb637b13d190bee122f74bed7773e455426c",
-    "guide/minahasa-dev.md": "304d599cd20c55cd34fa2aa3f4b716fcdb61efca70325ece75743aebb860c4cc",
-    "guide/openapi-cli.md": "d2f65f47177cf81d675d07cd5c9aa021707385cea2a28d3e0dab4066b6b30a23",
-    "guide/plugins/http-proxy.md": "de3ba7d9a4e51dedc37b00bbe05a3c6481ec356ae50bd655f38cfbed250cd0fd",
-    "guide/plugins/socket.io.md": "e16943fc2a07ab5dd7cb9bad4d19ea1746e6bb0c25bb92ae407005e4b7860f8e",
-    "guide/plugins/ws.md": "39da19b6977378cc5a53bc8fb223169f2f5c3055e0cebabc1ffd0664a40fa5eb",
-    "guide/production-and-operations.md": "f3f48099659928c1f9413fbb3794f2b21fc992afd373398075dd061a1910e81f",
-    "guide/realtime.md": "4dc03dc2736665141af44e65d49a77bf0e1b7c9b245a09b4ac63c9583d09d05b",
-    "guide/request-and-response.md": "a4e821e8b57ac6506ba4f5907119eb37fa8d7090d5ccb5d01b04501072f9ab56",
-    "guide/schema-and-types.md": "d0ca06339c0e601a77905f6bd669fb04084b396cc8ae8e2f457e84de7f761bb4",
-    "guide/server-lifecycle.md": "04c3215ff0fa3c903daf2d8e6c031e601d8568cefbe387bd231d2b054a71e285",
-    "guide/validation-and-openapi.md": "d8243c646b9afbccbf4c16f6dac318bebe205913313f482640884b57f5f44959",
-    "guide/virtual-host-management.md": "dcd1913427b67bc3e2272a2e011693a3bebb03319c8635a3158dfe9ab11761c1",
-    "guide/virtual-hosts-and-routing.md": "8cc748617b8c3451667235aca3b2e30d6161a5546e7e304da43e79e6d34a6911",
-    "sidebar.ts": "3d0502184337fc2378f0dc3435a83b1455c2bafdb7a08145a764dcbe41a625f6",
-    "theme/Layout.vue": "c4e5fbdba22f223393bc522f271542e5ca2c0b236097366154d857139b90f5fc",
-    "theme/style.css": "c25790cff947cdc27b7264e3d8d48638470a367ef238f4e9d43fa6a68d420033"
-  }
+  "latest": "v0.0.14",
+  "next": null
 }

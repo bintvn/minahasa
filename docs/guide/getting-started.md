@@ -17,12 +17,15 @@ Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript 
 
 ## Installation
 
-This guide targets Minahasa v0.0.13. Run the registry command in an empty application directory once that version is available on npm. For a local build, see [Repository Examples](./examples.md). If you use v0.0.12, follow the [v0.0.12 guide](/v0.0.12/guide/getting-started.md).
+This guide targets Minahasa v0.0.14 and the separate CLI v0.0.0. Run the registry command in an empty application directory once that version is available on npm. For a local build, see [Repository Examples](./examples.md). If you use v0.0.12, follow the [v0.0.12 guide](/v0.0.12/guide/getting-started.md).
 
 ```sh
 npm init -y
-npm install --strict-peer-deps --save-exact minahasa@0.0.13
+npm install --strict-peer-deps --save-exact minahasa@0.0.14
+npm install --save-dev --save-exact @minahasa.js/cli@0.0.0
 ```
+
+The core package works without the CLI. If production runs `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-prod --save-exact @minahasa.js/cli@0.0.0`. See the [migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
 
 For this TypeScript example, install the compiler and Node.js types as development dependencies.
 

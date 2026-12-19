@@ -6,6 +6,10 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Getting Started', link: '/guide/getting-started' },
       {
+        text: 'Migration from v0.0.13 to v0.0.14',
+        link: '/guide/migration-from-v0-0-13-to-v0-0-14',
+      },
+      {
         text: 'Migration from v0.0.12 to v0.0.13',
         link: '/guide/migration-from-v0-0-12-to-v0-0-13',
       },
