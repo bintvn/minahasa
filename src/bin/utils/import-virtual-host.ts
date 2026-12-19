@@ -471,6 +471,20 @@ function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefi
       // Legacy maps can use either key as a host name. Collect and validate them below.
       const values = Object.values(candidate);
       if (values.length && values.every(hasProvider)) break;
+      // A CJS wrapper can expose app or vhosts as named hosts alongside its default map.
+      if (
+        candidate === outer &&
+        isPlainObject(inner) &&
+        !hasProvider(inner) &&
+        Object.keys(inner).length > 0 &&
+        Object.values(inner).every(hasProvider) &&
+        Object.entries(candidate).every(
+          ([key, value]) =>
+            key === 'default' || key === '__esModule' || (hasProvider(value) && mod[key] === value),
+        )
+      ) {
+        continue;
+      }
       return defineApp(candidate as AppDefinition);
     }
   }
@@ -480,7 +494,7 @@ function findAppDefinition(mod: Record<string, unknown>): AppDefinition | undefi
     for (const [key, value] of Object.entries(source)) {
       const interop = key === '__esModule' || key === 'module.exports';
       if (named) {
-        if (interop || key === 'default' || !hasProvider(value)) continue;
+        if (key === '__esModule' || key === 'default' || !hasProvider(value)) continue;
       } else if (interop && !hasProvider(value)) continue;
       entries.set(key, value);
     }
