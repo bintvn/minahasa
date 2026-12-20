@@ -1,6 +1,9 @@
 {
   "name": "minahasa",
   "version": "0.0.14",
+  "minahasa": {
+    "cliApiVersion": 1
+  },
   "description": "HTTP server and REST API framework",
   "type": "module",
   "main": "./dist/cjs/index.js",
