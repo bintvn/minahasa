@@ -6,7 +6,7 @@ description: Set up the Minahasa development server, configure the listener, and
 
 CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
 
-Start a development server and reload its virtual hosts when source files change. Startup errors exit with status 1.
+Start a development server and reload the application or its virtual hosts when source files change. Startup errors exit with status 1.
 
 ## Set up the entry point
 
@@ -16,7 +16,7 @@ Export a definition containing either one `Application` as `app` or a non-empty 
 
 Use [`defineApp()`](./server-lifecycle.md#cli-applications) to export the application or hosts together with lifecycle callbacks. Do not supply both `app` and `vhosts`.
 
-Follow the [minimal setup](./getting-started.md#minimal-setup) to register routes on a `Router`, mount it on a `VirtualHost`, and export the host collection. The CLI also accepts named exports and CommonJS exports. Exactly one host must be the default host.
+Follow the [minimal setup](./getting-started.md#minimal-setup) to create a single application with routes registered directly on `app`. The CLI also accepts named exports and CommonJS exports. When using a virtual host collection, exactly one host must be the default host.
 
 For a single application without virtual hosts:
 
@@ -33,7 +33,7 @@ For multiple hosts, install `@minahasa.js/virtual-host` and use its `VirtualHost
 
 ## JavaScript entry points
 
-Create one of these self-contained entry points. Both serve `GET /` and export a default virtual host through `defineApp()`.
+The generated JavaScript templates already export a single application. To use a virtual host instead, install `@minahasa.js/virtual-host` and replace `app/minahasa.js` with one of these examples. Both serve `GET /` and export a default virtual host through `defineApp()`.
 
 ::: code-group
 
@@ -88,7 +88,7 @@ The server listens on `localhost:3000` by default. In another terminal, request 
 curl http://localhost:3000/
 ```
 
-Save a source file under the entry point's directory to reload the virtual hosts on the same listener. In cluster mode, one watcher in the primary coordinates every worker.
+Save a source file under the entry point's directory to reload the application or virtual hosts on the same listener. In cluster mode, one watcher in the primary coordinates every worker.
 
 ## Options
 

@@ -1,146 +1,111 @@
 ---
-description: Install Minahasa, define your first application and router, and run the application in development or production.
+description: Create a Minahasa application and run it in development or production.
 ---
 
 # Getting Started
 
-Minahasa is a lightweight HTTP server and REST API framework built on `node:http`. In this guide, you'll create a TypeScript app, serve a JSON route from an application, and run the app with the Minahasa CLI.
+Minahasa is a lightweight HTTP server and REST API framework built on `node:http`. Create a project with the initializer to serve your first JSON route with the Minahasa CLI.
 
 ## Requirements
 
-- Node.js `>=24.15.0`
-- TypeScript 7 and Node.js types for this TypeScript example
+- Node.js `>=24.15.0` and npm
 
 On Windows, use a patched Node.js runtime as described in the [migration verification notes](./cluster-performance.md#integration-coverage).
 
-Minahasa also supports JavaScript in ESM and CommonJS projects. See [JavaScript entry points](./minahasa-dev.md#javascript-entry-points) for their file layout.
+## Create a project
 
-## Installation
-
-This guide targets Minahasa v0.0.14 and the separate CLI v0.0.0. Run the registry command in an empty application directory once that version is available on npm. For a local build, see [Repository Examples](./examples.md). If you use v0.0.12, follow the [v0.0.12 guide](/v0.0.12/guide/getting-started.md).
+Run the initializer in the directory where you want to create the project:
 
 ```sh
-npm init -y
-npm install --strict-peer-deps --save-exact minahasa@0.0.14
-npm install --save-dev --save-exact @minahasa.js/cli@0.0.0
+npm create minahasa@latest
 ```
 
-The core package works without the CLI. If production runs `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-prod --save-exact @minahasa.js/cli@0.0.0`. See the [migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
+Answer the prompts in order:
 
-For this TypeScript example, install the compiler and Node.js types as development dependencies.
+1. **Project name**: enter a name such as `my-minahasa-app`. Use 1–214 lowercase letters, digits, hyphens, or underscores. Start with a letter or digit. The names `node_modules`, `favicon`, `con`, `prn`, `aux`, `nul`, `com0`–`com9`, and `lpt0`–`lpt9` are reserved. The destination must not already exist.
+2. **Choose a template**: select TypeScript, JavaScript (CommonJS), or JavaScript (ESM). The TypeScript template uses ESM and includes TypeScript and Node.js types.
+3. **Install dependencies and start the development server?**: Yes is the default. It runs `npm install` and then `npm run dev` in the new project. Choose No to create the project and display the manual steps instead:
 
 ```sh
-npm install --save-dev typescript @types/node
+cd my-minahasa-app
+npm install
+npm run dev
 ```
 
-Enable ESM and add the CLI scripts to the `package.json` created above. Keep the dependency entries npm added.
-
-```json [package.json]
-{
-  "type": "module",
-  "scripts": {
-    "dev": "minahasa dev",
-    "build": "minahasa build",
-    "start": "minahasa start",
-    "generate:openapi": "minahasa generate openapi"
-  }
-}
-```
-
-Create `tsconfig.json` in the application root alongside `package.json`.
-
-```json [tsconfig.json]
-{
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "strict": true,
-    "types": ["node"]
-  },
-  "include": ["src/**/*.ts", "minahasa.config.ts"]
-}
-```
+Replace `my-minahasa-app` with your chosen name. The generated `.env` sets `APP_NAME` to that name. Each template includes Minahasa and the separate CLI as dependencies, so `npm start` is available for production installations. The core package can also be used without the CLI; see the [CLI migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
 
 ## Minimal Setup
 
-Create the `src/` directory and define a router for `GET /`.
+The templates create a single application with a `GET /` route registered directly on `app`. The TypeScript project has this layout:
 
-```ts [src/localhost.router.ts]
-import { Router } from 'minahasa';
+```text
+my-minahasa-app/
+├── .env
+├── package.json
+├── package-lock.json
+├── minahasa.config.ts
+├── tsconfig.json
+└── src/
+    ├── app.ts
+    └── minahasa.ts
+```
 
-const localhostRouter = new Router();
+JavaScript projects omit `tsconfig.json` and use `minahasa.config.js`, `app/app.js`, and `app/minahasa.js`. CommonJS uses `require` and `module.exports`, while ESM uses `import` and `export`. The entry point exports the application through `defineApp()` for the CLI. The TypeScript route is:
 
-localhostRouter.get('/', (request, response) => {
+```ts [src/app.ts]
+import minahasa from 'minahasa';
+
+const app = minahasa();
+
+app.get('/', (_request, response) => {
   response.status(200).json({
     success: true,
-    host: request.host,
+    name: process.env['APP_NAME'],
     message: 'Hello world!',
   });
 });
 
-export default localhostRouter;
+export default app;
 ```
 
-Create an application and mount the router. Set `openapi: true` to publish its OpenAPI document at `GET /openapi.json`. Export the definition from `src/minahasa.ts`, the TypeScript entry point the CLI looks for.
-
-```ts [src/minahasa.ts]
-import minahasa, { defineApp } from 'minahasa';
-import localhostRouter from './localhost.router.js';
-
-const app = minahasa({ openapi: true });
-app.router.add(localhostRouter);
-export default defineApp({ app });
-```
-
-Add `minahasa.config.ts` in the application root. This example uses port 3001. The framework defaults to port 3000 when `port` is omitted.
-
-```ts [minahasa.config.ts]
-import { defineConfig } from 'minahasa';
-
-export default defineConfig({ port: 3001 });
-```
+The generated configuration uses port `3000`. OpenAPI is not enabled in the templates; see [Validation & OpenAPI](./validation-and-openapi.md) to enable and configure it.
 
 ## Run in development
 
-Start the server from the application root. The development CLI reloads the app when source files change.
+If you selected Yes, the development server is already running. Otherwise, run `npm run dev` from the project directory after installing dependencies. The CLI reloads the application when source files change.
+
+From another terminal, request the route:
 
 ```sh
-npm run dev
+curl http://localhost:3000/
 ```
 
-From another terminal, request the route and its OpenAPI document. If port 3001 is already in use, set a free port in `minahasa.config.ts` and use it in both URLs.
-
-```sh
-curl http://localhost:3001/
-curl http://localhost:3001/openapi.json
-```
-
-The first request returns HTTP 200 with this JSON body.
+For a project named `my-minahasa-app`, the response is HTTP 200:
 
 ```json
 {
   "success": true,
-  "host": "localhost",
+  "name": "my-minahasa-app",
   "message": "Hello world!"
 }
 ```
 
-The second request returns an OpenAPI 3.2.1 document with `GET /` under `paths`. See [Validation & OpenAPI](./validation-and-openapi.md) to add schemas and operation metadata.
+If port 3000 is in use, change the port in `minahasa.config.ts` or `minahasa.config.js` and use that port in the request.
 
 ## Build and Start
 
-Stop the development server with Ctrl+C, then build and start the app from the same directory.
+Stop the development server with Ctrl+C, then run these commands from the project directory:
 
 ```sh
 npm run build
 npm start
 ```
 
-The build writes the application and compiled configuration to `.minahasa/`. The CLI creates the server when you run `minahasa start`. The production server uses the port from the build configuration. Request the same two URLs to check the running build. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
+The build writes the application and compiled configuration to `.minahasa/`. The CLI starts the production server using the configured port. Request `http://localhost:3000/` again to verify the build, then stop the server with Ctrl+C. See [minahasa build](./minahasa-build.md) for deployment and listener overrides.
 
 Both commands remain single-process by default. After checking your resource lifecycle, try `npm run dev -- --workers 2` or `npm start -- --workers 2`. Even `--workers 1` enables cluster. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
-After building, run `npm run generate:openapi` in the application root to write `openapi/default.json`. This command can run with the server stopped. See the [OpenAPI CLI guide](./openapi-cli.md) for file naming and entry point discovery.
+The templates also include `npm run generate:openapi`. Enable OpenAPI before generating a document; see the [OpenAPI CLI guide](./openapi-cli.md).
 
 ## Repository Examples
 

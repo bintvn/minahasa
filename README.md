@@ -19,60 +19,40 @@ Public APIs may change between `0.x` releases.
 
 ## Quick start
 
-Minahasa requires Node.js `>=24.15.0` and supports ESM and CommonJS. This example uses TypeScript 7 and ESM.
-
-This quick start targets Minahasa v0.0.14 and the separate CLI v0.0.0. Run the registry command once that version is available on npm. While preparing the release locally, use a compatible package archive or a built checkout as described in the [Repository Examples guide](https://minahasajs.bintvn.com/guide/examples#installation-from-package-archives).
+Minahasa requires Node.js `>=24.15.0` and npm. Create a project in your chosen parent directory:
 
 ```sh
-npm init -y
-npm install --strict-peer-deps --save-exact minahasa@0.0.14
-npm install --save-dev --save-exact @minahasa.js/cli@0.0.0
-npm install --save-dev typescript @types/node
-npm pkg set type=module 'scripts.dev=minahasa dev'
+npm create minahasa@latest
 ```
 
-Core can also be used without the CLI. If production runs `minahasa start` after `npm ci --omit=dev`, install `@minahasa.js/cli@0.0.0` as a regular dependency instead.
+Enter a project name, choose **TypeScript**, **JavaScript (CommonJS)**, or **JavaScript (ESM)**, then answer **Install dependencies and start the development server?** The default, Yes, runs `npm install` and `npm run dev` for you. If you choose No, follow the displayed manual steps:
 
-Add `tsconfig.json` in the application root.
+```sh
+cd my-minahasa-app
+npm install
+npm run dev
+```
+
+Replace `my-minahasa-app` with your project name. The template sets `APP_NAME` in `.env` to that name and registers `GET /` directly on a single application. With the server running, request it from another terminal:
+
+```sh
+curl http://localhost:3000/
+```
+
+For a project named `my-minahasa-app`, the response is:
 
 ```json
-{
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "strict": true,
-    "types": ["node"]
-  },
-  "include": ["src/**/*.ts", "minahasa.config.ts"]
-}
+{ "success": true, "name": "my-minahasa-app", "message": "Hello world!" }
 ```
 
-Add `minahasa.config.ts` beside it.
+Stop the development server with Ctrl+C. From the project directory, build and start the production server:
 
-```ts
-import type { MinahasaConfig } from 'minahasa';
-
-const config: MinahasaConfig = { port: 3000 };
-export default config;
+```sh
+npm run build
+npm start
 ```
 
-Create `src/minahasa.ts` with a router and the application definition.
-
-```ts
-import minahasa, { defineApp, Router } from 'minahasa';
-
-const router = new Router();
-router.get('/', (_request, response) => {
-  response.json({ message: 'Hello world!' });
-});
-
-const app = minahasa({ openapi: true });
-app.router.add(router);
-
-export default defineApp({ app });
-```
-
-Run `npm run dev`. Open `http://localhost:3000/` for the JSON response and `http://localhost:3000/openapi.json` for the generated OpenAPI document. If port 3000 is already in use, set a free port in `minahasa.config.ts` and use it in both URLs.
+Request the same URL to verify the production server. If port 3000 is in use, change it in the generated configuration. OpenAPI is not enabled by default; see [Validation & OpenAPI](./docs/guide/validation-and-openapi.md) to configure it. The templates include the separate CLI as a regular dependency; core can also be used without it.
 
 For multiple domains, follow the [Virtual Host Management guide](./docs/guide/virtual-host-management.md) to install the plugin and register hosts. The [Getting Started guide](./docs/guide/getting-started.md) covers the build and start commands. See the [repository examples](./docs/guide/examples.md) for TypeScript, JavaScript ESM, CommonJS, and standalone setups. If you are upgrading, read the [v0.0.13 to v0.0.14 migration guide](https://minahasajs.bintvn.com/guide/migration-from-v0-0-13-to-v0-0-14).
 

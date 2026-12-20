@@ -22,7 +22,7 @@ For `start`, the equivalent file order is `.env.production.local`, `.env.local`,
 
 ## Configure a development server
 
-Use the TypeScript app and `dev` script from [Getting Started](./getting-started.md#minimal-setup). Add `.env` and `.env.development.local` alongside the app's `package.json`.
+Use the TypeScript app and `dev` script from [Getting Started](./getting-started.md#minimal-setup). The generated `.env` already sets `APP_NAME` to your project name. Add the following values to it and create `.env.development.local` alongside the app's `package.json`.
 
 ```dotenv [.env]
 APP_PORT=3000
@@ -43,10 +43,10 @@ export default defineConfig({
 });
 ```
 
-Replace the `GET /` handler in `src/localhost.router.ts` to return the resolved origin.
+Replace the `GET /` handler in `src/app.ts` to return the resolved origin.
 
-```ts [src/localhost.router.ts]
-localhostRouter.get('/', (_request, response) => {
+```ts [src/app.ts]
+app.get('/', (_request, response) => {
   response.status(200).json({ origin: process.env['APP_ORIGIN'] });
 });
 ```

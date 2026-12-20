@@ -21,7 +21,7 @@ The CLI detects `.minahasa/minahasa.js` or `app/minahasa.js`. If both exist, it 
 
 ## Output
 
-With the single-application minimal example, the command writes `openapi/default.json` under the application root.
+With OpenAPI enabled on a single application, the command writes `openapi/default.json` under the application root. The initializer templates do not enable OpenAPI by default.
 
 | Virtual host                              | Output file                     |
 | ----------------------------------------- | ------------------------------- |

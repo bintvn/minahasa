@@ -18,7 +18,7 @@ layout: home
 <div class="minahasa-install">
 
 ```sh
-npm --prefix example/minimal run dev -- --port 3001
+npm create minahasa@latest
 ```
 
 </div>
@@ -26,28 +26,32 @@ npm --prefix example/minimal run dev -- --port 3001
 </div>
 
 <div class="minahasa-demo" aria-label="Example server">
-<div class="minahasa-demo-title">src/minahasa.ts</div>
+<div class="minahasa-demo-title">src/app.ts</div>
 
 ```ts
-import minahasa, { defineApp } from 'minahasa';
+import minahasa from 'minahasa';
 
 const app = minahasa();
 app.get('/', (_request, response) => {
-  response.json({ message: 'Hello world!' });
+  response.status(200).json({
+    success: true,
+    name: process.env['APP_NAME'],
+    message: 'Hello world!',
+  });
 });
 
-export default defineApp({ app });
+export default app;
 ```
 
 <div class="minahasa-demo-run">
 
-The entry point above can run on its own. To run the repository example with the command on this page, first run `npm ci`, `npm run build`, and `npm ci --prefix example/minimal` from the repository root. That command explicitly selects port 3001 for the request below. The [Getting Started guide](./guide/getting-started.md) shows how to split routes and application setup into files.
+Choose a project name and template, then accept the default to install dependencies and start the development server. The TypeScript template includes the route above and sets `APP_NAME` to your project name. See [Getting Started](./guide/getting-started.md) for the manual steps and other templates.
 
 ```sh
-curl http://localhost:3001/
+curl http://localhost:3000/
 ```
 
-The response includes `"message":"Hello world!"`.
+The response includes `success`, the project `name`, and `"message":"Hello world!"`.
 
 </div>
 </div>
