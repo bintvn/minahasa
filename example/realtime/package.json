@@ -10,7 +10,7 @@
     "generate:asyncapi": "minahasa generate asyncapi"
   },
   "dependencies": {
-    "@minahasa.js/cli": "0.0.0",
+    "@minahasa.js/cli": "0.0.1",
     "@minahasa.js/socket.io": "0.0.2",
     "@minahasa.js/virtual-host": "0.0.1",
     "@minahasa.js/ws": "0.0.2",
