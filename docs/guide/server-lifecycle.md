@@ -6,9 +6,9 @@ description: Manage server startup, development reloads, lifecycle events, and g
 
 CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
 
-`minahasa dev` loads the exported virtual hosts, starts a listener, and prints a banner when the listener is ready. It requires exactly one default host. A load or startup failure is reported to the terminal. When a watched file changes, the CLI reloads the hosts on the same listener. A replacement that fails to load or validate before the transition leaves the active hosts in place.
+`minahasa dev` loads the exported app or virtual hosts, starts a listener, and prints a banner when the listener is ready. A virtual host collection requires exactly one default host. When a watched file changes, the CLI reloads the application on the same listener. Source-only reloads validate the candidate before draining the active app. With CLI `0.0.1` or later, env reloads drain active handlers before evaluating the candidate with refreshed values. See [Environment file reloads](./minahasa-dev.md#environment-file-reloads).
 
-In single-process mode, on `SIGINT` or `SIGTERM`, `minahasa dev` stops the watcher first. Both `dev` and `start` then stop accepting new connections, wait for active HTTP responses and handlers, and await shutdown listeners. Both commands use the same internal bootstrap to load configuration, await application startup, and construct Minahasa. Production loads the compiled modules without a launcher. Run `minahasa build` again if an older build lacks the separate configuration module.
+In single-process mode, on `SIGINT` or `SIGTERM`, `minahasa dev` stops the file watchers first. Both `dev` and `start` then stop accepting new connections, wait for active HTTP responses and handlers, and await shutdown listeners. Both commands use the same internal bootstrap to load configuration, await application startup, and construct Minahasa. Production loads the compiled modules without a launcher. Run `minahasa build` again if an older build lacks the separate configuration module.
 
 The `shutdown` event moved from before HTTP close to after HTTP close and handler completion. If an existing listener must run before draining, move that work into the code that initiates shutdown. Database cleanup belongs in the shutdown listener so active requests can finish their queries and transactions.
 
@@ -18,7 +18,7 @@ In standalone use, constructing or importing `Minahasa` does not open a listener
 
 In cluster mode, application startup runs in each worker. The CLI primary manages worker creation, readiness, and bounded automatic replacement without importing the application entry point. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration) for restart limits and current restrictions.
 
-Cluster shutdown is coordinated by the primary. Primary lifecycle hooks are available through configuration. Development cluster reload is coordinated by one watcher in the primary. See [Cluster development reload](./minahasa-dev.md#cluster-development-reload).
+The primary coordinates cluster shutdown and development reloads. In development, the primary owns the file watchers. Primary lifecycle hooks are available through configuration. See [Cluster development reload](./minahasa-dev.md#cluster-development-reload).
 
 ## Cluster graceful shutdown
 
@@ -51,7 +51,7 @@ In single-process mode the startup order is primary hook, worker hook, applicati
 
 Startup failures clean up each attempted process phase in reverse order, including a phase whose startup failed partway. Process cleanup runs at most once, including when shutdown is called repeatedly. A cleanup hook failure is logged, sets exit status 1, and allows remaining process cleanup to run. Hooks for phases never started are skipped.
 
-Development reload continues to run the existing app hooks for each app generation. Process hooks run once for the serving process and remain active across app reloads in both modes. Worker replacement runs worker and app startup again in the replacement, while the primary job stays active.
+Development reload continues to run the existing app hooks for each app generation. Process hooks run once for the serving process and remain active across app reloads in both modes. Worker replacement runs worker and app startup again in the replacement, while the primary job stays active. Background jobs that need stable settings can capture values when their process hook starts. See [Development reloads](./environment-variables.md#development-reloads) for how env reloads affect `process.env`.
 
 Shutdown signals are optional. Signal-driven shutdown passes the received signal. Programmatic shutdown and failed startup have no signal. Forced termination, primary loss, or a shutdown timeout can bypass worker cleanup. Normal cluster shutdown waits for worker draining and cleanup before running primary cleanup.
 

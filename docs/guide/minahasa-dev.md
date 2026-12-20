@@ -1,5 +1,5 @@
 ---
-description: Set up the Minahasa development server, configure the listener, and reload virtual hosts when source files change.
+description: Set up the Minahasa development server, configure the listener, and reload the application when source or environment files change.
 ---
 
 # minahasa dev
@@ -7,6 +7,7 @@ description: Set up the Minahasa development server, configure the listener, and
 CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
 
 Start a development server and reload the application or its virtual hosts when source files change. Startup errors exit with status 1.
+Environment file reloads are available starting with `@minahasa.js/cli` `0.0.1`.
 
 ## Set up the entry point
 
@@ -88,11 +89,11 @@ The server listens on `localhost:3000` by default. In another terminal, request 
 curl http://localhost:3000/
 ```
 
-Save a source file under the entry point's directory to reload the application or virtual hosts on the same listener. In cluster mode, one watcher in the primary coordinates every worker.
+Save a source file under the entry point's directory or edit an environment file in the application root to reload the application on the same listener. In cluster mode, the primary watches both locations and coordinates every worker.
 
 ## Options
 
-`--workers <count>` requests cluster mode with a positive integer or `auto`, overriding the project worker count. Even `--workers 1` starts a primary and one worker. The primary watches source files and coordinates reload across workers while retaining their process IDs. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
+`--workers <count>` requests cluster mode with a positive integer or `auto`, overriding the project worker count. Even `--workers 1` starts a primary and one worker. Workers retain their process IDs during a successful app reload. See [CLI cluster configuration](./configuration.md#cli-cluster-configuration).
 
 - `-h, --host <string>` overrides the configured listening host. Default is `localhost`.
 - `-p, --port <number>` overrides the configured listening port. The range is 1 through 65535. Default is `3000`.
@@ -109,9 +110,17 @@ Use [minahasa build](./minahasa-build.md) to compile TypeScript with the project
 
 The CLI sets `NODE_ENV=development`, `MINAHASA_DEV=true`, `MINAHASA_LISTEN_PORT`, and `MINAHASA_LISTEN_HOST`. The development listener reads `trustProxy` from the server configuration. The default is `false`. Use `minahasa build` and `minahasa start` for production.
 
-The watcher monitors the entry point directory recursively. It debounces changes for 150 ms and accepts `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, and `.json`. It ignores declaration files, backup files ending in `~`, and the `node_modules`, `.git`, `dist`, `build`, `.turbo`, and `coverage` directories. A successful reload replaces the host collection on the same listener; it does not restart the process. A load or validation failure leaves the current collection active. A failed startup attempts to restore the previous collection. If restoration fails, requests receive HTTP 503 until a corrected reload succeeds. Shutdown closes the watcher.
+The CLI monitors the entry point directory recursively for `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, and `.json`. It ignores declaration files, backup files ending in `~`, and the `node_modules`, `.git`, `.minahasa`, `dist`, `build`, `.turbo`, and `coverage` directories. Source and env changes share a 150 ms debounce. Reloads run one at a time, including changes queued during a reload. Shutdown closes both watchers.
 
-If startup reports a missing entry point, create `src/minahasa.ts` or `app/minahasa.js` in the application root. If the export is empty or invalid, export an application definition or configured virtual hosts. If the port is in use, stop the conflicting process or choose another port. For a failed reload, correct the reported source error and save again.
+### Environment file reloads
+
+The env watcher monitors files named `.env` or `.env.` followed by a nonempty suffix directly in the directory where you started the CLI. It detects creation, edits, deletion, and replacement by rename. It ignores directories, nested env files, and backup names ending in `~`. Files such as `.env.example`, `.env.production`, and `.env.custom.local` trigger reloads. Development loads only `.env.development.local`, `.env.local`, `.env.development`, and `.env`. See [Environment Variables](./environment-variables.md#development-reloads) for precedence, fallback, and expansion.
+
+An env reload waits for active handlers to finish with their previous values before evaluating the new app entry with refreshed `process.env`. New requests can receive HTTP `503` while the app drains and the candidate starts. The listener stays on the same host and port. If the env files cannot be read, the active application keeps serving. If import, validation, or startup fails after draining starts, the CLI attempts to restore the previous app and values before resuming requests. In single-process mode, requests continue to receive `503` if restoration fails, until a corrected reload succeeds.
+
+Restart the CLI for changes to shell variables, server configuration and values it reads at startup, listener options, worker count, process hooks and their startup settings, package settings, dependencies, or modules outside the source watch directory. `minahasa start` loads production environment files at startup and runs without watchers.
+
+If startup reports a missing entry point, create `src/minahasa.ts` or `app/minahasa.js` in the application root. If the export is empty or invalid, export an application definition or configured virtual hosts. If the port is in use, stop the conflicting process or choose another port. After a failed reload, correct the affected env or source file and save again.
 
 ## Cluster development reload
 
@@ -119,15 +128,15 @@ The primary captures one stable in-memory source snapshot for each generation an
 
 Snapshots preserve imported and local `require` bindings. For hybrid ES modules that use a free `require` reference, the loader supplies a CommonJS require function without replacing lexical bindings.
 
-Workers first load and validate a candidate without stopping the current hosts. Once every worker prepares successfully, they reject new requests with HTTP 503, finish active handlers, and close the previous app resources. All workers start the candidate before the primary resumes service. Worker processes stay alive, and process lifecycle hooks and primary jobs remain active across app reloads.
+On source-only reloads, workers load and validate a candidate before pausing the current app. On env reloads, the primary resolves the development files once and sends the same values to each worker. Workers pause new requests and drain active handlers before importing the candidate. All workers start the candidate before the primary resumes service. Process lifecycle hooks and primary jobs stay active across app reloads. The primary keeps its startup environment.
 
-If candidate startup fails, workers clean up the rejected candidate and attempt to restart the previous generation. Recovery is coordinated before serving resumes. A recovery failure keeps workers paused until a later corrected reload succeeds. Load or compilation errors discovered before the pause leave the old generation serving.
+If candidate startup fails, workers clean up the rejected candidate and attempt to restore the previous application. An env rollback also restores the previous values. If a worker cannot recover from a failed env reload, the primary replaces it. A failed recovery during a source-only reload can leave workers paused until a corrected reload succeeds. Load or compilation errors discovered before workers pause leave the old generation serving.
 
-Rapid changes are debounced and reloads are serialized. Changes made while a reload is active are handled by a later reload. During worker replacement, source changes wait for workers to become ready. A replacement uses the last committed snapshot, so a crash does not load an uncommitted edit. Shutdown stops the watcher, aborts pending coordination, and drains worker resources through the normal shutdown path.
+During worker replacement, source and env changes wait for workers to become ready. A replacement starts with the last successful source snapshot and env values, even if a failed candidate is still on disk. Shutdown stops the watchers, aborts pending coordination, and drains worker resources through the normal shutdown path.
 
 Each worker reload phase has a fixed 30-second deadline. A worker that cannot complete a phase is terminated and replaced using the committed generation within the normal restart budget. HTTP 503 during app replacement is expected. Existing WebSocket connections close when replacement begins.
 
-The snapshot covers code and JSON modules within the entry directory. It excludes dependency and output directories, declarations, and symbolic links. Imports outside that directory, filesystem reads, native addons, and package resolution still use the filesystem and are outside the snapshot. Restart the CLI for changes to configuration, environment files, package settings, process hooks, dependencies, or modules outside the watch directory. Production start does not create a watcher.
+The snapshot covers code and JSON modules within the entry directory. It excludes dependency and output directories, declarations, and symbolic links. Imports outside that directory, filesystem reads, native addons, and package resolution still use the filesystem and are outside the snapshot. Resolved env values travel separately from the source snapshot. The CLI omits values from env reload diagnostics. Application code can still print its own values.
 
 ## Startup banner and worker logs
 

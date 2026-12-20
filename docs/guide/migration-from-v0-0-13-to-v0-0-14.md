@@ -13,7 +13,7 @@ Use the commands below when these versions are available in the registry. For an
 | Package                     | Target version                    |
 | --------------------------- | --------------------------------- |
 | `minahasa`                  | `0.0.14`                          |
-| `@minahasa.js/cli`          | `0.0.0` (peer: `minahasa@0.0.14`) |
+| `@minahasa.js/cli`          | `0.0.1` (peer: `minahasa@0.0.14`) |
 | `@minahasa.js/virtual-host` | `0.0.1`                           |
 | `@minahasa.js/http-proxy`   | `0.0.2`                           |
 | `@minahasa.js/ws`           | `0.0.2`                           |
@@ -27,7 +27,7 @@ Previously, installing `minahasa@0.0.13` supplied the executable. Upgrade core a
 
 ```sh
 npm install --strict-peer-deps --save-exact minahasa@0.0.14 "@minahasa.js/virtual-host@0.0.1" "@minahasa.js/http-proxy@0.0.2" "@minahasa.js/ws@0.0.2" ws@8.23.3 "@minahasa.js/socket.io@0.0.2" socket.io@4.8.4 engine.io@6.6.13
-npm install --save-dev --save-exact @minahasa.js/cli@0.0.0
+npm install --save-dev --save-exact @minahasa.js/cli@0.0.1
 ```
 
 Omit plugins and transports your application does not use. For TypeScript projects, install TypeScript in the consuming project (`npm install -D typescript @types/node`); the CLI uses that compiler or a shared installation in a workspace containing the project. JavaScript builds do not require a TypeScript compiler.
@@ -55,7 +55,7 @@ The CLI supports a single `defineApp({ app })` application or `defineApp({ vhost
 If production invokes `minahasa start`, the CLI must remain installed after production dependency pruning. Install it as a regular dependency instead of a dev dependency:
 
 ```sh
-npm install --save-prod --save-exact @minahasa.js/cli@0.0.0
+npm install --save-prod --save-exact @minahasa.js/cli@0.0.1
 npm ci --omit=dev
 npm start
 ```

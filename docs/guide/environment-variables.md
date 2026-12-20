@@ -16,9 +16,21 @@ The CLI checks these sources in order and uses the first value it finds for each
 4. `.env.development`
 5. `.env`
 
-Each file is optional. The `Env` line in the startup banner lists the filenames loaded. Restart `minahasa dev` after editing a `.env` file to apply the new values.
+Each file is optional. The CLI reserves its own mode, listener, watch, and cluster variables, including `NODE_ENV` and `MINAHASA_DEV`. The `Env` line in the startup banner lists the files loaded at startup.
 
-For `start`, the equivalent file order is `.env.production.local`, `.env.local`, `.env.production`, then `.env`, after existing process variables. Restart the CLI after changing these files. Production configuration environment reads run at startup, so changing a runtime variable does not require rebuilding the configuration module. In cluster mode, workers inherit the primary's resolved environment. Source reload does not reload environment files.
+## Development reloads
+
+With `@minahasa.js/cli` `0.0.1` or later, creating, editing, deleting, or replacing `.env` or `.env.*` directly in the startup directory reloads the app. The `.env.*` pattern requires a nonempty suffix and excludes backup names ending in `~`. `.env.example` and `.env.production` trigger reloads, while development values come from the four active files in the load order above. A source-only reload reuses the active file values. With earlier CLI versions, restart after editing env files.
+
+On an env reload, the CLI resolves the active files again. If a key is removed from `.env.development.local`, the next available definition takes over. If a file-owned key has no remaining definition, the CLI removes it from `process.env`. References and defaults are expanded again. Values inherited from the shell at startup and internal CLI variables are protected.
+
+The updated values are available when the new app entry is evaluated and when it serves requests. Both single-process and cluster reloads allow active handlers to finish with their previous values. New requests can receive HTTP `503` during the transition. The CLI attempts to restore the previous app and values if the candidate fails. Cluster workers receive the same resolved file values for each reload. See [Reloading and troubleshooting](./minahasa-dev.md#reloading-and-troubleshooting).
+
+`process.env` is shared across the entire process. Background jobs outside the managed app lifecycle can read it while values are changing or being restored. Capture startup settings if a process-level job needs stable values. A cluster primary keeps its startup environment across app reloads. Restart the CLI to apply changes to the shell environment, server configuration, listener host or port, worker count, or settings read when process hooks start.
+
+## Production startup
+
+`minahasa start` loads `.env.production.local`, `.env.local`, `.env.production`, then `.env`, after existing process variables. Cluster workers inherit the primary's resolved environment. Production runs without file watchers. Restart the CLI after changing these files. Configuration reads the runtime environment at startup, so changing a runtime variable does not require rebuilding the configuration module.
 
 ## Configure a development server
 
@@ -64,6 +76,8 @@ curl http://localhost:3201/
 ```
 
 The response is `{"origin":"http://localhost:3201"}`. The local file supplies `APP_PORT`, and the reference in `.env` uses that same value. If you set `APP_PORT=3205` in the shell before starting the server, both the listener and the origin use port `3205`.
+
+If you now edit `APP_PORT` in `.env.development.local` and the shell has no override, the next app generation returns the updated `APP_ORIGIN`. The listener keeps its original port until you restart `minahasa dev`.
 
 ## Reference other variables
 
