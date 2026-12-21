@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Declare CLI API version 1 in the package manifest so the standalone Minahasa CLI can validate the core selected by each project.
+
+### Changed
+
+- Repository examples use a global CLI by default. Applications that run the CLI through npm scripts can keep a compatible local installation.
+- The standalone example runs directly through Node.js. OpenAPI generation still uses the CLI when requested.
+
 ## [0.0.14] - 2026-12-20
 
 ### Changed
