@@ -9,6 +9,8 @@ A lightweight HTTP server and REST API framework for Node.js, built in TypeScrip
 
 Public APIs may change between `0.x` releases.
 
+**Unreleased global CLI candidate:** The current repository examples use a global CLI and no longer install it in each example. The published quick start below describes the released initializer. See the [global CLI migration preview](./docs/next/global-cli.md) for setup, updates, CI and production migration; do not assume the candidate is published.
+
 ## What Minahasa provides
 
 - Serve a single application or multiple [virtual hosts](./docs/guide/virtual-hosts-and-routing.md) on one listener and compose routes with [middleware](./docs/guide/middleware.md).

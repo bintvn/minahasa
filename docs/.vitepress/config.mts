@@ -167,10 +167,7 @@ export default defineConfig({
       llmstxt({
         domain: siteUrl,
         sidebar: { '/guide/': sidebarLatest },
-        ignoreFiles: [
-          ...archiveVersions.map((version) => `${version}/**`),
-          ...(versions.next ? ['next/**'] : []),
-        ],
+        ignoreFiles: [...archiveVersions.map((version) => `${version}/**`), 'next/**'],
       }),
     ],
   },

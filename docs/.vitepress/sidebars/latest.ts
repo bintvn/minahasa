@@ -14,6 +14,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
         link: '/guide/migration-from-v0-0-12-to-v0-0-13',
       },
       { text: 'Repository Examples', link: '/guide/examples' },
+      { text: 'Global CLI migration (unreleased)', link: '/next/global-cli' },
     ],
   },
   {
