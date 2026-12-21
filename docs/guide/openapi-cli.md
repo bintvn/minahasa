@@ -4,7 +4,7 @@ description: Generate OpenAPI JSON for enabled virtual hosts from the CLI and tr
 
 # OpenAPI CLI
 
-CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+CLI commands require the separately installed `@minahasa.js/cli`. See [CLI installation and migration](./global-cli.md).
 
 Run `minahasa generate openapi` to write a JSON document for an active application or each active virtual host with [OpenAPI enabled](./validation-and-openapi.md). The CLI imports your application module and uses its registered routes.
 

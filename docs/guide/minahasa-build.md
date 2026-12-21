@@ -14,10 +14,10 @@ Run this command from the consumer application's root once the target versions a
 
 ```sh
 npm install --strict-peer-deps --save-exact minahasa@0.0.14
-npm install --save-dev --save-exact @minahasa.js/cli@0.0.1
+npm install --save-dev --save-exact @minahasa.js/cli@0.0.2
 ```
 
-If production uses `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-prod --save-exact @minahasa.js/cli@0.0.1`.
+If production uses `minahasa start` after `npm ci --omit=dev`, install the CLI as a regular dependency instead: `npm install --save-prod --save-exact @minahasa.js/cli@0.0.2`.
 
 For a TypeScript project, also install the compiler and Node.js types.
 

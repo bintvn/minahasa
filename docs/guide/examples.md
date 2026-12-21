@@ -6,7 +6,7 @@ description: Run the repository examples, from minimal TypeScript and JavaScript
 
 ## Run from a checkout
 
-Each example has its own package and uses registry dependencies, including the separate CLI. Once the target versions are available on npm, install an example from the repository root:
+Each example has its own package and uses registry dependencies. CLI-based examples require a compatible global CLI on PATH or a local installation. Once the target versions are available on npm, install an example from the repository root:
 
 ```sh
 npm ci --prefix example/minimal

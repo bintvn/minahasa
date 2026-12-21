@@ -14,12 +14,12 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
         link: '/guide/migration-from-v0-0-12-to-v0-0-13',
       },
       { text: 'Repository Examples', link: '/guide/examples' },
-      { text: 'Global CLI migration (unreleased)', link: '/next/global-cli' },
     ],
   },
   {
     text: 'Core Concepts',
     items: [
+      { text: 'Global CLI setup and migration', link: '/guide/global-cli' },
       { text: 'Virtual Hosts & Routing', link: '/guide/virtual-hosts-and-routing' },
       { text: 'Virtual Host Management', link: '/guide/virtual-host-management' },
       { text: 'Request & Response', link: '/guide/request-and-response' },
@@ -43,7 +43,7 @@ export const sidebarLatest: DefaultTheme.SidebarItem[] = [
       { text: 'Environment Variables', link: '/guide/environment-variables' },
       { text: 'minahasa dev', link: '/guide/minahasa-dev' },
       { text: 'minahasa build', link: '/guide/minahasa-build' },
-      { text: 'minahasa start', link: '/guide/minahasa-build#build-and-start-the-server' },
+      { text: 'minahasa start', link: '/guide/minahasa-build' },
     ],
   },
   {

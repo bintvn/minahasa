@@ -4,7 +4,7 @@ description: Configure Minahasa listeners, HTTP limits, trusted proxies, hostnam
 
 # Server & Host Options
 
-CLI commands require the separately installed `@minahasa.js/cli`. See [installation and migration](./migration-from-v0-0-13-to-v0-0-14.md).
+CLI commands require the separately installed `@minahasa.js/cli`. See [CLI installation and migration](./global-cli.md).
 
 Set server options in `minahasa.config.ts` or `minahasa.config.js`. The `dev` and `start` commands accept flags that override the listening host and port. Configure a single application with the default `minahasa(options)` factory, or install `@minahasa.js/virtual-host` and configure each host with `new VirtualHost(options)`.
 

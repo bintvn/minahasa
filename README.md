@@ -9,7 +9,7 @@ A lightweight HTTP server and REST API framework for Node.js, built in TypeScrip
 
 Public APIs may change between `0.x` releases.
 
-**Unreleased global CLI candidate:** The current repository examples use a global CLI and no longer install it in each example. The published quick start below describes the released initializer. See the [global CLI migration preview](./docs/next/global-cli.md) for setup, updates, CI and production migration; do not assume the candidate is published.
+The repository examples use the global CLI. The initializer available on npm may use a different setup until its global CLI update is released.
 
 ## What Minahasa provides
 
@@ -54,8 +54,20 @@ npm run build
 npm start
 ```
 
-Request the same URL to verify the production server. If port 3000 is in use, change it in the generated configuration. OpenAPI is not enabled by default; see [Validation & OpenAPI](./docs/guide/validation-and-openapi.md) to configure it. The templates include the separate CLI as a regular dependency; core can also be used without it.
+Request the same URL to verify the production server. If port 3000 is in use, change it in the generated configuration. OpenAPI is not enabled by default; see [Validation & OpenAPI](./docs/guide/validation-and-openapi.md) to configure it. Core can also run standalone without the CLI.
 
+## CLI installation and compatibility
+
+Install the CLI globally for the repository examples and compatible projects:
+
+```sh
+npm install --global @minahasa.js/cli@0.0.2
+minahasa info
+```
+
+CLI `0.0.2` supports core CLI API 1. The CLI resolves core from the current project. A local CLI installation is also supported. npm scripts prefer the local executable, while terminal commands follow PATH. TypeScript projects need their own compiler or one provided by their workspace. If production runs `minahasa start` after `npm ci --omit=dev`, make a compatible CLI available globally or install it as a production dependency.
+
+Plugins have their own core peer dependency requirements. Check that the plugin versions you install support your core version, including `0.0.15`.
 For multiple domains, follow the [Virtual Host Management guide](./docs/guide/virtual-host-management.md) to install the plugin and register hosts. The [Getting Started guide](./docs/guide/getting-started.md) covers the build and start commands. See the [repository examples](./docs/guide/examples.md) for TypeScript, JavaScript ESM, CommonJS, and standalone setups. If you are upgrading, read the [v0.0.13 to v0.0.14 migration guide](https://minahasajs.bintvn.com/guide/migration-from-v0-0-13-to-v0-0-14).
 
 ## Learn more

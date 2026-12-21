@@ -32,7 +32,7 @@ npm install
 npm run dev
 ```
 
-Replace `my-minahasa-app` with your chosen name. The generated `.env` sets `APP_NAME` to that name. Each template includes Minahasa and the separate CLI as dependencies, so `npm start` is available for production installations. The core package can also be used without the CLI; see the [CLI migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
+Replace `my-minahasa-app` with your chosen name. The generated `.env` sets `APP_NAME` to that name. The currently released initializer may install the CLI locally. The upcoming initializer supports global CLI setup. See [Global CLI setup and migration](./global-cli.md) for both options. The core package can also be used without the CLI; see the [CLI migration guide](./migration-from-v0-0-13-to-v0-0-14.md).
 
 ## Minimal Setup
 
