@@ -13,12 +13,24 @@ import { copyJSON } from './utils/json.js';
 
 export class InternalRouteError extends Error {}
 
+type ValidationIssue = {
+  path: (string | number)[];
+  message: string;
+};
+
+function formatIssue(issue: StandardSchemaV1.Issue): ValidationIssue {
+  return {
+    path: issuePath(issue),
+    message: issue.message,
+  };
+}
+
 class InvalidRequest extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly location: RequestSchemaLocation,
-    readonly issues: readonly { path: (string | number)[] }[] = [],
+    readonly issues: readonly ValidationIssue[] = [],
   ) {
     super(message);
   }
@@ -219,7 +231,7 @@ export function contractHandler(
             400,
             'Request validation failed',
             location,
-            result.issues.map((issue) => ({ path: issuePath(issue) })),
+            result.issues.map(formatIssue),
           );
         }
         validated[location] = result.value;
