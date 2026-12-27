@@ -49,9 +49,11 @@ export type {
   MethodSchemaRouteOptions,
   MethodSchemalessRouteOptions,
   RequestSchemaLocation,
+  ResponseMediaType,
   RouteDescriptor,
   RouteHandler,
   RouteOptions,
+  RouteResponseContentSchema,
   RouteSchema,
   SchemalessRouteOptions,
   SchemaRouteOptions,
@@ -87,6 +89,8 @@ export type {
   RequestEndEvent,
   RequestEndHook,
   RequestHandler,
+  SSEEventOptions,
+  SSEResponse,
   TrustProxy,
 } from './types.js';
 export { portChecker } from './utils/port-checker.util.js';

@@ -144,12 +144,28 @@ export type ServeDirOptions = {
   exclude?: readonly string[];
 };
 
+export type SSEEventOptions = {
+  event?: string | undefined;
+  id?: string | undefined;
+  retry?: number | undefined;
+};
+
+export interface SSEResponse<T = unknown> {
+  readonly closed: boolean;
+  readonly signal: AbortSignal;
+  send(data: T, options?: SSEEventOptions): Promise<void>;
+  comment(text: string): void;
+  close(): void;
+  onClose(listener: () => void): () => void;
+}
+
 export interface MinahasaResponse extends ServerResponse {
   status: (code: number) => MinahasaResponse;
   json: (data: unknown) => void;
   send: (body: string | Buffer | Record<string, unknown>) => void;
   sendFile: (source: FileResponseSource, options?: FileResponseOptions) => Promise<void>;
   download: (source: FileResponseSource, options?: FileResponseOptions) => Promise<void>;
+  sse: () => SSEResponse;
 }
 
 export type NextFunction = (error?: unknown) => void;

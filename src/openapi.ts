@@ -31,7 +31,14 @@ import {
   parameterShape,
 } from './parameter-schema.js';
 import type { JSONSchema, SchemaDirection, StandardSchemaV1 } from './schema.js';
-import { isJSONMediaType, responseAllowsBody, snapshotSchema } from './route-schema.js';
+import {
+  getResponseMediaSchema,
+  isJSONMediaType,
+  isSSEMediaType,
+  responseAllowsBody,
+  snapshotSchema,
+  sseMediaType,
+} from './route-schema.js';
 import { copyJSON, isRecord, resolvePointer } from './utils/json.js';
 import { writeJsonDocument } from './utils/write-json-document.js';
 import { compilePattern, joinPaths, normalizePath } from './utils/path.js';
@@ -61,6 +68,23 @@ const json = 'application/json';
 type Parameter = OpenapiParameter | OpenapiReference;
 type Response = OpenapiResponse | OpenapiReference;
 type ParametersByName = Map<string, { entry: Parameter; resolved?: OpenapiParameter }>;
+
+function sseItemSchema(contentSchema: JSONSchema): JSONSchema {
+  return {
+    type: 'object',
+    required: ['data'],
+    properties: {
+      event: { type: 'string' },
+      id: { type: 'string' },
+      retry: { type: 'integer', minimum: 0 },
+      data: {
+        type: 'string',
+        contentMediaType: json,
+        contentSchema,
+      },
+    },
+  };
+}
 
 function parameterKey(location: string, name: string): string {
   return `${location}:${location === 'header' ? name.toLowerCase() : name}`;
@@ -361,6 +385,71 @@ class OperationBuilder {
     return { ...content, [json]: entry && isReference(entry) ? entry : { ...manual, schema } };
   }
 
+  private mergeSSE(
+    section: string,
+    provider: StandardSchemaV1,
+    content?: OpenapiContent,
+  ): OpenapiContent {
+    const entry = content?.[sseMediaType];
+    const manual = this.resolve<OpenapiMediaType>(entry);
+
+    if (entry && (!manual || (isReference(entry) && !isSchema(manual.itemSchema))))
+      throw new Error(`${section} requires a local media type reference with an itemSchema.`);
+
+    const manualItemSchema = manual?.itemSchema;
+    const manualData =
+      isRecord(manualItemSchema) &&
+      isRecord(manualItemSchema['properties']) &&
+      isRecord(manualItemSchema['properties']['data'])
+        ? manualItemSchema['properties']['data']
+        : undefined;
+    const rawManualContent = manualData?.['contentSchema'];
+    const manualContentSchema = isSchema(rawManualContent) ? rawManualContent : undefined;
+    const sseSection = `${section}.sse`;
+
+    let converted: ReturnType<OperationBuilder['convert']> | undefined;
+
+    try {
+      converted = this.convert(sseSection, 'output', provider, true);
+    } catch (cause) {
+      if (!isSchema(manualItemSchema)) throw this.conversionError(sseSection, 'output', cause);
+    }
+
+    const payloadSchema = converted
+      ? converted.models.length
+        ? this.saveModels(converted, sseSection)
+        : this.saveComponent(converted)
+      : undefined;
+    const itemSchema =
+      payloadSchema !== undefined ? sseItemSchema(payloadSchema) : manualItemSchema!;
+
+    const target =
+      converted?.models.length &&
+      isRecord(payloadSchema) &&
+      typeof payloadSchema['$ref'] === 'string'
+        ? resolvePointer(this.document, payloadSchema['$ref'])
+        : undefined;
+    const matchesModel =
+      converted?.models.length &&
+      isSchema(manualContentSchema) &&
+      isSchema(target) &&
+      schemaMatches(manualContentSchema, target, this.document.jsonSchemaDialect) &&
+      isDeepStrictEqual(manualItemSchema, sseItemSchema(manualContentSchema));
+
+    if (!matchesModel) {
+      this.matchSchema(
+        manualItemSchema,
+        itemSchema,
+        `${section}.content.${sseMediaType}.itemSchema`,
+      );
+    }
+
+    return {
+      ...content,
+      [sseMediaType]: entry && isReference(entry) ? entry : { ...manual, itemSchema },
+    };
+  }
+
   private matchSchema(manual: JSONSchema | undefined, generated: JSONSchema, section: string) {
     if (manual !== undefined && !isDeepStrictEqual(manual, generated))
       throw new Error(`Conflicting manual and generated schema for ${section}.`);
@@ -586,7 +675,7 @@ class OperationBuilder {
 
     const responses = { ...manual };
 
-    for (const [key, provider] of Object.entries(schemas ?? {})) {
+    for (const [key, responseSchema] of Object.entries(schemas ?? {})) {
       const status = key as JSONResponseStatus;
       const entry = responses[status];
       const resolved = this.resolve<OpenapiResponse>(entry);
@@ -596,13 +685,24 @@ class OperationBuilder {
           `Response ${status} requires a local reference when a response schema is set.`,
         );
 
-      const content = this.mergeJSON(`responses.${status}`, 'output', provider, resolved?.content);
+      const jsonSchema = getResponseMediaSchema(responseSchema, json);
+      const sseSchema = getResponseMediaSchema(responseSchema, sseMediaType);
+      let content = resolved?.content;
+
+      if (jsonSchema) {
+        content = this.mergeJSON(`responses.${status}`, 'output', jsonSchema, content);
+      }
+      if (sseSchema) {
+        content = this.mergeSSE(`responses.${status}`, sseSchema, content);
+      }
 
       if (entry && isReference(entry)) {
-        if (this.resolve(resolved?.content?.[json])?.schema === undefined)
+        if (jsonSchema && this.resolve(resolved?.content?.[json])?.schema === undefined)
           throw new Error(`Response ${status} reference must contain the matching JSON schema.`);
+        if (sseSchema && this.resolve(resolved?.content?.[sseMediaType])?.itemSchema === undefined)
+          throw new Error(`Response ${status} reference must contain the matching SSE itemSchema.`);
       } else {
-        responses[status] = { ...resolved, content };
+        responses[status] = { ...resolved, ...(content === undefined ? {} : { content }) };
       }
     }
 
@@ -618,11 +718,13 @@ class OperationBuilder {
       if (response.content) {
         this.checkContent(response.content);
 
-        if (
-          !responseAllowsBody(route.method, /^\d{3}$/.test(status) ? Number(status) : 200) &&
-          Object.keys(response.content).some(isJSONMediaType)
-        ) {
-          throw new Error(`Cannot declare JSON content for response ${status}.`);
+        if (!responseAllowsBody(route.method, /^\d{3}$/.test(status) ? Number(status) : 200)) {
+          if (Object.keys(response.content).some(isJSONMediaType)) {
+            throw new Error(`Cannot declare JSON content for response ${status}.`);
+          }
+          if (Object.keys(response.content).some(isSSEMediaType)) {
+            throw new Error(`Cannot declare SSE content for response ${status}.`);
+          }
         }
       }
 
