@@ -27,7 +27,15 @@ import type {
   NextFunction,
   RequestHandler,
   RequestShape,
+  ServeDirOptions,
 } from './types.js';
+import {
+  createDirectoryMount,
+  resolveDirectoryMounts,
+  serveDirectory,
+  type DirectoryMount,
+} from './serve-dir.js';
+import { getWebSocketHead } from './websocket-upgrade.js';
 
 type RouteRegistration = [RegisteredRouteOptions] | RequestHandler[];
 
@@ -84,6 +92,7 @@ async function runHandlers(
 class Router {
   private readonly routes: CompiledRoute[] = [];
   private readonly realtimeRoutes: RealtimeRegistration[] = [];
+  private readonly directories: DirectoryMount[] = [];
   private routeVersion = 0;
   private readonly routeChanges = new Set<() => () => void>();
   private disabledHandler: DisabledHandler | null = null;
@@ -412,6 +421,18 @@ class Router {
     return this;
   }
 
+  public serveDir(prefix: string, root: string, options?: ServeDirOptions): this {
+    const directory = createDirectoryMount(prefix, root, options);
+
+    if (this.directories.some((mount) => mount.prefix === directory.prefix))
+      throw new TypeError(`Static directory prefix ${directory.prefix} is already mounted.`);
+
+    this.directories.push(directory);
+    this.directories.sort((a, b) => b.prefix.length - a.prefix.length);
+
+    return this;
+  }
+
   /** @internal */
   public onRouteChange(prepare: () => () => void): () => void {
     this.routeChanges.add(prepare);
@@ -547,6 +568,16 @@ class Router {
       }
       return true;
     }
+
+    if (
+      this.directories.length &&
+      !selection?.upgrade &&
+      getWebSocketHead(request) === undefined &&
+      (await serveDirectory(this.getDirectoryMounts(basePrefix), request, response))
+    ) {
+      return true;
+    }
+
     setRequestMatch(request, 'unmatched');
 
     return false;
@@ -573,6 +604,12 @@ class Router {
     this.commitRouteChange(this.routes);
 
     return this;
+  }
+
+  private getDirectoryMounts(basePrefix: string): readonly DirectoryMount[] {
+    if (!this.directories.length) return this.directories;
+
+    return resolveDirectoryMounts(this.directories, basePrefix);
   }
 }
 
