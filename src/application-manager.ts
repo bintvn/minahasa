@@ -1,3 +1,4 @@
+import type { SecureContext } from 'node:tls';
 import type { Application } from './application.js';
 
 export interface IApplicationManager<T extends Application = Application> {
@@ -5,6 +6,7 @@ export interface IApplicationManager<T extends Application = Application> {
   list(): readonly T[];
   onMembershipChange?(listener: (app: T, added: boolean) => void): () => void;
   validate?(): void;
+  resolveSecureContext?(hostname: string): SecureContext | undefined;
 }
 
 export const applicationProviderKey = Symbol.for('minahasa.application-provider.v1');

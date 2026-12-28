@@ -78,6 +78,7 @@ export type {
   FileResponseSource,
   ServeDirOptions,
   HttpMethod,
+  HttpRedirectStatusCode,
   HttpRouteMethod,
   HttpTimeoutOptions,
   MinahasaConfig,
@@ -91,6 +92,9 @@ export type {
   RequestHandler,
   SSEEventOptions,
   SSEResponse,
+  SSLDisabled,
+  SSLEnabled,
+  SSLOptions,
   TrustProxy,
 } from './types.js';
 export { portChecker } from './utils/port-checker.util.js';

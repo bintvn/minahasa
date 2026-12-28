@@ -6,5 +6,7 @@ export const minahasaDefaultOptions = {
   trustProxy: false,
   xPoweredBy: 'Minahasa.js',
   maxBodyBytes: 1024 * 1024,
-  http: {},
+  ssl: {
+    enabled: false,
+  },
 } satisfies MinahasaConfig;

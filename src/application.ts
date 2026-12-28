@@ -50,9 +50,11 @@ export type ApplicationOptions = {
 
 export type HostMetadata = {
   readonly id: string;
+  readonly name: string;
   readonly configuredHostname: string | undefined;
   readonly hosts: readonly string[];
   readonly isDefault: boolean;
+  ssl?: { readonly enabled: boolean; readonly redirectToHTTPS?: boolean } | undefined;
 };
 
 type MountedRouterEntry = {
