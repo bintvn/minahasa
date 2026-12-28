@@ -1,6 +1,7 @@
-import { Server } from 'node:http';
+import { Server as HTTPServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Socket } from 'node:net';
+import { Server as HTTPSServer } from 'node:https';
+import { Socket } from 'node:net';
 import type { RequestEndEvent, RequestEndHook } from './types.js';
 
 type RequestMatch = {
@@ -9,7 +10,6 @@ type RequestMatch = {
   virtualHost: string | null;
 };
 
-// The application and router can load this module through different package entry points.
 const requestMatchKey = Symbol.for('minahasa.request.match');
 const upgradeReportKey = Symbol.for('minahasa.request.upgradeReport');
 type ObservedRequest = IncomingMessage & {
@@ -26,23 +26,44 @@ const receiving = new WeakMap<
   { request: IncomingMessage; response: ServerResponse; timedOut: boolean }
 >();
 
-export class ObservedServer extends Server {
+function recordClientTimeout(handled: boolean, event: string | symbol, args: unknown[]): void {
+  // A clientError listener would suppress Node's automatic timeout response.
+  if (handled || event !== 'clientError') return;
+
+  const error = args[0];
+  const socket = args[1];
+  if (
+    !(error instanceof Error) ||
+    !('code' in error) ||
+    error.code !== 'ERR_HTTP_REQUEST_TIMEOUT' ||
+    !(socket instanceof Socket) ||
+    !socket.writable
+  ) {
+    return;
+  }
+
+  const current = receiving.get(socket);
+  if (
+    current?.response.socket === socket &&
+    !current.request.complete &&
+    !current.response.headersSent
+  ) {
+    current.timedOut = true;
+  }
+}
+
+export class ObservedServer extends HTTPServer {
   override emit(event: string | symbol, ...args: unknown[]): boolean {
     const handled = super.emit(event, ...args);
-    // A clientError listener would suppress Node's automatic timeout response.
-    if (!handled && event === 'clientError') {
-      const [error, socket] = args as [NodeJS.ErrnoException, Socket];
-      const current = receiving.get(socket);
-      if (
-        error.code === 'ERR_HTTP_REQUEST_TIMEOUT' &&
-        socket.writable &&
-        current?.response.socket === socket &&
-        !current.request.complete &&
-        !current.response.headersSent
-      ) {
-        current.timedOut = true;
-      }
-    }
+    recordClientTimeout(handled, event, args);
+    return handled;
+  }
+}
+
+export class ObservedHTTPSServer extends HTTPSServer {
+  override emit(event: string | symbol, ...args: unknown[]): boolean {
+    const handled = super.emit(event, ...args);
+    recordClientTimeout(handled, event, args);
     return handled;
   }
 }

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
+import type { SecureContextOptions } from 'node:tls';
 
 /** Additional methods must be supported by the Node HTTP parser. CONNECT uses a separate transport. */
 export type HttpRouteMethod =
@@ -39,7 +40,13 @@ export type MinahasaConfig = {
   trustProxy?: boolean | TrustProxy;
   /** Default body size limit for body helpers and middleware. Defaults to 1 MiB. */
   maxBodyBytes?: number;
-  http?: Partial<HttpTimeoutOptions>;
+  http?: Partial<
+    HttpTimeoutOptions & {
+      cert: SecureContextOptions['cert'];
+      key: SecureContextOptions['key'];
+      ca: SecureContextOptions['ca'];
+    }
+  >;
   /** Observe each finished or aborted HTTP response. */
   onRequestEnd?: RequestEndHook;
   /** Return true when the dependencies needed to receive traffic are ready. */

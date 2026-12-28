@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Server, ServerResponse, type IncomingMessage } from 'node:http';
+import { Server as HTTPServer, ServerResponse, type IncomingMessage } from 'node:http';
+import { Server as HTTPSServer } from 'node:https';
 import type { Socket } from 'node:net';
 import { Application, type ApplicationOptions } from './application.js';
 import { SingleApplicationManager, type IApplicationManager } from './application-manager.js';
@@ -15,7 +16,7 @@ import {
 } from './http.js';
 import type { OpenapiDocument } from './openapi-types.js';
 import type { AsyncapiDocument } from './asyncapi-types.js';
-import { observeRequest, ObservedServer } from './request-observation.js';
+import { observeRequest, ObservedServer, ObservedHTTPSServer } from './request-observation.js';
 import type { RouteRegistration } from './router.js';
 import type {
   MethodSchemaRouteOptions,
@@ -147,8 +148,8 @@ class Minahasa {
       maxBodyBytes: number;
       http?: Partial<HttpTimeoutOptions>;
     }>;
-  private server: Server | null = null;
-  private pendingListen: Promise<Server> | null = null;
+  private server: HTTPServer | HTTPSServer | null = null;
+  private pendingListen: Promise<HTTPServer | HTTPSServer> | null = null;
   private pendingClose: Promise<CloseResult> | null = null;
   private shutdownPromise: Promise<void> | null = null;
   private shuttingDown = false;
@@ -174,6 +175,7 @@ class Minahasa {
     shutdown: new WeakMap(),
     error: new WeakMap(),
   };
+  public readonly isSecure: boolean;
 
   constructor();
   constructor(options: StandaloneOptions);
@@ -223,6 +225,13 @@ class Minahasa {
         : { readinessTimeout: options.readinessTimeout }),
     };
 
+    const hasCert = this.config.http.cert !== undefined;
+    const hasKey = this.config.http.key !== undefined;
+
+    if (hasCert !== hasKey)
+      throw new MinahasaError('Both "cert" and "key" must be provided to enable HTTPS.');
+
+    this.isSecure = hasCert && hasKey;
     this.listeningPort = this.config.port;
     this.listeningHost = this.config.host;
 
@@ -258,11 +267,13 @@ class Minahasa {
     return this.applicationManager.list().flatMap((application) => {
       const host = application.hostMetadata;
       if (!host || host.hosts.includes('*')) return [];
+      const protocol = this.isSecure ? 'https' : 'http';
+
       return [
         {
           id: host.id,
           hosts: host.hosts.map((alias) =>
-            host.isDefault ? `http://${alias}:${port}` : `http://${alias}`,
+            host.isDefault ? `${protocol}://${alias}:${port}` : `${protocol}://${alias}`,
           ),
           status: application.isRunning ? 'running' : 'stopped',
         },
@@ -275,6 +286,7 @@ class Minahasa {
       throw new MinahasaError(
         'Configure routes on the target application or virtual host when using an application manager.',
       );
+
     return this.applicationManager.application;
   }
 
@@ -630,7 +642,7 @@ class Minahasa {
     if (reloading) this.disconnectWebSockets();
   }
 
-  public async listen(): Promise<Server> {
+  public async listen(): Promise<HTTPServer | HTTPSServer> {
     if (this.pendingClose) await this.pendingClose;
     if (this.shuttingDown) throw new MinahasaError('Cannot listen while shutdown is in progress.');
     if (this.pendingListen) return this.pendingListen;
@@ -737,36 +749,46 @@ class Minahasa {
     }
   }
 
-  private async startServer(): Promise<Server> {
+  private async startServer(): Promise<HTTPServer | HTTPSServer> {
     await this.startRealtime(this.applicationManager);
     if (this.draining) throw new MinahasaError('Application is shutting down.');
 
-    const { connectionsCheckingInterval, headersTimeout, requestTimeout } = this.config.http;
+    const { cert, key, ca, ...httpOptions } = this.config.http;
+    const { connectionsCheckingInterval, headersTimeout, requestTimeout } = httpOptions;
     const defaultCheckInterval = 30_000;
     const timeoutCheckInterval = Math.min(
       defaultCheckInterval,
       headersTimeout || defaultCheckInterval,
       requestTimeout || defaultCheckInterval,
     );
-    const HttpServer = this.config.onRequestEnd ? ObservedServer : Server;
-    const server: Server = new HttpServer(
-      {
-        ...this.config.http,
-        connectionsCheckingInterval: connectionsCheckingInterval ?? timeoutCheckInterval,
-        shouldUpgradeCallback: (request: IncomingMessage) =>
-          server.listenerCount('upgrade') > 1 || isWebSocketUpgrade(request),
-      },
-      (req, res) => {
-        const closeIdleAfterDrain = () => {
-          if (this.pendingClose && res.writableFinished) server.closeIdleConnections();
-        };
+    const serverOptions = {
+      ...httpOptions,
+      connectionsCheckingInterval: connectionsCheckingInterval ?? timeoutCheckInterval,
+      shouldUpgradeCallback: (request: IncomingMessage) =>
+        server.listenerCount('upgrade') > 1 || isWebSocketUpgrade(request),
+    };
+    const requestListener = (req: IncomingMessage, res: ServerResponse) => {
+      const closeIdleAfterDrain = () => {
+        if (this.pendingClose && res.writableFinished) server.closeIdleConnections();
+      };
 
-        res.once('finish', closeIdleAfterDrain);
-        req.once('end', closeIdleAfterDrain);
+      res.once('finish', closeIdleAfterDrain);
+      req.once('end', closeIdleAfterDrain);
 
-        void this.dispatchRequest(req, res);
-      },
-    );
+      void this.dispatchRequest(req, res);
+    };
+    const useObserver = this.config.onRequestEnd !== undefined;
+    const server: HTTPServer | HTTPSServer = this.isSecure
+      ? new (useObserver ? ObservedHTTPSServer : HTTPSServer)(
+          {
+            ...serverOptions,
+            ...(cert === undefined ? {} : { cert }),
+            ...(key === undefined ? {} : { key }),
+            ...(ca === undefined ? {} : { ca }),
+          },
+          requestListener,
+        )
+      : new (useObserver ? ObservedServer : HTTPServer)(serverOptions, requestListener);
     server.on('upgrade', (req, _socket, head) => {
       // A caller that registers its own listener continues to own upgrades.
       if (server.listenerCount('upgrade') === 1) void this.dispatchWebSocket(req, head);
@@ -791,7 +813,7 @@ class Minahasa {
       if (!this.pendingClose) void this.close().catch(this.reportRealtimeError);
     });
 
-    return new Promise<Server>((resolve, reject) => {
+    return new Promise<HTTPServer | HTTPSServer>((resolve, reject) => {
       server.once('error', reject);
       server.listen(this.listeningPort, this.listeningHost, () => {
         server.off('error', reject);
@@ -843,7 +865,8 @@ class Minahasa {
         activeServer.close((err) => {
           if (err) reject(err);
           else {
-            console.log('HTTP Server closed.');
+            console.log(`${this.isSecure ? 'HTTPS' : 'HTTP'} Server closed.`);
+
             resolve();
           }
         });
