@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.16] - 2026-12-29
+
+### Added
+
+- Add message on invalid request validation error
+- Add SSE support for openapi generation
+- Add serveDir method on Router
+- Support https and redirect http to https or dual mode http an https
+
+### Fixed
+
+- Remove prepublishOnly script
+
 ## [0.0.15] - 2026-12-21
 
 ### Added
