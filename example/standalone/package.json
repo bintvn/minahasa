@@ -5,10 +5,7 @@
   "main": "dist/app.js",
   "scripts": {
     "build": "tsc",
-    "dev": "node --watch --watch-preserve-output ./dist/app.js",
-    "dev:watch": "tsc --watch",
-    "dev:tsx": "tsx watch --include ./.env.development.local ./src/app.ts",
-    "generate:openapi": "minahasa build && minahasa generate openapi",
+    "dev": "pantau --entry src/index.ts --watch src --watch .env.development.local --NODE_ENV=development",
     "start": "node dist/app.js",
     "typecheck": "tsc --noEmit"
   },
@@ -16,13 +13,12 @@
   "author": "Bintan <hello@bintvn.com> (https://bintvn.com/)",
   "type": "module",
   "dependencies": {
-    "@minahasa.js/virtual-host": "0.0.1",
-    "minahasa": "0.0.14",
+    "minahasa": "file:../..",
     "porterman": "^0.0.8"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.16",
-    "typescript": "^7.0.2"
+    "pantau": "^0.1.0",
+    "typescript": "^7.1.2"
   }
 }
