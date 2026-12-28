@@ -1,5 +1,11 @@
-import { endJSON, isRequestBodyError } from './http.js';
-import { isJSONMediaType, isJSONResponseStatus, requestSchemaLocations } from './route-schema.js';
+import { createSSEResponse, endJSON, isRequestBodyError } from './http.js';
+import {
+  getResponseMediaSchema,
+  isJSONMediaType,
+  isJSONResponseStatus,
+  requestSchemaLocations,
+  sseMediaType,
+} from './route-schema.js';
 import type {
   RegisteredRouteOptions,
   RequestSchemaLocation,
@@ -13,12 +19,24 @@ import { copyJSON } from './utils/json.js';
 
 export class InternalRouteError extends Error {}
 
+type ValidationIssue = {
+  path: (string | number)[];
+  message: string;
+};
+
+function formatIssue(issue: StandardSchemaV1.Issue): ValidationIssue {
+  return {
+    path: issuePath(issue),
+    message: issue.message,
+  };
+}
+
 class InvalidRequest extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly location: RequestSchemaLocation,
-    readonly issues: readonly { path: (string | number)[] }[] = [],
+    readonly issues: readonly ValidationIssue[] = [],
   ) {
     super(message);
   }
@@ -81,6 +99,7 @@ function responseContract(
   method: string | undefined,
 ) {
   let pending: Promise<void> | undefined;
+  let sseTail: Promise<void> | undefined;
 
   function selectStatus(status: number): void {
     if (!response.headersSent) response.statusCode = status;
@@ -94,8 +113,12 @@ function responseContract(
     }
     if (pending) return pending;
     const key = String(status);
-    const provider =
-      isJSONResponseStatus(key, method) && Object.hasOwn(schemas, key) ? schemas[key] : undefined;
+    const provider = isJSONResponseStatus(key, method)
+      ? getResponseMediaSchema(
+          Object.hasOwn(schemas, key) ? schemas[key] : undefined,
+          'application/json',
+        )
+      : undefined;
     if (!provider) {
       selectStatus(status);
       return response.json(data);
@@ -122,6 +145,41 @@ function responseContract(
     return pending;
   }
 
+  function startSSE(status: number) {
+    if (response.headersSent) {
+      throw new InternalRouteError(`SSE response cannot start for status ${status}.`, {
+        cause: new Error('Response already committed.'),
+      });
+    }
+    if (pending) {
+      throw new InternalRouteError(`SSE response cannot start for status ${status}.`, {
+        cause: new Error('JSON response validation is already pending.'),
+      });
+    }
+
+    const key = String(status);
+    const provider = isJSONResponseStatus(key, method)
+      ? getResponseMediaSchema(Object.hasOwn(schemas, key) ? schemas[key] : undefined, sseMediaType)
+      : undefined;
+
+    if (!provider) return createSSEResponse(response, status);
+
+    return createSSEResponse(response, status, {
+      validate: async (data) => {
+        const result = await Schema.validate(provider, data);
+        if (result.issues !== undefined) {
+          throw new Error('SSE response validation rejected the event payload.');
+        }
+        return copyJSON(result.value);
+      },
+      onPending: (task) => {
+        sseTail = task;
+      },
+      onError: (cause) =>
+        new InternalRouteError(`SSE response validation failed for status ${status}.`, { cause }),
+    });
+  }
+
   function view(status: number): MinahasaResponse {
     const helpers = {
       status: view,
@@ -132,6 +190,7 @@ function responseContract(
         selectStatus(status);
         return response.send(body);
       },
+      sse: () => startSSE(status),
       sendFile(...args: Parameters<MinahasaResponse['sendFile']>) {
         if (pending) return pending;
         selectStatus(status);
@@ -166,7 +225,11 @@ function responseContract(
     return proxy;
   }
 
-  return { response: view(200), pending: () => pending };
+  return {
+    response: view(200),
+    pending: () =>
+      pending && sseTail ? Promise.all([pending, sseTail]).then(() => {}) : (pending ?? sseTail),
+  };
 }
 
 export function contractHandler(
@@ -219,7 +282,7 @@ export function contractHandler(
             400,
             'Request validation failed',
             location,
-            result.issues.map((issue) => ({ path: issuePath(issue) })),
+            result.issues.map(formatIssue),
           );
         }
         validated[location] = result.value;

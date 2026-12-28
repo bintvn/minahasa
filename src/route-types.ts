@@ -9,11 +9,19 @@ import type {
   NextFunction,
   RequestHandler,
   RequestShape,
+  SSEResponse,
 } from './types.js';
 
 export type RequestSchemaLocation = 'params' | 'query' | 'headers' | 'cookies' | 'body';
 
-type RouteResponses = Readonly<Partial<Record<JSONResponseStatus, StandardSchemaV1>>>;
+export type ResponseMediaType = 'application/json' | 'text/event-stream';
+
+export type RouteResponseContentSchema = Readonly<
+  Partial<Record<ResponseMediaType, StandardSchemaV1>>
+>;
+export type RouteResponseSchema = StandardSchemaV1 | RouteResponseContentSchema;
+
+type RouteResponses = Readonly<Partial<Record<JSONResponseStatus, RouteResponseSchema>>>;
 type KeysOf<Value> = Value extends unknown ? keyof Value : never;
 
 export type RouteSchema = Partial<Record<RequestSchemaLocation, StandardSchemaV1>> & {
@@ -32,21 +40,45 @@ export type ValidatedRequest<
   };
 };
 
-type StatusInput<Responses, Status extends number> = Status extends keyof Responses
-  ? InferInput<Extract<Responses[Status], StandardSchemaV1>>
+type ResponseEntry<Responses, Status extends number> = Status extends keyof Responses
+  ? Responses[Status]
   : `${Status}` extends keyof Responses
-    ? InferInput<Extract<Responses[`${Status}`], StandardSchemaV1>>
-    : unknown;
+    ? Responses[`${Status}`]
+    : never;
 
-type StatusInputs<Responses, Status extends number> = Responses extends unknown
+type EntrySchema<Entry, Media extends ResponseMediaType> = Entry extends StandardSchemaV1
+  ? Media extends 'application/json'
+    ? Entry
+    : never
+  : Media extends keyof Entry
+    ? Extract<Entry[Media], StandardSchemaV1>
+    : never;
+
+type StatusMediaInput<Responses, Status extends number, Media extends ResponseMediaType> = [
+  EntrySchema<ResponseEntry<Responses, Status>, Media>,
+] extends [never]
+  ? unknown
+  : InferInput<EntrySchema<ResponseEntry<Responses, Status>, Media>>;
+
+type StatusMediaInputs<
+  Responses,
+  Status extends number,
+  Media extends ResponseMediaType,
+> = Responses extends unknown
   ? Status extends number
-    ? (input: StatusInput<Responses, Status>) => void
+    ? (input: StatusMediaInput<Responses, Status, Media>) => void
     : never
   : never;
 
-type ResponseInput<S extends RouteSchema, Status extends number> = number extends Status
+type ResponseInput<
+  S extends RouteSchema,
+  Status extends number,
+  Media extends ResponseMediaType = 'application/json',
+> = number extends Status
   ? unknown
-  : StatusInputs<NonNullable<S['responses']>, Status> extends (input: infer Input) => void
+  : StatusMediaInputs<NonNullable<S['responses']>, Status, Media> extends (
+        input: infer Input,
+      ) => void
     ? Input
     : never;
 
@@ -64,12 +96,13 @@ type FluentResponseMethod = {
 
 export interface ValidatedResponse<S extends RouteSchema, Status extends number = 200> extends Omit<
   MinahasaResponse,
-  FluentResponseMethod | 'statusCode' | 'json' | 'send'
+  FluentResponseMethod | 'statusCode' | 'json' | 'send' | 'sse'
 > {
   readonly statusCode: Status;
   status<Code extends number>(code: Code): ValidatedResponse<S, Code>;
-  json(data: ResponseInput<S, Status>): void | Promise<void>;
-  send(body: ResponseSend<ResponseInput<S, Status>>): void | Promise<void>;
+  json(data: ResponseInput<S, Status, 'application/json'>): void | Promise<void>;
+  send(body: ResponseSend<ResponseInput<S, Status, 'application/json'>>): void | Promise<void>;
+  sse(): SSEResponse<ResponseInput<S, Status, 'text/event-stream'>>;
 
   setHeader(...args: Parameters<MinahasaResponse['setHeader']>): this;
   appendHeader(...args: Parameters<MinahasaResponse['appendHeader']>): this;

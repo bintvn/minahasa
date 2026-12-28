@@ -22,6 +22,7 @@ import { getRequestOrigin } from './http.js';
 import { setRequestMatch } from './request-observation.js';
 import type { MinahasaRequest, MinahasaResponse, ServeDirOptions } from './types.js';
 import { readVideoMetadata } from './video-metadata.js';
+import { joinPaths, normalizePath } from './utils/path.js';
 
 export type DirectoryMount = {
   prefix: string;
@@ -262,21 +263,60 @@ async function serveListing(
   }
 }
 
+export function resolveDirectoryMounts(
+  mounts: readonly DirectoryMount[],
+  basePrefix = '',
+): readonly DirectoryMount[] {
+  if (!mounts.length || !basePrefix) return mounts;
+  const normalizedBase = normalizePath(basePrefix);
+  if (normalizedBase === '/') return mounts;
+
+  return mounts.map((mount) => ({
+    ...mount,
+    prefix: joinPaths(normalizedBase, mount.prefix),
+    exclude: mount.exclude.map((excluded) => joinPaths(normalizedBase, excluded)),
+  }));
+}
+
+function matchDirectoryRequest(
+  mounts: readonly DirectoryMount[],
+  request: MinahasaRequest,
+): { mount: DirectoryMount; path: RequestPath; segments: string[] } | undefined {
+  if (!mounts.length) return undefined;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
+  const path = parseRequestPath(request.url);
+  if (!path) return undefined;
+
+  const mount = mounts.find(({ prefix }) => matchesPrefix(path.pathname, prefix));
+  if (!mount || mount.exclude.some((prefix) => matchesPrefix(path.pathname, prefix))) {
+    return undefined;
+  }
+
+  const segments = path.segments.slice(
+    mount.prefix === '/' ? 0 : mount.prefix.split('/').length - 1,
+  );
+  if (segments.some((name) => name.startsWith('.'))) return undefined;
+
+  return { mount, path, segments };
+}
+
+export function matchesDirectory(
+  mounts: readonly DirectoryMount[],
+  request: MinahasaRequest,
+): boolean {
+  return matchDirectoryRequest(mounts, request) !== undefined;
+}
+
 export async function serveDirectory(
   mounts: readonly DirectoryMount[],
   request: MinahasaRequest,
   response: MinahasaResponse,
 ): Promise<boolean> {
   if (response.destroyed) return true;
-  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
-  const path = parseRequestPath(request.url);
-  if (!path) return false;
-
-  const mount = mounts.find(({ prefix }) => matchesPrefix(path.pathname, prefix));
-  if (!mount || mount.exclude.some((prefix) => matchesPrefix(path.pathname, prefix))) return false;
+  const matched = matchDirectoryRequest(mounts, request);
+  if (!matched) return false;
+  const { mount, path, segments } = matched;
   const { prefix, mediaPlayback } = mount;
-  const segments = path.segments.slice(prefix === '/' ? 0 : prefix.split('/').length - 1);
-  if (segments.some((name) => name.startsWith('.'))) return false;
 
   try {
     const root = await realpath(mount.root);

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerOptions, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
+import type { KeyObject, SecureContextOptions as NativeSecureContextOptions } from 'node:tls';
 
 /** Additional methods must be supported by the Node HTTP parser. CONNECT uses a separate transport. */
 export type HttpRouteMethod =
@@ -22,9 +23,85 @@ export type JSONResponseStatus = Exclude<
   `1${HttpDigit}${HttpDigit}` | '204' | '205' | '304'
 >;
 
-export type MinahasaConfig = {
+export type HttpRedirectStatusCode = 301 | 302 | 307 | 308;
+
+/** HTTP timeouts, timeout check interval, TLS credentials, and HTTPS redirect options. */
+export type HttpOptions = Partial<HttpTimeoutOptions>;
+
+type SecureContextOptions = Omit<NativeSecureContextOptions, 'cert' | 'key' | 'ca'> & {
+  /**
+   * Redirect HTTP requests to HTTPS when SSL is enabled.
+   * Set to `true` to automatically redirect to HTTPS.
+   * @default false
+   */
+  redirectToHTTPS?: boolean;
+  /** HTTPS listener port when `cert` and `key` are provided. Defaults to `443` for HTTP port `80`, `0` for `0`, otherwise `port + 1`. */
   port?: number;
+  /**
+   * HTTP status code used to redirect HTTP traffic to HTTPS.
+   * @default 307
+   */
+  redirectStatusCode?: HttpRedirectStatusCode;
+  /**
+   *  Cert chains in PEM format. One cert chain should be provided per
+   *  private key. Each cert chain should consist of the PEM formatted
+   *  certificate for a provided private key, followed by the PEM
+   *  formatted intermediate certificates (if any), in order, and not
+   *  including the root CA (the root CA must be pre-known to the peer,
+   *  see ca). When providing multiple cert chains, they do not have to
+   *  be in the same order as their private keys in key. If the
+   *  intermediate certificates are not provided, the peer will not be
+   *  able to validate the certificate, and the handshake will fail.
+   */
+  cert: string | Buffer | Array<string | Buffer>;
+  /**
+   * Private keys in PEM format. PEM allows the option of private keys
+   * being encrypted. Encrypted keys will be decrypted with
+   * options.passphrase. Multiple keys using different algorithms can be
+   * provided either as an array of unencrypted key strings or buffers,
+   * or an array of objects in the form {pem: <string|buffer>[,
+   * passphrase: <string>]}. The object form can only occur in an array.
+   * object.passphrase is optional. Encrypted keys will be decrypted with
+   * object.passphrase if provided, or options.passphrase if it is not.
+   */
+  key: string | Buffer | Array<string | Buffer | KeyObject>;
+  /**
+   * Optionally override the trusted CA certificates. Default is to trust
+   * the well-known CAs curated by Mozilla. Mozilla's CAs are completely
+   * replaced when CAs are explicitly specified using this option.
+   */
+  ca?: string | Buffer | Array<string | Buffer> | undefined;
+};
+
+export type SSLEnabled = {
+  /**
+   * Enable or disable HTTPS/SSL
+   */
+  enabled: true;
+} & SecureContextOptions;
+
+export type SSLDisabled = {
+  /**
+   * Enable or disable HTTPS/SSL
+   */
+  enabled: false;
+} & Partial<SecureContextOptions>;
+
+export type SSLOptions = SSLEnabled | SSLDisabled;
+
+export type MinahasaConfig = {
+  /**
+   * The TCP port number the HTTP server will listen on.
+   * @default 3000
+   */
+  port?: number;
+  /**
+   * The hostname or IP address to bind the server to.
+   * @default "localhost"
+   */
   host?: string;
+  /** Enable SSL/HTTPS Server */
+  ssl?: SSLOptions;
   /** CLI cluster configuration. Omit or use false for a single process. */
   cluster?: false | { workers: number | 'auto' };
   /** Start once in the CLI primary, or before worker startup in single-process mode. */
@@ -39,7 +116,7 @@ export type MinahasaConfig = {
   trustProxy?: boolean | TrustProxy;
   /** Default body size limit for body helpers and middleware. Defaults to 1 MiB. */
   maxBodyBytes?: number;
-  http?: Partial<HttpTimeoutOptions>;
+  http?: HttpOptions;
   /** Observe each finished or aborted HTTP response. */
   onRequestEnd?: RequestEndHook;
   /** Return true when the dependencies needed to receive traffic are ready. */
@@ -144,12 +221,28 @@ export type ServeDirOptions = {
   exclude?: readonly string[];
 };
 
+export type SSEEventOptions = {
+  event?: string | undefined;
+  id?: string | undefined;
+  retry?: number | undefined;
+};
+
+export interface SSEResponse<T = unknown> {
+  readonly closed: boolean;
+  readonly signal: AbortSignal;
+  send(data: T, options?: SSEEventOptions): Promise<void>;
+  comment(text: string): void;
+  close(): void;
+  onClose(listener: () => void): () => void;
+}
+
 export interface MinahasaResponse extends ServerResponse {
   status: (code: number) => MinahasaResponse;
   json: (data: unknown) => void;
   send: (body: string | Buffer | Record<string, unknown>) => void;
   sendFile: (source: FileResponseSource, options?: FileResponseOptions) => Promise<void>;
   download: (source: FileResponseSource, options?: FileResponseOptions) => Promise<void>;
+  sse: () => SSEResponse;
 }
 
 export type NextFunction = (error?: unknown) => void;

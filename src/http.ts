@@ -1,7 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
 import { sendFile } from './file-response.js';
-import type { MinahasaRequest, MinahasaResponse, TrustProxy } from './types.js';
+import type {
+  MinahasaRequest,
+  MinahasaResponse,
+  TrustProxy,
+  SSEEventOptions,
+  SSEResponse,
+} from './types.js';
 
 function normalizeHost(rawHost: string | undefined): string {
   const host = rawHost?.trim().toLowerCase() ?? '';
@@ -305,6 +311,8 @@ export function enhanceResponse(res: ServerResponse): MinahasaResponse {
       );
     }
 
+    enhanced.sse = () => createSSEResponse(res);
+
     res.end(body);
   };
 
@@ -320,4 +328,188 @@ export function endJSON(response: MinahasaResponse, json: string): void {
   }
 
   response.end(json);
+}
+
+function formatSSEEvent(data: unknown, options?: SSEEventOptions): string {
+  let lines = '';
+
+  if (options?.event !== undefined) {
+    if (/[\r\n]/.test(options.event)) {
+      throw new TypeError('SSE event name cannot contain line breaks.');
+    }
+    lines += `event: ${options.event}\n`;
+  }
+
+  if (options?.id !== undefined) {
+    if (/[\r\n\0]/.test(options.id)) {
+      throw new TypeError('SSE event id cannot contain line breaks or NUL characters.');
+    }
+    lines += `id: ${options.id}\n`;
+  }
+
+  if (options?.retry !== undefined) {
+    if (!Number.isSafeInteger(options.retry) || options.retry < 0) {
+      throw new RangeError('SSE retry must be a non-negative safe integer.');
+    }
+    lines += `retry: ${options.retry}\n`;
+  }
+
+  const serialized = JSON.stringify(data);
+  if (serialized === undefined) {
+    throw new TypeError('SSE data must be JSON-serializable.');
+  }
+
+  return `${lines}data: ${serialized}\n\n`;
+}
+
+function writeSSEChunk(res: ServerResponse, chunk: string): Promise<void> {
+  if (res.writableEnded || res.destroyed) return Promise.resolve();
+  if (res.write(chunk, 'utf8')) return Promise.resolve();
+
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      res.off('drain', done);
+      res.off('close', done);
+      res.off('error', done);
+      resolve();
+    };
+    res.once('drain', done);
+    res.once('close', done);
+    res.once('error', done);
+  });
+}
+
+export function createSSEResponse<T = unknown>(
+  res: ServerResponse,
+  statusCode?: number,
+  options?: {
+    validate?: (data: unknown) => Promise<unknown>;
+    onPending?: (task: Promise<void>) => void;
+    onError?: (cause: unknown) => Error;
+  },
+): SSEResponse<T> {
+  if (res.headersSent || res.writableEnded) {
+    throw new Error('Response already committed.');
+  }
+
+  if (statusCode !== undefined) res.statusCode = statusCode;
+  if (!res.hasHeader('Content-Type')) {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  }
+  if (!res.hasHeader('Cache-Control')) {
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+  }
+  if (!res.hasHeader('X-Accel-Buffering')) {
+    res.setHeader('X-Accel-Buffering', 'no');
+  }
+  if ((res.req ? res.req.httpVersionMajor : 1) < 2 && !res.hasHeader('Connection')) {
+    res.setHeader('Connection', 'keep-alive');
+  }
+  res.flushHeaders();
+
+  const controller = new AbortController();
+  const listeners = new Set<() => void>();
+  let closed = res.destroyed || res.writableEnded;
+  let closing = closed;
+  let inFlight = 0;
+  let tail: Promise<void> = Promise.resolve();
+
+  const notifyClose = () => {
+    if (closed) return;
+    closed = true;
+    closing = true;
+    res.off('close', notifyClose);
+    res.off('finish', notifyClose);
+    controller.abort();
+    for (const listener of [...listeners]) listener();
+    listeners.clear();
+  };
+
+  if (closed) {
+    controller.abort();
+  } else {
+    res.once('close', notifyClose);
+    res.once('finish', notifyClose);
+  }
+
+  return {
+    get closed() {
+      return closed;
+    },
+    get signal() {
+      return controller.signal;
+    },
+    send(data: T, eventOptions?: SSEEventOptions): Promise<void> {
+      if (closed || closing) return Promise.resolve();
+
+      const event = eventOptions?.event;
+      const id = eventOptions?.id;
+      const retry = eventOptions?.retry;
+
+      if (event !== undefined && /[\r\n]/.test(event)) {
+        return Promise.reject(new TypeError('SSE event name cannot contain line breaks.'));
+      }
+      if (id !== undefined && /[\r\n\0]/.test(id)) {
+        return Promise.reject(
+          new TypeError('SSE event id cannot contain line breaks or NUL characters.'),
+        );
+      }
+      if (retry !== undefined && (!Number.isSafeInteger(retry) || retry < 0)) {
+        return Promise.reject(new RangeError('SSE retry must be a non-negative safe integer.'));
+      }
+
+      const metadata: SSEEventOptions = {
+        ...(event === undefined ? {} : { event }),
+        ...(id === undefined ? {} : { id }),
+        ...(retry === undefined ? {} : { retry }),
+      };
+
+      inFlight++;
+      const run = tail.then(async () => {
+        try {
+          if (closed) return;
+          const value = options?.validate ? await options.validate(data) : data;
+          if (closed) return;
+          await writeSSEChunk(res, formatSSEEvent(value, metadata));
+        } catch (cause) {
+          throw options?.onError ? options.onError(cause) : cause;
+        } finally {
+          inFlight--;
+        }
+      });
+
+      tail = run.catch(() => {});
+      options?.onPending?.(tail);
+      return run;
+    },
+    comment(text: string): void {
+      if (closed || closing || res.writableEnded || res.destroyed) return;
+      const chunk = `${text
+        .split(/\r\n|\r|\n/)
+        .map((line) => (line ? `: ${line}` : ':'))
+        .join('\n')}\n\n`;
+      res.write(chunk, 'utf8');
+    },
+    close(): void {
+      if (closed || closing) return;
+      closing = true;
+      if (inFlight === 0) {
+        if (!res.writableEnded && !res.destroyed) res.end();
+        return;
+      }
+      void tail.then(() => {
+        if (!res.writableEnded && !res.destroyed) res.end();
+      });
+    },
+    onClose(listener: () => void): () => void {
+      if (closed) {
+        listener();
+        return () => {};
+      }
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
