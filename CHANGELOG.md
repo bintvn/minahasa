@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add Name column on Registered Virtual Hosts print banner CLI
+
 ## [0.0.16] - 2026-12-29
 
 ### Added

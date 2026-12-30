@@ -85,12 +85,14 @@ function formatHostTable(hostList: HostList, isTTY: boolean): string[] {
   const title = 'Registered Virtual Hosts';
   const headers = {
     id: 'ID',
+    name: 'Name',
     hosts: 'Hosts',
     status: 'Status',
   } as const;
 
   const rows = hostList.map((item) => ({
     id: paint('cyan', item.id),
+    name: item.name,
     hosts: item.hosts.length > 0 ? item.hosts.join(', ') : '-',
     status: item.status === 'running' ? paint('green', '● running') : paint('red', '○ stopped'),
   }));
@@ -98,6 +100,10 @@ function formatHostTable(hostList: HostList, isTTY: boolean): string[] {
   const idWidth = Math.max(
     headers.id.length,
     ...rows.map((row) => stripVTControlCharacters(row.id).length),
+  );
+  const nameWidth = Math.max(
+    headers.name.length,
+    ...rows.map((row) => stripVTControlCharacters(row.name).length),
   );
   let hostsWidth = Math.max(
     headers.hosts.length,
@@ -109,20 +115,20 @@ function formatHostTable(hostList: HostList, isTTY: boolean): string[] {
   );
 
   const minInnerWidth = title.length + 2;
-  const currentInnerWidth = idWidth + hostsWidth + statusWidth + 8;
+  const currentInnerWidth = idWidth + nameWidth + hostsWidth + statusWidth + 11;
   if (currentInnerWidth < minInnerWidth) {
     hostsWidth += minInnerWidth - currentInnerWidth;
   }
 
-  const totalInnerWidth = idWidth + hostsWidth + statusWidth + 8;
+  const totalInnerWidth = idWidth + nameWidth + hostsWidth + statusWidth + 11;
   const titlePadLeft = Math.floor((totalInnerWidth - title.length) / 2);
   const titlePadRight = totalInnerWidth - title.length - titlePadLeft;
 
   const border = (left: string, mid: string, right: string): string =>
-    `${dim}${left}${'─'.repeat(idWidth + 2)}${mid}${'─'.repeat(hostsWidth + 2)}${mid}${'─'.repeat(statusWidth + 2)}${right}${reset}`;
+    `${dim}${left}${'─'.repeat(idWidth + 2)}${mid}${'─'.repeat(nameWidth + 2)}${mid}${'─'.repeat(hostsWidth + 2)}${mid}${'─'.repeat(statusWidth + 2)}${right}${reset}`;
 
-  const renderRow = (id: string, hosts: string, status: string): string =>
-    `${dim}│${reset} ${padCell(id, idWidth)} ${dim}│${reset} ${padCell(hosts, hostsWidth)} ${dim}│${reset} ${padCell(status, statusWidth)} ${dim}│${reset}`;
+  const renderRow = (id: string, name: string, hosts: string, status: string): string =>
+    `${dim}│${reset} ${padCell(id, idWidth)} ${dim}│${reset} ${padCell(name, nameWidth)} ${dim}│${reset} ${padCell(hosts, hostsWidth)} ${dim}│${reset} ${padCell(status, statusWidth)} ${dim}│${reset}`;
 
   return [
     '',
@@ -131,11 +137,12 @@ function formatHostTable(hostList: HostList, isTTY: boolean): string[] {
     border('├', '┬', '┤'),
     renderRow(
       `${bold}${headers.id}${reset}`,
+      `${bold}${headers.name}${reset}`,
       `${bold}${headers.hosts}${reset}`,
       `${bold}${headers.status}${reset}`,
     ),
     border('├', '┼', '┤'),
-    ...rows.map((row) => renderRow(row.id, row.hosts, row.status)),
+    ...rows.map((row) => renderRow(row.id, row.name, row.hosts, row.status)),
     border('└', '┴', '┘'),
   ];
 }
