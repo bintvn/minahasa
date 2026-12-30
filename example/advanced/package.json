@@ -14,7 +14,7 @@
   "type": "module",
   "dependencies": {
     "@minahasa.js/http-proxy": "^0.0.3",
-    "@minahasa.js/virtual-host": "^0.0.2",
+    "@minahasa.js/virtual-host": "^0.0.3",
     "minahasa": "file:../..",
     "mysql2": "^3.27.0",
     "porterman": "^0.0.8",
